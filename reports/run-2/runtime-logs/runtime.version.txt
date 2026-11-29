@@ -1,0 +1,4 @@
+stamp=baeeec9ea469-2-1
+bytes=174408797
+assetripper=Mon Aug 24 18:45:10 UTC 2026
+debian=libc6 2.36-9+deb12u14 bookworm;libgcc-s1 12.2.0-14+deb12u1 bookworm;libssl3 3.0.22-1~deb12u2 bookworm-security;

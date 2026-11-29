@@ -1,0 +1,60 @@
+./Assets/AssetBundle/images_banner_banner_1.json
+./Assets/AssetBundle/audio_sound_beta_2_voice_char_118_yuki.ab.json
+./Assets/Mesh/Capsule.json
+./Assets/Mesh/Quad.json
+./Assets/Mesh/Icosphere.json
+./Assets/Mesh/icosahedron.json
+./Assets/Mesh/pPlane1.json
+./Assets/Mesh/pSphere1.json
+./Assets/Mesh/Cube.json
+./Assets/Mesh/pCylinder1.json
+./Assets/Mesh/Cylinder.json
+./Assets/Mesh/pyramid.json
+./Assets/Mesh/polySurface2.json
+./Assets/Mesh/Sphere.json
+./Assets/Mesh/Plane.json
+./Assets/EditorSettings/EditorSettings.json
+./Assets/Font/Arial.json
+./Assets/Shader/Hidden_TerrainEngine_Details_WavingDoublePass.json
+./Assets/Shader/Legacy Shaders_Transparent_Cutout_Bumped Specular.json
+./Assets/Shader/Hidden_GIDebug_TextureUV.json
+./Assets/Shader/Legacy Shaders_Parallax Specular.json
+./Assets/Shader/Hidden_TerrainEngine_BillboardTree.json
+./Assets/Shader/Hidden_Internal-CubemapToEquirect.json
+./Assets/Shader/Hidden_GIDebug_ShowLightMask.json
+./Assets/Shader/Legacy Shaders_Lightmapped_Bumped Specular.json
+./Assets/Shader/Hidden_Nature_Tree Creator Normal Rendertex.json
+./Assets/Shader/Legacy Shaders_Reflective_Bumped Specular.json
+./Assets/Shader/Skybox_Cubemap.json
+./Assets/Shader/Legacy Shaders_Self-Illumin_Bumped Diffuse.json
+./Assets/Shader/Legacy Shaders_Reflective_VertexLit.json
+./Assets/Shader/Mobile_Unlit (Supports Lightmap).json
+./Assets/Shader/Legacy Shaders_VertexLit.json
+./Assets/Shader/Hidden_TerrainEngine_Splatmap_Specular-Base.json
+./Assets/Shader/Legacy Shaders_Transparent_Bumped Specular.json
+./Assets/Shader/Legacy Shaders_Self-Illumin_Specular.json
+./Assets/Shader/Hidden_TerrainEngine_TerrainLayerUtils.json
+./Assets/Shader/Legacy Shaders_Transparent_Cutout_Diffuse.json
+./Assets/Shader/Hidden_TerrainEngine_Details_BillboardWavingDoublePass.json
+./Assets/Shader/Legacy Shaders_Transparent_Parallax Specular.json
+./Assets/Shader/Legacy Shaders_Diffuse Fast.json
+./Assets/Shader/Hidden_Internal-ScreenSpaceShadows.json
+./Assets/Shader/Unlit_Color.json
+./Assets/Shader/FX_Flare.json
+./Assets/Shader/Hidden_TerrainEngine_Splatmap_Diffuse-Base.json
+./Assets/Shader/Mobile_Skybox.json
+./Assets/Shader/Particles_Standard Surface.json
+./Assets/Shader/Hidden_Nature_Tree Creator Leaves Rendertex.json
+./Assets/Shader/Hidden_Internal-DeferredShading.json
+./Assets/Shader/UI_Lit_Bumped.json
+./Assets/Shader/Hidden_BlitToDepth.json
+./Assets/Shader/Hidden_FrameDebuggerRenderTargetDisplay.json
+./Assets/Shader/Hidden_GIDebug_VertexColors.json
+./Assets/Shader/Hidden_BlitCopy.json
+./Assets/Shader/UI_Unlit_Transparent.json
+./Assets/Shader/Legacy Shaders_Diffuse Detail.json
+./Assets/Shader/Nature_Tree Soft Occlusion Leaves.json
+./Assets/Shader/Sprites_Diffuse.json
+./Assets/Shader/Unlit_Transparent Cutout.json
+./Assets/Shader/Unlit_Texture.json
+./Assets/Shader/Hidden_Nature_Tree Creator Leaves Optimized.json
