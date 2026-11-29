@@ -1,0 +1,78 @@
+name: KANABHULO - Publish video release
+
+# Runs when release/source.json changes on the kanabhulo branch.
+# Downloads the finished video (animated and rendered in Blender, edited in the
+# Higgsfield sandbox) and publishes it on the Releases page.
+
+on:
+  push:
+    branches: [kanabhulo]
+    paths: ['release/source.json']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kanabhulo-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download files
+        run: |
+          set -eo pipefail
+          mkdir -p out
+          python3 - <<'PY' 2>&1 | tee -a run.log
+          import json, urllib.request, os, hashlib
+          src = json.load(open("release/source.json"))
+          for f in src["files"]:
+              p = os.path.join("out", f["name"])
+              print("downloading", f["name"], flush=True)
+              req = urllib.request.Request(f["url"], headers={"User-Agent": "Mozilla/5.0"})
+              with urllib.request.urlopen(req, timeout=300) as r, open(p, "wb") as o:
+                  while True:
+                      b = r.read(1 << 20)
+                      if not b:
+                          break
+                      o.write(b)
+              h = hashlib.sha256(open(p, "rb").read()).hexdigest()
+              print(f["name"], os.path.getsize(p), "bytes, sha256", h, flush=True)
+              if f.get("sha256") and f["sha256"] != h:
+                  raise SystemExit("checksum mismatch for " + f["name"])
+          PY
+          ls -la out | tee -a run.log
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          R="$GITHUB_REPOSITORY"
+          TAG=$(jq -r .tag release/source.json)
+          TITLE=$(jq -r .title release/source.json)
+          PRE=$(jq -r '.prerelease // false' release/source.json)
+          jq -r .notes release/source.json > notes.md
+          FLAGS=""
+          if [ "$PRE" = "true" ]; then FLAGS="--prerelease"; fi
+          if gh release view "$TAG" -R "$R" > /dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber -R "$R"
+            gh release edit "$TAG" --title "$TITLE" --notes-file notes.md -R "$R"
+          else
+            gh release create "$TAG" out/* --title "$TITLE" --notes-file notes.md --target "$GITHUB_SHA" $FLAGS -R "$R"
+          fi
+          gh release view "$TAG" -R "$R" --json url,assets --jq '.url, (.assets[] | .name + " " + (.size | tostring))' | tee -a run.log
+
+      - name: Save logs on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          R="$GITHUB_REPOSITORY"
+          echo "run ${{ github.run_id }} failed" >> run.log
+          gh release view kanabhulo-ci-logs -R "$R" > /dev/null 2>&1 || gh release create kanabhulo-ci-logs --draft --title "KANABHULO CI logs (private draft)" --notes "Logs from failed publish runs." -R "$R"
+          gh release upload kanabhulo-ci-logs run.log --clobber -R "$R"
