@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ar_primary">#22252E</color>
+    <color name="ar_primary_dark">#16181E</color>
+    <color name="ar_accent">#F28C28</color>
+    <color name="ar_icon_bg">#1B1D24</color>
+
+    <style name="AppTheme" parent="android:Theme.Material.Light.DarkActionBar">
+        <item name="android:colorPrimary">@color/ar_primary</item>
+        <item name="android:colorPrimaryDark">@color/ar_primary_dark</item>
+        <item name="android:colorAccent">@color/ar_accent</item>
+        <item name="android:statusBarColor">@color/ar_primary_dark</item>
+    </style>
+</resources>

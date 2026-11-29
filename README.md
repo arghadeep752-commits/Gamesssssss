@@ -1,0 +1,49 @@
+# AssetRipper Mobile (Android)
+
+An unofficial Android app that runs **AssetRipper** (the Linux ARM64 build in
+`vendor/`) directly on your phone and shows its normal interface inside the app.
+
+## Using the app
+
+1. Install the APK from this repository's Releases page (`assetripper-android-v1.0.N`).
+2. Open it and allow storage access. The first start unpacks AssetRipper (about 170 MB).
+3. Tap **Load** (or the buttons on the home page):
+   - a file or folder on the phone: `.apk`, `.xapk`, `.apks`, `.obb`, asset bundles, a data folder;
+   - an **installed game** (its base and split APKs are unpacked so AssetRipper can read them);
+   - or use "Open with / Share → AssetRipper Mobile" from a file manager.
+4. Browse and preview assets. Tap **Save** under a preview to save that asset to
+   *Download/AssetRipper*.
+5. Tap **Export**, choose a folder (default *Internal storage/AssetRipper/Exports*, each export
+   in a new subfolder), then **Export Unity Project** or **Export Primary Content**.
+
+Keep the app open during big loads and exports; **⋮ → View log** shows live progress.
+
+## How it works
+
+Android phones use the bionic C library and run every app under a seccomp filter, so
+a desktop Linux program cannot run on its own. The build therefore:
+
+- bundles glibc, libgcc and OpenSSL from Debian bookworm (arm64);
+- rewrites AssetRipper's ELF interpreter path to the relative `lib/ld-linux-aarch64.so.1`
+  (the app starts it with the runtime folder as working directory);
+- patches every syscall site that Android's app seccomp policy blocks (Android 8-14),
+  so glibc and .NET get `ENOSYS` and use their fallbacks instead of being killed
+  (`ci/patch_android_syscalls.py`; e.g. glibc's `set_robust_list`/`rseq` at startup and the
+  .NET GC's `get_mempolicy` probe);
+- preloads `libsigsys_guard.so` as a safety net that turns any remaining blocked
+  syscall into `ENOSYS` and logs it;
+- targets API 28, the last level at which Android lets an app execute a program
+  stored in its own data folder.
+
+CI (`.github/workflows/assetripper-android.yml`) tests the runtime on an ARM64 runner
+under a simulation of Android's seccomp filter (the unpatched binary must die with
+SIGSYS; the patched one must start, load real Unity bundles and export), then builds and
+signs the APK. Logs are pushed to the `assetripper-android-ci` branch.
+
+## Licenses
+
+AssetRipper is free software under GPL-3.0, (c) the AssetRipper contributors:
+https://github.com/AssetRipper/AssetRipper (its in-app *Licenses* page lists its
+dependencies). glibc (LGPL-2.1+), libgcc (GPL-3.0 with runtime exception), OpenSSL
+(Apache-2.0) and Capstone (BSD) come from their upstream/Debian builds unchanged except
+for the syscall patching described above.

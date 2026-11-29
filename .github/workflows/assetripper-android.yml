@@ -1,0 +1,244 @@
+# Builds "AssetRipper Mobile": the AssetRipper linux-arm64 program wrapped in an
+# Android app, and publishes the APK as a GitHub release.
+#
+#  runtime (ARM64 runner): glibc from Debian bookworm + AssetRipper, patched so that
+#          Android's app seccomp filter does not kill it, then tested under a
+#          simulation of that filter (start server, load Unity files, export).
+#  apk     (x86 runner):   Android app with the tested runtime inside, signed.
+#  report:                 pushes the logs to the assetripper-android-ci branch.
+name: AssetRipper Android
+
+on:
+  push:
+    branches: [assetripper-android]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: assetripper-android
+  cancel-in-progress: true
+
+jobs:
+  runtime:
+    name: Build and test the ARM64 runtime
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack AssetRipper (linux-arm64)
+        run: |
+          set -euo pipefail
+          mkdir -p work/assetripper logs
+          (cd vendor && sha256sum -c AssetRipper_linux_arm64.tar.xz.sha256)
+          tar -xJf vendor/AssetRipper_linux_arm64.tar.xz -C work/assetripper
+          ls -la work/assetripper | tee logs/assetripper-files.txt
+
+      - name: Fetch glibc, libgcc and OpenSSL (Debian bookworm, arm64)
+        run: |
+          set -euo pipefail
+          python3 ci/fetch_debs.py work/debs work/sysroot libc6 libgcc-s1 libssl3 2>&1 | tee logs/debian-packages.txt
+
+      - name: Assemble the runtime
+        run: bash ci/build_runtime.sh work/assetripper work/sysroot work/runtime logs
+
+      - name: Build the Android seccomp simulator
+        run: gcc -O2 -Wall -o work/android_seccomp_sim ci/android_seccomp_sim.c
+
+      - name: Test under Android's seccomp policy
+        run: |
+          set +e
+          # test a copy, so files written during the test never end up in the APK
+          rm -rf work/runtime-test && cp -a work/runtime work/runtime-test
+          bash ci/test_runtime.sh work/runtime-test work/android_seccomp_sim ci/android_allowed_arm64.txt \
+            work/assetripper/AssetRipper.GUI.Free logs/test 2>&1 | tee logs/test-output.txt
+          code=${PIPESTATUS[0]}
+          cat logs/test/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null
+          exit $code
+
+      - name: Package runtime.zip
+        run: |
+          set -euo pipefail
+          rm -rf work/runtime/temp
+          (cd work/runtime && zip -q -r -9 -X ../runtime.zip .)
+          bytes=$(find work/runtime -type f -printf '%s\n' | awk '{s+=$1} END {print s}')
+          {
+            echo "stamp=${GITHUB_SHA::12}-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+            echo "bytes=$bytes"
+            echo "assetripper=$(tr -d '\n' < work/runtime/assetripper_build.txt)"
+            echo "debian=$(tr '\n' ';' < work/debs/versions.txt)"
+          } > work/runtime.version
+          cat work/runtime.version | tee logs/runtime.version.txt
+          ls -la work/runtime.zip | tee -a logs/runtime-files.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime
+          path: |
+            work/runtime.zip
+            work/runtime.version
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime-logs
+          path: logs/
+          retention-days: 14
+
+  apk:
+    name: Build the APK
+    needs: runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      REPO: ${{ github.repository }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime
+          path: app/src/main/assets
+
+      - name: Check the runtime is in place
+        run: |
+          set -euo pipefail
+          mkdir -p logs
+          ls -la app/src/main/assets | tee logs/assets.txt
+          test -s app/src/main/assets/runtime.zip
+          cat app/src/main/assets/runtime.version
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p signing
+          if gh release download assetripper-android-signing --repo "$REPO" --pattern 'release.jks' --pattern 'signing.env' --dir signing 2>/dev/null; then
+            echo "Using the existing signing key"
+          else
+            echo "Creating a new signing key"
+            PASS=$(openssl rand -hex 24)
+            keytool -genkeypair -keystore signing/release.jks -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 \
+              -alias assetripper -storepass "$PASS" -keypass "$PASS" -dname "CN=AssetRipper Mobile, O=MXYAN GAMES, C=IN"
+            echo "KEYSTORE_PASSWORD=$PASS" > signing/signing.env
+            gh release create assetripper-android-signing --repo "$REPO" --draft \
+              --title "assetripper-android-signing (private, do not publish)" \
+              --notes "Signing key for AssetRipper Mobile APKs. Keep this release as a draft." \
+              signing/release.jks signing/signing.env
+          fi
+          source signing/signing.env
+          echo "::add-mask::$KEYSTORE_PASSWORD"
+          {
+            echo "KEYSTORE_FILE=$PWD/signing/release.jks"
+            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "KEY_ALIAS=assetripper"
+          } >> "$GITHUB_ENV"
+
+      - name: Build the APK
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee logs/gradle-build.txt
+
+      - name: Inspect the APK
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          ls -la "$APK" | tee logs/apk.txt
+          unzip -l "$APK" | grep -E "assets/|classes.dex" | tee -a logs/apk.txt
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          "$AAPT2" dump badging "$APK" | grep -E "package:|sdkVersion|targetSdkVersion|uses-permission|application-label" | tee -a logs/apk.txt
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs "$APK" | head -n 5 | tee -a logs/apk.txt
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER="1.0.$BUILD_NUMBER"
+          OUT="AssetRipper-Mobile-$VER-arm64.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$OUT"
+          sha256sum "$OUT" > SHA256SUMS.txt
+          AR_BUILD=$(grep '^assetripper=' app/src/main/assets/runtime.version | cut -d= -f2-)
+          cat > notes.md <<EOF
+          **AssetRipper Mobile $VER** - AssetRipper running on your Android phone (unofficial port).
+
+          Download **$OUT**, open it and allow "Install unknown apps" if Android asks.
+          Needs a 64-bit (arm64) phone with Android 8 or newer and about 400 MB of free space.
+
+          - Load game files: \`.apk\`, \`.xapk\`, \`.apks\`, \`.obb\`, asset bundles, folders, or an installed game
+          - Browse and preview assets, export a Unity project or the primary content
+          - Exports go to *Internal storage/AssetRipper/Exports*
+
+          AssetRipper build: $AR_BUILD - built from ${GITHUB_SHA::7}.
+          AssetRipper is free software (GPL-3.0): https://github.com/AssetRipper/AssetRipper
+          EOF
+          gh release create "assetripper-android-v$VER" --repo "$REPO" --target "$GITHUB_SHA" --latest=false \
+            --title "AssetRipper Mobile $VER (Android APK)" --notes-file notes.md "$OUT" SHA256SUMS.txt
+          echo "https://github.com/$REPO/releases/tag/assetripper-android-v$VER" | tee logs/release-url.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apk-logs
+          path: logs/
+          retention-days: 14
+
+  report:
+    name: Publish the CI report
+    needs: [runtime, apk]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: '*-logs'
+          path: logs
+
+      - name: Push logs to the assetripper-android-ci branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_number }}
+          RESULT_RUNTIME: ${{ needs.runtime.result }}
+          RESULT_APK: ${{ needs.apk.result }}
+        run: |
+          set -euo pipefail
+          mkdir -p logs
+          git init -q report
+          cd report
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin assetripper-android-ci 2>/dev/null; then
+            git checkout -q -b ci FETCH_HEAD
+          else
+            git checkout -q --orphan ci
+          fi
+          rm -rf "reports/run-$RUN"
+          mkdir -p "reports/run-$RUN"
+          cp -r ../logs/. "reports/run-$RUN/" || true
+          find "reports/run-$RUN" -type f -size +3M -delete || true
+          printf 'run %s (attempt %s)\ncommit %s\nruntime job: %s\napk job: %s\n' \
+            "$RUN" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" "$RESULT_RUNTIME" "$RESULT_APK" > "reports/run-$RUN/RESULT.txt"
+          cp "reports/run-$RUN/RESULT.txt" latest.txt
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "CI report for run $RUN"
+          for i in 1 2 3; do
+            git push -q origin HEAD:assetripper-android-ci && break
+            git fetch -q --depth 1 origin assetripper-android-ci && git rebase -q FETCH_HEAD || true
+            sleep 3
+          done

@@ -1,0 +1,55 @@
+plugins {
+    id 'com.android.application'
+}
+
+def buildNumber = (System.getenv('BUILD_NUMBER') ?: '1') as Integer
+def keystoreFile = System.getenv('KEYSTORE_FILE')
+
+android {
+    namespace 'com.mxyan.assetripper'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.mxyan.assetripper'
+        minSdk 26
+        // targetSdk 28 on purpose: Android only lets apps execute programs stored in
+        // their own data folder (here: the AssetRipper server) when they target API <= 28.
+        // This app is sideloaded, not published on Google Play.
+        targetSdk 28
+        versionCode buildNumber
+        versionName "1.0.${buildNumber}"
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreFile) {
+                storeFile file(keystoreFile)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystoreFile ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    androidResources {
+        // runtime.zip is already compressed; storing it as-is keeps installs fast.
+        noCompress 'zip'
+    }
+}

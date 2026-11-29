@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original icon: an open box with an arrow pulling an item out of it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- box back -->
+    <path
+        android:fillColor="#3A3F4D"
+        android:pathData="M30,52 L54,40 L78,52 L54,64 Z" />
+    <!-- box left face -->
+    <path
+        android:fillColor="#F28C28"
+        android:pathData="M30,52 L54,64 L54,86 L30,74 Z" />
+    <!-- box right face -->
+    <path
+        android:fillColor="#C96F17"
+        android:pathData="M78,52 L54,64 L54,86 L78,74 Z" />
+    <!-- arrow out of the box -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M50,58 L50,34 L42,34 L54,20 L66,34 L58,34 L58,58 Z" />
+</vector>

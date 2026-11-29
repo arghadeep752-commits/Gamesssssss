@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+# Exercise the packaged runtime under an Android-like seccomp filter on an ARM64
+# Linux runner, so problems show up in CI instead of on the phone.
+#
+# Usage: test_runtime.sh <runtime-dir> <seccomp-sim> <allowed.txt> <unpatched-binary> <logs-dir>
+#
+#  1. negative control: the original, unpatched binary must die with SIGSYS
+#     under the filter (proves the simulator behaves like Android);
+#  2. patched runtime without the LD_PRELOAD guard: start the server, load
+#     real Unity bundles, export primary content and a Unity project;
+#  3. patched runtime with the guard: start and report any syscall the guard
+#     had to catch.
+set -uo pipefail
+RT="$(realpath "$1")"
+SIM="$(realpath "$2")"
+ALLOWED="$(realpath "$3")"
+ORIG="$(realpath "$4")"
+LOGS="$(realpath -m "$5")"
+mkdir -p "$LOGS"
+WORK="$(mktemp -d)"
+mkdir -p "$WORK/home" "$WORK/tmp" "$WORK/sample"
+PORT=47811
+FAIL=0
+SERVER_PID=""
+: > "$LOGS/summary.md"
+
+note() {
+  echo "$*"
+  echo "$*" >> "$LOGS/summary.md"
+}
+
+# Same environment the Android app sets up (see ServerController.java).
+server_env() {
+  ENVV=(PATH=/usr/bin:/bin HOME="$WORK/home" TMPDIR="$WORK/tmp" LANG=C.UTF-8 LC_ALL=C.UTF-8
+        LD_LIBRARY_PATH="$RT/lib" GLIBC_TUNABLES=glibc.pthread.rseq=0
+        DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY=0
+        DOTNET_gcServer=0 DOTNET_GCHeapHardLimit=C0000000 DOTNET_EnableDiagnostics=0)
+}
+
+start_server() { # <label> <use-guard 0|1>
+  local label="$1" guard="$2"
+  server_env
+  if [ "$guard" = 1 ]; then
+    ENVV+=(LD_PRELOAD="$RT/lib/libsigsys_guard.so")
+  fi
+  rm -rf "$RT/temp"
+  (cd "$RT" && exec env -i "${ENVV[@]}" "$SIM" "$ALLOWED" "$RT/AssetRipper.GUI.Free" \
+      --port "$PORT" --log-path "$LOGS/assetripper-$label.log") > "$LOGS/console-$label.txt" 2>&1 &
+  SERVER_PID=$!
+}
+
+wait_ready() { # <label>
+  local i code
+  for i in $(seq 1 240); do
+    if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+      wait "$SERVER_PID"
+      code=$?
+      note "- :x: server exited early with code $code"
+      tail -n 60 "$LOGS/console-$1.txt"
+      return 1
+    fi
+    if curl -fsS -o /dev/null --max-time 5 "http://127.0.0.1:$PORT/"; then
+      note "- server answered after ~$((i / 2)) s"
+      return 0
+    fi
+    sleep 0.5
+  done
+  note "- :x: server did not answer within 120 s"
+  tail -n 60 "$LOGS/console-$1.txt"
+  return 1
+}
+
+stop_server() {
+  [ -n "$SERVER_PID" ] || return 0
+  kill "$SERVER_PID" 2>/dev/null
+  for _ in $(seq 1 20); do
+    kill -0 "$SERVER_PID" 2>/dev/null || break
+    sleep 0.5
+  done
+  kill -9 "$SERVER_PID" 2>/dev/null
+  wait "$SERVER_PID" 2>/dev/null
+  SERVER_PID=""
+}
+
+functional() { # <label>
+  local label="$1" base="http://127.0.0.1:$PORT" code n1 n2
+  if ! curl -fsS "$base/Commands" -o "$LOGS/commands-$label.html"; then
+    note "- :x: GET /Commands failed"
+    return 1
+  fi
+  if grep -q 'load_path' "$LOGS/commands-$label.html"; then
+    note "- Commands page OK"
+  else
+    note "- :x: Commands page has no load form"
+    return 1
+  fi
+  if curl -fsS -o /dev/null "$base/js/vue.js" && curl -fsS -o /dev/null "$base/css/bootstrap.min.css"; then
+    note "- embedded web assets OK"
+  else
+    note "- :x: embedded web assets missing"
+    return 1
+  fi
+  if [ -z "$(ls -A "$WORK/sample")" ]; then
+    note "- :warning: no Unity sample could be downloaded, skipping load/export"
+    return 0
+  fi
+  code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 600 --data-urlencode "Path=$WORK/sample" "$base/LoadFolder")
+  note "- POST /LoadFolder -> HTTP $code"
+  curl -fsS "$base/Commands" -o "$LOGS/commands-loaded-$label.html"
+  if grep -q 'export_path' "$LOGS/commands-loaded-$label.html"; then
+    note "- Unity files loaded"
+  else
+    note "- :x: nothing was loaded"
+    return 1
+  fi
+  curl -fsS "$base/" -o "$LOGS/home-loaded-$label.html" || true
+
+  code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 900 \
+    --data-urlencode "Path=$WORK/out-$label-primary" -d CreateSubfolder=false "$base/Export/PrimaryContent")
+  n1=$(find "$WORK/out-$label-primary" -type f 2>/dev/null | wc -l)
+  note "- POST /Export/PrimaryContent -> HTTP $code, $n1 files written"
+  (cd "$WORK/out-$label-primary" 2>/dev/null && find . -type f | head -n 60) > "$LOGS/export-primary-$label.txt"
+
+  code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 900 \
+    --data-urlencode "Path=$WORK/out-$label-project" -d CreateSubfolder=false "$base/Export/UnityProject")
+  n2=$(find "$WORK/out-$label-project" -type f 2>/dev/null | wc -l)
+  note "- POST /Export/UnityProject -> HTTP $code, $n2 files written"
+  (cd "$WORK/out-$label-project" 2>/dev/null && find . -type f | head -n 60) > "$LOGS/export-project-$label.txt"
+
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    note "- :x: server died during the test"
+    return 1
+  fi
+  if [ "$n1" -gt 0 ] && [ "$n2" -gt 0 ]; then
+    return 0
+  fi
+  note "- :x: an export produced no files"
+  return 1
+}
+
+echo "== Downloading small Unity test bundles"
+for s in banner_1 xinzexi_2_n_tex_mesh char_118_yuki.ab; do
+  if curl -fsSL --retry 3 --max-time 120 -o "$WORK/sample/$s" \
+      "https://media.githubusercontent.com/media/K0lb3/UnityPy/master/tests/samples/$s" \
+      && head -c 7 "$WORK/sample/$s" | grep -q "UnityFS"; then
+    echo "sample $s: $(stat -c %s "$WORK/sample/$s") bytes"
+  else
+    echo "sample $s unavailable"
+    rm -f "$WORK/sample/$s"
+  fi
+done
+
+note "### 1. Negative control: unpatched binary under the Android seccomp filter"
+(cd "$(dirname "$ORIG")" && exec "$SIM" "$ALLOWED" "$ORIG" --port $((PORT + 1))) > "$LOGS/console-unpatched.txt" 2>&1 &
+NPID=$!
+for _ in $(seq 1 40); do
+  kill -0 "$NPID" 2>/dev/null || break
+  sleep 0.5
+done
+if kill -0 "$NPID" 2>/dev/null; then
+  kill -9 "$NPID"
+  wait "$NPID" 2>/dev/null
+  note "- :x: the unpatched binary kept running, so the simulator is not effective"
+  FAIL=1
+else
+  wait "$NPID"
+  code=$?
+  if [ "$code" -eq 159 ]; then
+    note "- OK: killed by SIGSYS (exit 159), exactly what happens on a phone"
+  else
+    note "- :x: unexpected exit code $code (expected 159 = SIGSYS)"
+    FAIL=1
+  fi
+fi
+
+note ""
+note "### 2. Patched runtime (build-time patches only, no guard)"
+start_server patched 0
+if wait_ready patched; then
+  functional patched || FAIL=1
+else
+  FAIL=1
+fi
+stop_server
+
+note ""
+note "### 3. Patched runtime + LD_PRELOAD guard"
+start_server guarded 1
+if wait_ready guarded; then
+  curl -fsS -o /dev/null "http://127.0.0.1:$PORT/Commands" && note "- Commands page OK" || FAIL=1
+else
+  FAIL=1
+fi
+stop_server
+if grep -h "sigsys-guard" "$LOGS"/console-*.txt > "$LOGS/guard-hits.txt" 2>/dev/null && [ -s "$LOGS/guard-hits.txt" ]; then
+  note "- guard caught: $(sort -u "$LOGS/guard-hits.txt" | tr '\n' ';')"
+else
+  note "- guard had nothing to catch"
+fi
+
+rm -rf "$WORK"
+if [ "$FAIL" -ne 0 ]; then
+  note ""
+  note "**Runtime test FAILED**"
+  exit 1
+fi
+note ""
+note "**Runtime test passed**"
