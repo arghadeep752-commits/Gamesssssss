@@ -1,13 +1,18 @@
 {
- "tag": "kanabhulo-preview",
- "title": "KANABHULO (কানাভুলো) – Preview, first 10 seconds",
- "prerelease": true,
- "notes": "Pehle 10 second ka preview. Animation Blender 5.2 (Cycles) mein bani hai, Bengali voice ElevenLabs se.\nPoora 75 second ka video render ho raha hai. Ready hote hi `kanabhulo-v1` release mein aayega.\n\nFirst 10 seconds of the Blender-animated short. The full 75-second video will be published as `kanabhulo-v1`.",
+ "tag": "kanabhulo-v1",
+ "title": "KANABHULO (কানাভুলো) – The Road That Forgets You | 3D Bengali Folk Horror Short",
+ "prerelease": false,
+ "notes": "Poora video: 75 second, 1080x1920 (9:16), 30 fps. `KANABHULO_1080x1920.mp4` par tap karke download karo.\n\n- Animation: Blender 5.2 (Cycles). Har shot Blender mein animate aur render hua hai.\n- Voice: ElevenLabs, Bengali mein.\n- Edit aur motion graphics: Bengali titles aur subtitles, glitch, flash aur zoom effects, light leaks, end title.\n- Watermark: __.maya.__official92\n\nFiles:\n- `KANABHULO_1080x1920.mp4`: final video\n- `KANABHULO_blender_project.zip`: Blender scene aur scripts",
  "files": [
   {
-   "name": "KANABHULO_preview_10s.mp4",
-   "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3JlQQg6C9Q1lP7Q6uETrdGpJ49G/64088add-946e-4efe-8d29-73149658e352.mp4",
-   "sha256": "0b9a6ee5fb3333d5afc1179af424d9257917218b1ab8abeba7fabb0c29e58f9a"
+   "name": "KANABHULO_1080x1920.mp4",
+   "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3JlQQg6C9Q1lP7Q6uETrdGpJ49G/80f4ee6c-6db5-479c-9c0c-20b84057dfb0.mp4",
+   "sha256": "9d8fa9a4c60ef8a302f1912dd94751c709a64c42d40f4f927d2418bf34ec0a23"
+  },
+  {
+   "name": "KANABHULO_blender_project.zip",
+   "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3JlQQg6C9Q1lP7Q6uETrdGpJ49G/2d0a1dd9-a816-49b0-9ca2-bc315f770b9e.zip",
+   "sha256": "f0fc5ff48877a6b5e3cb308b81208e5e0b45faded20b634e726c256f00d50e37"
   }
  ]
 }
