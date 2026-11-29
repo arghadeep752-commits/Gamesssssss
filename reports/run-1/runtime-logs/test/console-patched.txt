@@ -1,0 +1,1 @@
+/home/runner/work/Gamesssssss/Gamesssssss/work/android_seccomp_sim: /home/runner/work/Gamesssssss/Gamesssssss/work/runtime-test/lib/libc.so.6: version `GLIBC_2.38' not found (required by /home/runner/work/Gamesssssss/Gamesssssss/work/android_seccomp_sim)

@@ -1,0 +1,19 @@
+== Downloading small Unity test bundles
+sample banner_1: 34683 bytes
+sample xinzexi_2_n_tex_mesh unavailable
+sample char_118_yuki.ab: 704951 bytes
+### 1. Negative control: unpatched binary under the Android seccomp filter
+ci/test_runtime.sh: line 156:  2402 Bad system call         (core dumped) ( cd "$(dirname "$ORIG")" && exec "$SIM" "$ALLOWED" "$ORIG" --port $((PORT + 1)) ) > "$LOGS/console-unpatched.txt" 2>&1
+- OK: killed by SIGSYS (exit 159), exactly what happens on a phone
+
+### 2. Patched runtime (build-time patches only, no guard)
+curl: (7) Failed to connect to 127.0.0.1 port 47811 after 0 ms: Couldn't connect to server
+- :x: server exited early with code 1
+/home/runner/work/Gamesssssss/Gamesssssss/work/android_seccomp_sim: /home/runner/work/Gamesssssss/Gamesssssss/work/runtime-test/lib/libc.so.6: version `GLIBC_2.38' not found (required by /home/runner/work/Gamesssssss/Gamesssssss/work/android_seccomp_sim)
+
+### 3. Patched runtime + LD_PRELOAD guard
+- :x: server exited early with code 1
+/home/runner/work/Gamesssssss/Gamesssssss/work/android_seccomp_sim: /home/runner/work/Gamesssssss/Gamesssssss/work/runtime-test/lib/libc.so.6: version `GLIBC_2.38' not found (required by /home/runner/work/Gamesssssss/Gamesssssss/work/android_seccomp_sim)
+- guard had nothing to catch
+
+**Runtime test FAILED**
