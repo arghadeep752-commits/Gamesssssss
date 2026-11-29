@@ -1,0 +1,13 @@
+{
+ "tag": "kanabhulo-preview",
+ "title": "KANABHULO (কানাভুলো) – Preview, first 10 seconds",
+ "prerelease": true,
+ "notes": "Pehle 10 second ka preview. Animation Blender 5.2 (Cycles) mein bani hai, Bengali voice ElevenLabs se.\nPoora 75 second ka video render ho raha hai. Ready hote hi `kanabhulo-v1` release mein aayega.\n\nFirst 10 seconds of the Blender-animated short. The full 75-second video will be published as `kanabhulo-v1`.",
+ "files": [
+  {
+   "name": "KANABHULO_preview_10s.mp4",
+   "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3JlQQg6C9Q1lP7Q6uETrdGpJ49G/64088add-946e-4efe-8d29-73149658e352.mp4",
+   "sha256": "0b9a6ee5fb3333d5afc1179af424d9257917218b1ab8abeba7fabb0c29e58f9a"
+  }
+ ]
+}
