@@ -82,6 +82,11 @@ stop_server() {
   SERVER_PID=""
 }
 
+file_types() { # <dir> -> "12 png, 3 ogg, ..."
+  find "$1" -type f 2>/dev/null | sed -n 's/.*\.\([A-Za-z0-9]*\)$/\1/p' | tr 'A-Z' 'a-z' | sort | uniq -c \
+    | sort -rn | head -n 8 | awk '{printf "%s%s %s", (NR>1?", ":""), $1, $2}'
+}
+
 functional() { # <label>
   local label="$1" base="http://127.0.0.1:$PORT" code n1 n2
   if ! curl -fsS "$base/Commands" -o "$LOGS/commands-$label.html"; then
@@ -118,14 +123,25 @@ functional() { # <label>
   code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 900 \
     --data-urlencode "Path=$WORK/out-$label-primary" -d CreateSubfolder=false "$base/Export/PrimaryContent")
   n1=$(find "$WORK/out-$label-primary" -type f 2>/dev/null | wc -l)
-  note "- POST /Export/PrimaryContent -> HTTP $code, $n1 files written"
-  (cd "$WORK/out-$label-primary" 2>/dev/null && find . -type f | head -n 60) > "$LOGS/export-primary-$label.txt"
+  note "- POST /Export/PrimaryContent -> HTTP $code, $n1 files written ($(file_types "$WORK/out-$label-primary"))"
+  (cd "$WORK/out-$label-primary" 2>/dev/null && find . -type f | sort) > "$LOGS/export-primary-$label.txt"
 
   code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 900 \
     --data-urlencode "Path=$WORK/out-$label-project" -d CreateSubfolder=false "$base/Export/UnityProject")
   n2=$(find "$WORK/out-$label-project" -type f 2>/dev/null | wc -l)
-  note "- POST /Export/UnityProject -> HTTP $code, $n2 files written"
-  (cd "$WORK/out-$label-project" 2>/dev/null && find . -type f | head -n 60) > "$LOGS/export-project-$label.txt"
+  note "- POST /Export/UnityProject -> HTTP $code, $n2 files written ($(file_types "$WORK/out-$label-project"))"
+  (cd "$WORK/out-$label-project" 2>/dev/null && find . -type f | sort) > "$LOGS/export-project-$label.txt"
+
+  # Real decoded images prove the texture pipeline works on this runtime.
+  local pngs
+  pngs=$(find "$WORK/out-$label-primary" "$WORK/out-$label-project" -type f -iname '*.png' 2>/dev/null | wc -l)
+  if [ "$pngs" -gt 0 ]; then
+    local first
+    first=$(find "$WORK/out-$label-primary" "$WORK/out-$label-project" -type f -iname '*.png' -size +1k 2>/dev/null | head -n 1)
+    note "- $pngs PNG images exported, e.g. $(basename "$first") ($(stat -c %s "$first" 2>/dev/null) bytes, $(head -c 8 "$first" | od -An -tx1 | tr -d ' \n' | head -c 16))"
+  else
+    note "- :warning: no PNG images were exported"
+  fi
 
   if ! kill -0 "$SERVER_PID" 2>/dev/null; then
     note "- :x: server died during the test"
@@ -139,11 +155,12 @@ functional() { # <label>
 }
 
 echo "== Downloading small Unity test bundles"
-for s in banner_1 xinzexi_2_n_tex_mesh char_118_yuki.ab; do
+for s in banner_1 xinzexi_2_n_tex xinzexi_2_n_tex_mesh atlas_test char_118_yuki.ab; do
   if curl -fsSL --retry 3 --max-time 120 -o "$WORK/sample/$s" \
       "https://media.githubusercontent.com/media/K0lb3/UnityPy/master/tests/samples/$s" \
-      && head -c 7 "$WORK/sample/$s" | grep -q "UnityFS"; then
-    echo "sample $s: $(stat -c %s "$WORK/sample/$s") bytes"
+      && [ "$(stat -c %s "$WORK/sample/$s")" -gt 1000 ] \
+      && ! head -c 40 "$WORK/sample/$s" | grep -q "git-lfs"; then
+    echo "sample $s: $(stat -c %s "$WORK/sample/$s") bytes, starts with: $(head -c 12 "$WORK/sample/$s" | tr -c '[:print:]' '.')"
   else
     echo "sample $s unavailable"
     rm -f "$WORK/sample/$s"
