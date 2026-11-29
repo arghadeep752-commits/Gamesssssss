@@ -45,7 +45,8 @@ jobs:
         run: bash ci/build_runtime.sh work/assetripper work/sysroot work/runtime logs
 
       - name: Build the Android seccomp simulator
-        run: gcc -O2 -Wall -o work/android_seccomp_sim ci/android_seccomp_sim.c
+        # static, so the runtime's LD_LIBRARY_PATH/LD_PRELOAD (meant for AssetRipper) cannot affect it
+        run: gcc -O2 -Wall -static -o work/android_seccomp_sim ci/android_seccomp_sim.c
 
       - name: Test under Android's seccomp policy
         run: |
