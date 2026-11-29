@@ -1,0 +1,102 @@
+== work/runtime/AssetRipper.GUI.Free: 3 site(s) patched, 0 register-sourced svc site(s) left as-is
+   call syscall(membarrier=283) @ 0x141e58 -> -1
+   call syscall(membarrier=283) @ 0x141e74 -> -1
+   call syscall(get_mempolicy=236) @ 0x1430ec -> -1
+== work/runtime/libcapstone.so: 0 site(s) patched, 0 register-sourced svc site(s) left as-is
+== work/runtime/lib/ld-linux-aarch64.so.1: 2 site(s) patched, 2 register-sourced svc site(s) left as-is
+   svc  set_robust_list(99) @ 0x1073c -> -ENOSYS
+   svc  rseq(293) @ 0x10790 -> -ENOSYS
+== work/runtime/lib/libanl.so.1: 0 site(s) patched, 0 register-sourced svc site(s) left as-is
+== work/runtime/lib/libc.so.6: 81 site(s) patched, 7 register-sourced svc site(s) left as-is
+   svc  rseq(293) @ 0x81e28 -> -ENOSYS
+   svc  set_robust_list(99) @ 0x81e90 -> -ENOSYS
+   svc  mq_notify(184) @ 0x8d4f8 -> -ENOSYS
+   svc  mq_notify(184) @ 0x8d5c0 -> -ENOSYS
+   svc  mq_open(180) @ 0x8d6cc -> -ENOSYS
+   svc  mq_getsetattr(185) @ 0x8d7a8 -> -ENOSYS
+   svc  mq_timedreceive(183) @ 0x8d804 -> -ENOSYS
+   svc  mq_timedreceive(183) @ 0x8d85c -> -ENOSYS
+   svc  mq_timedsend(182) @ 0x8d8fc -> -ENOSYS
+   svc  mq_timedsend(182) @ 0x8d950 -> -ENOSYS
+   svc  mq_unlink(181) @ 0x8d9d4 -> -ENOSYS
+   svc  settimeofday(170) @ 0xac73c -> -ENOSYS
+   svc  clock_settime(112) @ 0xb6c0c -> -ENOSYS
+   svc  setgroups(159) @ 0xb8b10 -> -ENOSYS
+   svc  set_robust_list(99) @ 0xbc0e8 -> -ENOSYS
+   svc  setuid(146) @ 0xbd494 -> -ENOSYS
+   svc  setgid(144) @ 0xbd544 -> -ENOSYS
+   svc  setresgid(149) @ 0xbd924 -> -ENOSYS
+   svc  close_range(436) @ 0xdc9a0 -> -ENOSYS
+   svc  setresgid(149) @ 0xdcab8 -> -ENOSYS
+   svc  statx(291) @ 0xdd2b0 -> -ENOSYS
+   svc  faccessat2(439) @ 0xddf2c -> -ENOSYS
+   svc  close_range(436) @ 0xe2788 -> -ENOSYS
+   svc  setreuid(145) @ 0xe4340 -> -ENOSYS
+   svc  setregid(143) @ 0xe4400 -> -ENOSYS
+   svc  setresgid(149) @ 0xe45a4 -> -ENOSYS
+   svc  sethostname(161) @ 0xe47c8 -> -ENOSYS
+   svc  setdomainname(162) @ 0xe48c8 -> -ENOSYS
+   svc  acct(89) @ 0xe4c08 -> -ENOSYS
+   svc  chroot(51) @ 0xe4c48 -> -ENOSYS
+   svc  reboot(142) @ 0xe4e78 -> -ENOSYS
+   svc  vhangup(58) @ 0xe5208 -> -ENOSYS
+   svc  swapon(224) @ 0xe5248 -> -ENOSYS
+   svc  swapoff(225) @ 0xe5288 -> -ENOSYS
+   svc  remap_file_pages(234) @ 0xe7fc8 -> -ENOSYS
+   svc  umount2(39) @ 0xebf88 -> -ENOSYS
+   svc  setfsuid(151) @ 0xec008 -> -ENOSYS
+   svc  setfsgid(152) @ 0xec048 -> -ENOSYS
+   svc  epoll_pwait2(441) @ 0xec190 -> -ENOSYS
+   svc  epoll_pwait2(441) @ 0xec1e8 -> -ENOSYS
+   svc  open_by_handle_at(265) @ 0xec69c -> -ENOSYS
+   svc  open_by_handle_at(265) @ 0xec6dc -> -ENOSYS
+   svc  pkey_mprotect(288) @ 0xec7e4 -> -ENOSYS
+   svc  clock_adjtime(266) @ 0xeca08 -> -ENOSYS
+   svc  fanotify_mark(263) @ 0xece90 -> -ENOSYS
+   svc  delete_module(106) @ 0xed048 -> -ENOSYS
+   svc  fsconfig(431) @ 0xed108 -> -ENOSYS
+   svc  fsmount(432) @ 0xed148 -> -ENOSYS
+   svc  fsopen(430) @ 0xed188 -> -ENOSYS
+   svc  fspick(433) @ 0xed1c8 -> -ENOSYS
+   svc  init_module(105) @ 0xed208 -> -ENOSYS
+   svc  syslog(116) @ 0xed308 -> -ENOSYS
+   svc  mount(40) @ 0xed348 -> -ENOSYS
+   svc  mount_setattr(442) @ 0xed388 -> -ENOSYS
+   svc  move_mount(429) @ 0xed3c8 -> -ENOSYS
+   svc  nfsservctl(42) @ 0xed408 -> -ENOSYS
+   svc  open_tree(428) @ 0xed448 -> -ENOSYS
+   svc  pidfd_open(434) @ 0xed488 -> -ENOSYS
+   svc  pidfd_getfd(438) @ 0xed4c8 -> -ENOSYS
+   svc  pidfd_send_signal(424) @ 0xed548 -> -ENOSYS
+   svc  process_madvise(440) @ 0xed588 -> -ENOSYS
+   svc  process_mrelease(448) @ 0xed5c8 -> -ENOSYS
+   svc  fanotify_init(262) @ 0xed708 -> -ENOSYS
+   svc  name_to_handle_at(264) @ 0xed748 -> -ENOSYS
+   svc  pkey_alloc(289) @ 0xed808 -> -ENOSYS
+   svc  pkey_free(290) @ 0xed848 -> -ENOSYS
+   svc  accept(202) @ 0xedf54 -> -ENOSYS
+   svc  accept(202) @ 0xedf98 -> -ENOSYS
+   svc  msgsnd(189) @ 0xeee2c -> -ENOSYS
+   svc  msgsnd(189) @ 0xeee74 -> -ENOSYS
+   svc  msgrcv(188) @ 0xeef0c -> -ENOSYS
+   svc  msgrcv(188) @ 0xeef60 -> -ENOSYS
+   svc  msgget(186) @ 0xeefdc -> -ENOSYS
+   svc  msgctl(187) @ 0xef01c -> -ENOSYS
+   svc  semget(190) @ 0xef070 -> -ENOSYS
+   svc  semctl(191) @ 0xef134 -> -ENOSYS
+   svc  semtimedop(192) @ 0xef188 -> -ENOSYS
+   svc  shmat(196) @ 0xef1cc -> -ENOSYS
+   svc  shmdt(197) @ 0xef204 -> -ENOSYS
+   svc  shmget(194) @ 0xef240 -> -ENOSYS
+   svc  shmctl(195) @ 0xef27c -> -ENOSYS
+== work/runtime/lib/libcrypto.so.3: 0 site(s) patched, 0 register-sourced svc site(s) left as-is
+== work/runtime/lib/libdl.so.2: 0 site(s) patched, 0 register-sourced svc site(s) left as-is
+== work/runtime/lib/libgcc_s.so.1: 0 site(s) patched, 0 register-sourced svc site(s) left as-is
+== work/runtime/lib/libm.so.6: 0 site(s) patched, 0 register-sourced svc site(s) left as-is
+== work/runtime/lib/libnss_dns.so.2: 0 site(s) patched, 0 register-sourced svc site(s) left as-is
+== work/runtime/lib/libnss_files.so.2: 0 site(s) patched, 0 register-sourced svc site(s) left as-is
+== work/runtime/lib/libpthread.so.0: 0 site(s) patched, 0 register-sourced svc site(s) left as-is
+== work/runtime/lib/libresolv.so.2: 0 site(s) patched, 0 register-sourced svc site(s) left as-is
+== work/runtime/lib/librt.so.1: 0 site(s) patched, 0 register-sourced svc site(s) left as-is
+== work/runtime/lib/libssl.so.3: 0 site(s) patched, 0 register-sourced svc site(s) left as-is
+== work/runtime/lib/libutil.so.1: 0 site(s) patched, 0 register-sourced svc site(s) left as-is

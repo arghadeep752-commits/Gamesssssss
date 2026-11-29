@@ -1,0 +1,14 @@
+System : AssetRipper
+System : System Version: Unix 7.0.0.1020
+System : Operating System: Linux Arm64
+System : AssetRipper Version: 2.0.0.0
+System : AssetRipper Build Type: Release Published
+System : UTC Current Time: Sun Nov 29 18:22:54 UTC 2026
+System : UTC Compile Time: Unknown
+[Error] : Failed to launch web browser for: http://127.0.0.1:47811
+System.ComponentModel.Win32Exception (2): An error occurred trying to start process 'xdg-open' with working directory '/home/runner/work/Gamesssssss/Gamesssssss/work/runtime-test'. No such file or directory
+   at System.Diagnostics.Process.ForkAndExecProcess(ProcessStartInfo, String, String[], String[], String, Boolean, UInt32, UInt32, UInt32[], Int32&, Int32&, Int32&, Boolean, Boolean) + 0x358
+   at System.Diagnostics.Process.StartCore(ProcessStartInfo) + 0x2b8
+   at System.Diagnostics.Process.Start(ProcessStartInfo) + 0x3c
+   at AssetRipper.GUI.Web.WebApplicationLauncher.OpenUrl(String) + 0x38
+
