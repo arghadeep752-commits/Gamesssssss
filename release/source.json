@@ -1,18 +1,18 @@
 {
- "tag": "kanabhulo-v2",
- "title": "KANABHULO (কানাভুলো) v2 – Brighter + 2K | 3D Bengali Folk Horror Short",
+ "tag": "kanabhulo-v3",
+ "title": "KANABHULO (কানাভুলো) v3 – Real Sketchfab 3D models | 3D Bengali Folk Horror Short",
  "prerelease": false,
- "notes": "Naya version: andhere scenes ab brighter hain (har shot ki roshni alag se badhayi gayi), aur resolution badha diya gaya hai.\n\n- `KANABHULO_v2_1440x2560.mp4`: 2K (1440x2560), 75 sec, best quality (247 MB)\n- `KANABHULO_v2_1080x1920.mp4`: 1080p, phone par chalane aur Instagram ke liye best (86 MB)\n\nAnimation: Blender 5.2 (Cycles). Voice: ElevenLabs (Bengali). Watermark: __.maya.__official92",
+ "notes": "Naya version: Sketchfab ke real 3D models ke saath Blender mein poori animation dobara render hui hai.\n\n- Haran: laal kurta wala Indian villager (asli walk animation)\n- Buddha aadmi: dhoti-kurta\n- Maa: saree mein (idle animation)\n- Kanabhulo: lakdi jaisa daravna jeev (creepy animation)\n- Asli hurricane lantern aur thatched jhopdiyan\n- Watermark: @ badge ke saath __.maya.__official92\n\n`KANABHULO_v3_1080x1920.mp4`: 1080p, 75 sec. Phone aur Instagram ke liye.\n\nModels ke credits `KANABHULO_CREDITS.txt` mein hain. Upload karte waqt ye credits description mein daalna zaroori hai (CC BY license).",
  "files": [
   {
-   "name": "KANABHULO_v2_1440x2560.mp4",
-   "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3JlQQg6C9Q1lP7Q6uETrdGpJ49G/dd24c3da-f2e5-428f-9e68-de2907738656.mp4",
-   "sha256": "fd2ca2312ae4df8990ec85d8f7ed472c365096ed21d11f84207374c590b7ff66"
+   "name": "KANABHULO_v3_1080x1920.mp4",
+   "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3JlQQg6C9Q1lP7Q6uETrdGpJ49G/072da866-df24-463f-8108-325b8ff1b55c.mp4",
+   "sha256": "e035c518107a373b17658ff708a7f37005c988e106fe5298f1e06f7899495690"
   },
   {
-   "name": "KANABHULO_v2_1080x1920.mp4",
-   "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3JlQQg6C9Q1lP7Q6uETrdGpJ49G/e43ae4f8-089b-4256-8277-cf6f38674501.mp4",
-   "sha256": "fce5b00eb8bfaabfc7ec889d7e52c771765ab85fe712fe1a4a0883b4fd23953f"
+   "name": "KANABHULO_CREDITS.txt",
+   "url": "https://d2ol7oe51mr4n9.cloudfront.net/user_3JlQQg6C9Q1lP7Q6uETrdGpJ49G/34f24db9-bfed-4d70-a8cd-199a3aee8b6b.txt",
+   "sha256": "24246c112fbd8f2c9003e89a0347d5a684b3ba3936472b2207cb515e9272d0f1"
   }
  ]
 }
