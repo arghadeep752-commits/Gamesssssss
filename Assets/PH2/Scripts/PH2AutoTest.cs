@@ -24,6 +24,10 @@ namespace PH2
         IEnumerator Snap(string name)
         {
             yield return new WaitForEndOfFrame();
+            string info = "";
+            foreach (Camera c in Camera.allCameras) info += c.name + "(d" + c.depth + (c.targetTexture != null ? ",rt" : "") + " @" + c.transform.position.ToString("F1") + " fwd" + c.transform.forward.ToString("F1") + ") ";
+            if (PH2Player.Instance != null) info += " player@" + PH2Player.Instance.transform.position.ToString("F2");
+            Log("CAM " + name + ": " + info);
             Log("SNAP " + name);
             yield return new WaitForSecondsRealtime(3.2f);
         }

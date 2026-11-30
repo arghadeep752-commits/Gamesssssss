@@ -103,6 +103,12 @@ namespace PH2
             player.PlaceAt(playerSpawn, playerYaw);
             foreach (AudioListener al in FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                 if (!PH2Find.IsUnder(al.transform, pj.transform)) al.enabled = false;
+            foreach (Camera cm in FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                bool mine = PH2Find.IsUnder(cm.transform, pj.transform) && cm.targetTexture == null;
+                if (!mine && cm.targetTexture == null) cm.enabled = false;
+                if (mine) { cm.depth = 10; cm.clearFlags = CameraClearFlags.SolidColor; cm.backgroundColor = Color.black; cm.rect = new Rect(0, 0, 1, 1); }
+            }
 
             // killer
             Transform datos = Find("Psicopata_Datos");
