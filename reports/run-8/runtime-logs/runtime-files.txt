@@ -1,0 +1,53 @@
+work/runtime:
+total 162084
+drwxr-xr-x 4 runner runner      4096 Nov 30 11:11 .
+drwxr-xr-x 7 runner runner      4096 Nov 30 11:11 ..
+-rwxr-xr-x 1 runner runner 158649528 Nov 30 11:11 AssetRipper.GUI.Free
+-rw-r--r-- 1 runner runner        29 Nov 30 11:11 assetripper_build.txt
+drwxr-xr-x 3 runner runner      4096 Nov 30 11:11 il2cppdumper
+drwxr-xr-x 2 runner runner      4096 Nov 30 11:11 lib
+-rwxr-xr-x 1 runner runner   7301048 Nov 30 11:11 libcapstone.so
+
+work/runtime/lib:
+total 8240
+drwxr-xr-x 2 runner runner    4096 Nov 30 11:11 .
+drwxr-xr-x 4 runner runner    4096 Nov 30 11:11 ..
+-rwxr-xr-x 1 runner runner  202912 Nov 30 11:11 ld-linux-aarch64.so.1
+-rwxr-xr-x 1 runner runner   67528 Nov 30 11:11 libanl.so.1
+-rwxr-xr-x 1 runner runner 1651408 Nov 30 11:11 libc.so.6
+-rwxr-xr-x 1 runner runner 4532392 Nov 30 11:11 libcrypto.so.3
+-rwxr-xr-x 1 runner runner   67528 Nov 30 11:11 libdl.so.2
+-rwxr-xr-x 1 runner runner  133448 Nov 30 11:11 libgcc_s.so.1
+-rwxr-xr-x 1 runner runner  591960 Nov 30 11:11 libm.so.6
+-rwxr-xr-x 1 runner runner   67528 Nov 30 11:11 libnss_dns.so.2
+-rwxr-xr-x 1 runner runner   67528 Nov 30 11:11 libnss_files.so.2
+-rwxr-xr-x 1 runner runner   67528 Nov 30 11:11 libpthread.so.0
+-rwxr-xr-x 1 runner runner   68232 Nov 30 11:11 libresolv.so.2
+-rwxr-xr-x 1 runner runner   67616 Nov 30 11:11 librt.so.1
+-rwxr-xr-x 1 runner runner   67864 Nov 30 11:11 libsigsys_guard.so
+-rwxr-xr-x 1 runner runner  737192 Nov 30 11:11 libssl.so.3
+-rwxr-xr-x 1 runner runner   67528 Nov 30 11:11 libutil.so.1
+work/runtime/il2cppdumper:
+total 5896
+drwxr-xr-x 3 runner runner    4096 Nov 30 11:11 .
+drwxr-xr-x 4 runner runner    4096 Nov 30 11:11 ..
+-rwxr-xr-x 1 runner runner 6014024 Nov 30 11:11 Il2CppDumper
+-rw-r--r-- 1 runner runner    1064 Nov 30 11:11 LICENSE.txt
+-rw-r--r-- 1 runner runner     393 Nov 30 11:11 config.json
+drwxr-xr-x 2 runner runner    4096 Nov 30 11:11 scripts
+
+work/runtime/il2cppdumper/scripts:
+total 52
+drwxr-xr-x 2 runner runner 4096 Nov 30 11:11 .
+drwxr-xr-x 3 runner runner 4096 Nov 30 11:11 ..
+-rw-r--r-- 1 runner runner 2756 Nov 30 11:11 ghidra.py
+-rw-r--r-- 1 runner runner 3235 Nov 30 11:11 ghidra_wasm.py
+-rw-r--r-- 1 runner runner 5156 Nov 30 11:11 ghidra_with_struct.py
+-rw-r--r-- 1 runner runner  711 Nov 30 11:11 hopper-py3.py
+-rw-r--r-- 1 runner runner 2405 Nov 30 11:11 ida.py
+-rw-r--r-- 1 runner runner 2342 Nov 30 11:11 ida_py3.py
+-rw-r--r-- 1 runner runner 2903 Nov 30 11:11 ida_with_struct.py
+-rw-r--r-- 1 runner runner 2809 Nov 30 11:11 ida_with_struct_py3.py
+-rw-r--r-- 1 runner runner 1498 Nov 30 11:11 il2cpp_header_to_binja.py
+-rw-r--r-- 1 runner runner 1209 Nov 30 11:11 il2cpp_header_to_ghidra.py
+-rw-r--r-- 1 runner runner 50829267 Nov 30 11:11 work/runtime.zip

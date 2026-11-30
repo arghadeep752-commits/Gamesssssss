@@ -1,0 +1,8 @@
+patched Il2CppDumper.csproj: <TargetFrameworks>net6.0;net8.0</TargetFrameworks>
+patched Il2CppDumper.csproj: <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+patched Il2CppDumper.csproj: <PackageReference Include="Mono.Cecil" Version="0.11.4" />
+patched Program.cs: config = JsonSerializer.Deserialize<Config>(File.ReadAllText(AppDomain.CurrentDo
+patched StructGenerator.cs: File.WriteAllText(outputDir + "stringliteral.json", JsonSerializer.Serialize(str
+patched StructGenerator.cs: File.WriteAllText(outputDir + "script.json", JsonSerializer.Serialize(json, json
+patched Metadata.cs: var e = fieldType.GetField("value__").FieldType;
+replaced block in BinaryStream.cs: public T ReadClass<T>() where T : new()

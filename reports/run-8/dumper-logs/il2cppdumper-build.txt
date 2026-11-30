@@ -1,0 +1,25 @@
+  Determining projects to restore...
+  Restored /home/runner/work/Gamesssssss/Gamesssssss/work/il2cppdumper/Il2CppDumper/Il2CppDumper.csproj (in 3.99 sec).
+/home/runner/work/Gamesssssss/Gamesssssss/work/il2cppdumper/Il2CppDumper/ExecutableFormats/NSO.cs(282,25): warning CA2022: Avoid inexact read with 'Il2CppDumper.Lz4DecoderStream.Read(byte[], int, int)' (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2022) [/home/runner/work/Gamesssssss/Gamesssssss/work/il2cppdumper/Il2CppDumper/Il2CppDumper.csproj]
+/home/runner/work/Gamesssssss/Gamesssssss/work/il2cppdumper/Il2CppDumper/ExecutableFormats/NSO.cs(296,25): warning CA2022: Avoid inexact read with 'Il2CppDumper.Lz4DecoderStream.Read(byte[], int, int)' (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2022) [/home/runner/work/Gamesssssss/Gamesssssss/work/il2cppdumper/Il2CppDumper/Il2CppDumper.csproj]
+/home/runner/work/Gamesssssss/Gamesssssss/work/il2cppdumper/Il2CppDumper/ExecutableFormats/NSO.cs(310,25): warning CA2022: Avoid inexact read with 'Il2CppDumper.Lz4DecoderStream.Read(byte[], int, int)' (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2022) [/home/runner/work/Gamesssssss/Gamesssssss/work/il2cppdumper/Il2CppDumper/Il2CppDumper.csproj]
+  Il2CppDumper -> /home/runner/work/Gamesssssss/Gamesssssss/work/il2cppdumper/Il2CppDumper/bin/Release/net10.0/linux-arm64/Il2CppDumper.dll
+  Optimizing assemblies for size may change the behavior of the app. Be sure to test after publishing. See: https://aka.ms/dotnet-illink
+  Generating native code
+ILC : AOT analysis warning IL3052: Il2CppDumper.FileDialogNative.FileOpenDialogRCW.FileOpenDialogRCW(): COM interop is not supported with full ahead of time compilation. [/home/runner/work/Gamesssssss/Gamesssssss/work/il2cppdumper/Il2CppDumper/Il2CppDumper.csproj]
+  ILC: Method '[Il2CppDumper]Il2CppDumper.FileDialogNative+FileOpenDialogRCW..ctor()' will always throw because: Invalid IL or CLR metadata in 'Void FileOpenDialogRCW..ctor()'
+  Il2CppDumper -> /home/runner/work/Gamesssssss/Gamesssssss/work/dumper-publish/
+total 14700
+drwxr-xr-x 2 runner runner    4096 Nov 30 11:10 .
+drwxr-xr-x 4 runner runner    4096 Nov 30 11:10 ..
+-rwxr-xr-x 1 runner runner 6014024 Nov 30 11:10 Il2CppDumper
+-rwxr-xr-x 1 runner runner 8983760 Nov 30 11:10 Il2CppDumper.dbg
+-rw-r--r-- 1 runner runner     391 Nov 30 11:10 config.json
+-rw-r--r-- 1 runner runner    2756 Nov 30 11:10 ghidra.py
+-rw-r--r-- 1 runner runner    3235 Nov 30 11:10 ghidra_wasm.py
+-rw-r--r-- 1 runner runner    5156 Nov 30 11:10 ghidra_with_struct.py
+-rw-r--r-- 1 runner runner    2405 Nov 30 11:10 ida.py
+-rw-r--r-- 1 runner runner    2342 Nov 30 11:10 ida_py3.py
+-rw-r--r-- 1 runner runner    2903 Nov 30 11:10 ida_with_struct.py
+-rw-r--r-- 1 runner runner    2809 Nov 30 11:10 ida_with_struct_py3.py
+-rw-r--r-- 1 runner runner    1209 Nov 30 11:10 il2cpp_header_to_ghidra.py

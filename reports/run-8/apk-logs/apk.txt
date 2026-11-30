@@ -1,0 +1,19 @@
+-rw-r--r-- 1 runner runner 50940788 Nov 30 11:12 app/build/outputs/apk/release/app-release.apk
+   167928  1981-01-01 01:01   classes.dex
+    11422  1981-01-01 01:01   assets/inject.js
+      199  1981-01-01 01:01   assets/runtime.version
+ 50829267  1981-01-01 01:01   assets/runtime.zip
+    13703  1981-01-01 01:01   assets/theme.css
+package: name='com.mxyan.assetripper' versionCode='8' versionName='1.0.8' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+targetSdkVersion:'28'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.READ_EXTERNAL_STORAGE'
+uses-permission: name='android.permission.WRITE_EXTERNAL_STORAGE'
+uses-permission: name='android.permission.FOREGROUND_SERVICE'
+uses-permission: name='android.permission.WAKE_LOCK'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+application-label:'Asset Digger'
+V2 Signer: certificate DN: CN=AssetRipper Mobile, O=MXYAN GAMES, C=IN
+V2 Signer: certificate SHA-256 digest: 4a952c6f9d60e62bb12e028291b0441b8a6e3159e2890893299457278ea28ea8
+V2 Signer: certificate SHA-1 digest: d275beaf6073170f31d38f0f9e393b31206ae48c
+V2 Signer: certificate MD5 digest: 480fc7cebe73d68a5d53addba430dbaa
