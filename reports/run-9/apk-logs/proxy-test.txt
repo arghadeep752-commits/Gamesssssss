@@ -1,0 +1,12 @@
+PASS readHead stops at blank line
+PASS authorized cookie ok
+PASS authorized wrong token
+PASS authorized header ok
+PASS no token -> unauthorized
+PASS GET with cookie -> 200 + body
+PASS GET without token -> 403
+PASS GET wrong token -> 403
+PASS POST header-token -> 200
+PASS POST body forwarded intact
+
+ALL PASS
