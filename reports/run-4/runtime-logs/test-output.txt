@@ -1,0 +1,28 @@
+== Downloading small Unity test bundles
+sample banner_1: 34683 bytes, starts with: UnityFS.....
+sample xinzexi_2_n_tex: 634283 bytes, starts with: UnityFS.....
+sample xinzexi_2_n_tex_mesh: 44643 bytes, starts with: g xinzexi_2_
+sample atlas_test: 76771 bytes, starts with: UnityFS.....
+sample char_118_yuki.ab: 704951 bytes, starts with: UnityFS.....
+### 1. Negative control: unpatched binary under the Android seccomp filter
+ci/test_runtime.sh: line 173:  2442 Bad system call         (core dumped) ( cd "$(dirname "$ORIG")" && exec "$SIM" "$ALLOWED" "$ORIG" --port $((PORT + 1)) ) > "$LOGS/console-unpatched.txt" 2>&1
+- OK: killed by SIGSYS (exit 159), exactly what happens on a phone
+
+### 2. Patched runtime (build-time patches only, no guard)
+curl: (7) Failed to connect to 127.0.0.1 port 47811 after 0 ms: Couldn't connect to server
+- server answered after ~1 s
+- Commands page OK
+- embedded web assets OK
+- POST /LoadFolder -> HTTP 302
+- Unity files loaded
+- POST /Export/PrimaryContent -> HTTP 302, 262 files written (223 json, 35 ogg, 3 png, 1 glb)
+- POST /Export/UnityProject -> HTTP 302, 100 files written (48 meta, 35 ogg, 11 asset, 3 png, 2 json, 1 txt)
+- 6 PNG images exported, e.g. sactx-1024x512-Crunch-BuildingsWaterTowerAtlas-c5164f03.png (220024 bytes, 89504e470d0a1a0a)
+
+### 3. Patched runtime + LD_PRELOAD guard
+curl: (7) Failed to connect to 127.0.0.1 port 47811 after 0 ms: Couldn't connect to server
+- server answered after ~1 s
+- Commands page OK
+- guard had nothing to catch
+
+**Runtime test passed**

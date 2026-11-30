@@ -1,0 +1,29 @@
+work/runtime:
+total 162080
+drwxr-xr-x 3 runner runner      4096 Nov 30 03:50 .
+drwxr-xr-x 6 runner runner      4096 Nov 30 03:50 ..
+-rwxr-xr-x 1 runner runner 158649528 Nov 30 03:50 AssetRipper.GUI.Free
+-rw-r--r-- 1 runner runner        29 Nov 30 03:50 assetripper_build.txt
+drwxr-xr-x 2 runner runner      4096 Nov 30 03:50 lib
+-rwxr-xr-x 1 runner runner   7301048 Nov 30 03:50 libcapstone.so
+
+work/runtime/lib:
+total 8240
+drwxr-xr-x 2 runner runner    4096 Nov 30 03:50 .
+drwxr-xr-x 3 runner runner    4096 Nov 30 03:50 ..
+-rwxr-xr-x 1 runner runner  202912 Nov 30 03:50 ld-linux-aarch64.so.1
+-rwxr-xr-x 1 runner runner   67528 Nov 30 03:50 libanl.so.1
+-rwxr-xr-x 1 runner runner 1651408 Nov 30 03:50 libc.so.6
+-rwxr-xr-x 1 runner runner 4532392 Nov 30 03:50 libcrypto.so.3
+-rwxr-xr-x 1 runner runner   67528 Nov 30 03:50 libdl.so.2
+-rwxr-xr-x 1 runner runner  133448 Nov 30 03:50 libgcc_s.so.1
+-rwxr-xr-x 1 runner runner  591960 Nov 30 03:50 libm.so.6
+-rwxr-xr-x 1 runner runner   67528 Nov 30 03:50 libnss_dns.so.2
+-rwxr-xr-x 1 runner runner   67528 Nov 30 03:50 libnss_files.so.2
+-rwxr-xr-x 1 runner runner   67528 Nov 30 03:50 libpthread.so.0
+-rwxr-xr-x 1 runner runner   68232 Nov 30 03:50 libresolv.so.2
+-rwxr-xr-x 1 runner runner   67616 Nov 30 03:50 librt.so.1
+-rwxr-xr-x 1 runner runner   67864 Nov 30 03:50 libsigsys_guard.so
+-rwxr-xr-x 1 runner runner  737192 Nov 30 03:50 libssl.so.3
+-rwxr-xr-x 1 runner runner   67528 Nov 30 03:50 libutil.so.1
+-rw-r--r-- 1 runner runner 48243454 Nov 30 03:51 work/runtime.zip
