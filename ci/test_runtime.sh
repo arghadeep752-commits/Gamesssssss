@@ -2,26 +2,33 @@
 # Exercise the packaged runtime under an Android-like seccomp filter on an ARM64
 # Linux runner, so problems show up in CI instead of on the phone.
 #
-# Usage: test_runtime.sh <runtime-dir> <seccomp-sim> <allowed.txt> <unpatched-binary> <logs-dir>
+# Usage: test_runtime.sh <runtime-dir> <seccomp-sim> <allowed.txt> <unpatched-binary> <logs-dir> [<il2cpp-sample-dir>]
 #
 #  1. negative control: the original, unpatched binary must die with SIGSYS
 #     under the filter (proves the simulator behaves like Android);
 #  2. patched runtime without the LD_PRELOAD guard: start the server, load
 #     real Unity bundles, export primary content and a Unity project;
 #  3. patched runtime with the guard: start and report any syscall the guard
-#     had to catch.
+#     had to catch;
+#  4. Il2CppDumper (method address map) on a real IL2CPP game, under the filter;
+#  5. that IL2CPP game (APK) loaded and exported through the engine;
+#  6. the engine on a private Unix socket (what the app uses so other apps on the
+#     phone cannot reach it), with no TCP port open.
+# <il2cpp-sample-dir> holds libil2cpp.so, global-metadata.dat and the game's .apk.
 set -uo pipefail
 RT="$(realpath "$1")"
 SIM="$(realpath "$2")"
 ALLOWED="$(realpath "$3")"
 ORIG="$(realpath "$4")"
 LOGS="$(realpath -m "$5")"
+SAMPLE2="${6:+$(realpath -m "$6")}"
 mkdir -p "$LOGS"
 WORK="$(mktemp -d)"
 mkdir -p "$WORK/home" "$WORK/tmp" "$WORK/sample"
 PORT=47811
 FAIL=0
 SERVER_PID=""
+EXTRA_ENV=()
 : > "$LOGS/summary.md"
 
 note() {
@@ -43,6 +50,7 @@ start_server() { # <label> <use-guard 0|1>
   if [ "$guard" = 1 ]; then
     ENVV+=(LD_PRELOAD="$RT/lib/libsigsys_guard.so")
   fi
+  ENVV+=("${EXTRA_ENV[@]}")
   rm -rf "$RT/temp"
   (cd "$RT" && exec env -i "${ENVV[@]}" "$SIM" "$ALLOWED" "$RT/AssetRipper.GUI.Free" \
       --port "$PORT" --log-path "$LOGS/assetripper-$label.log") > "$LOGS/console-$label.txt" 2>&1 &
@@ -99,6 +107,7 @@ functional() { # <label>
     note "- :x: Commands page has no load form"
     return 1
   fi
+  curl -fsS "$base/Settings/Edit" -o "$LOGS/settings-$label.html" || true
   if curl -fsS -o /dev/null "$base/js/vue.js" && curl -fsS -o /dev/null "$base/css/bootstrap.min.css"; then
     note "- embedded web assets OK"
   else
@@ -214,6 +223,112 @@ if grep -h "sigsys-guard" "$LOGS"/console-*.txt > "$LOGS/guard-hits.txt" 2>/dev/
 else
   note "- guard had nothing to catch"
 fi
+
+note ""
+note "### 4. Method address map (Il2CppDumper) on a real IL2CPP game, under the filter"
+DUMPER="$RT/il2cppdumper/Il2CppDumper"
+run_dumper() { # <label> <use-guard 0|1> -> exit code
+  local label="$1" guard="$2"
+  server_env
+  if [ "$guard" = 1 ]; then
+    ENVV+=(LD_PRELOAD="$RT/lib/libsigsys_guard.so")
+  fi
+  rm -rf "$WORK/mm-$label" && mkdir -p "$WORK/mm-$label"
+  (cd "$RT" && exec timeout 1200 env -i "${ENVV[@]}" "$SIM" "$ALLOWED" "$DUMPER" \
+      "$SAMPLE2/libil2cpp.so" "$SAMPLE2/global-metadata.dat" "$WORK/mm-$label" < /dev/null) \
+      > "$LOGS/console-dumper-$label.txt" 2>&1
+}
+if [ ! -x "$DUMPER" ]; then
+  note "- :x: Il2CppDumper is missing from the runtime"
+  FAIL=1
+elif [ -z "$SAMPLE2" ] || [ ! -f "$SAMPLE2/libil2cpp.so" ]; then
+  note "- :warning: no IL2CPP sample, skipping"
+else
+  started=$(date +%s)
+  run_dumper patched 0
+  code=$?
+  label=patched
+  if [ "$code" -eq 159 ]; then
+    note "- build-time patches alone were not enough (SIGSYS); retrying with the guard"
+    run_dumper guarded 1
+    code=$?
+    label=guarded
+  fi
+  out="$WORK/mm-$label"
+  rva=$(grep -c '// RVA: 0x' "$out/dump.cs" 2>/dev/null || echo 0)
+  note "- Il2CppDumper ($label) exit $code after $(( $(date +%s) - started )) s; $rva methods with an address in dump.cs"
+  (cd "$out" && find . -type f -printf '%s %p\n' | sort -k2) > "$LOGS/dumper-files.txt" 2>/dev/null
+  head -n 80 "$out/dump.cs" > "$LOGS/dumper-dump-head.cs" 2>/dev/null
+  grep -m 5 -B1 'void Update()' "$out/dump.cs" > "$LOGS/dumper-sample-methods.txt" 2>/dev/null
+  if [ "$rva" -gt 100 ] && [ -s "$out/script.json" ] && [ -s "$out/il2cpp.h" ] && [ -s "$out/DummyDll/Assembly-CSharp.dll" ]; then
+    note "- dump.cs, script.json ($(stat -c %s "$out/script.json") bytes), il2cpp.h and DummyDll/ written"
+  else
+    note "- :x: the method map is incomplete"
+    tail -n 40 "$LOGS/console-dumper-$label.txt"
+    FAIL=1
+  fi
+fi
+
+note ""
+note "### 5. IL2CPP game (APK) through the engine"
+GAME_APK="$(ls "$SAMPLE2"/*.apk 2>/dev/null | head -n 1)"
+if [ -z "$GAME_APK" ]; then
+  note "- :warning: no IL2CPP game APK, skipping"
+else
+  start_server il2cpp 1
+  if wait_ready il2cpp; then
+    base="http://127.0.0.1:$PORT"
+    code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 900 --data-urlencode "Path=$GAME_APK" "$base/LoadFolder")
+    curl -fsS "$base/Commands" -o "$LOGS/commands-il2cpp.html" || true
+    if grep -q 'export_path' "$LOGS/commands-il2cpp.html" 2>/dev/null; then
+      note "- POST /LoadFolder ($(basename "$GAME_APK")) -> HTTP $code, game loaded"
+      code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 1200 \
+        --data-urlencode "Path=$WORK/out-il2cpp-project" -d CreateSubfolder=false "$base/Export/UnityProject")
+      n=$(find "$WORK/out-il2cpp-project" -type f 2>/dev/null | wc -l)
+      cs=$(find "$WORK/out-il2cpp-project" -type f -name '*.cs' 2>/dev/null | wc -l)
+      note "- POST /Export/UnityProject -> HTTP $code, $n files ($(file_types "$WORK/out-il2cpp-project")), $cs C# files"
+      (cd "$WORK/out-il2cpp-project" 2>/dev/null && find . -type f | sort) > "$LOGS/export-il2cpp-project.txt"
+      first=$(grep -rl --include='*.cs' -E 'class [A-Za-z]+ : MonoBehaviour' "$WORK/out-il2cpp-project" 2>/dev/null | head -n 1)
+      [ -n "$first" ] && head -c 3000 "$first" > "$LOGS/il2cpp-script-sample.cs"
+      grep -h "ProjectVersion\|m_EditorVersion" -r "$WORK/out-il2cpp-project" --include=ProjectVersion.txt 2>/dev/null | head -n 2 > "$LOGS/il2cpp-project-version.txt"
+    else
+      note "- :warning: POST /LoadFolder -> HTTP $code, but nothing was loaded"
+    fi
+    kill -0 "$SERVER_PID" 2>/dev/null || { note "- :x: server died with the IL2CPP game"; FAIL=1; }
+  else
+    FAIL=1
+  fi
+  stop_server
+fi
+
+note ""
+note "### 6. Private engine socket (Kestrel on a Unix socket, no TCP port)"
+SOCK="$WORK/engine.sock"
+rm -f "$SOCK"
+EXTRA_ENV=("Kestrel__Endpoints__Private__Url=http://unix:$SOCK")
+start_server socket 1
+EXTRA_ENV=()
+ok=0
+for _ in $(seq 1 240); do
+  kill -0 "$SERVER_PID" 2>/dev/null || break
+  if [ -S "$SOCK" ] && curl -fsS -o /dev/null --max-time 5 --unix-socket "$SOCK" "http://localhost/Commands"; then
+    ok=1
+    break
+  fi
+  sleep 0.5
+done
+if [ "$ok" = 1 ]; then
+  if curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:$PORT/" 2>/dev/null; then
+    note "- :warning: the socket works, but TCP port $PORT is still open"
+  else
+    note "- OK: the engine answers on the private socket and has no TCP port"
+  fi
+  curl -fsS --unix-socket "$SOCK" "http://localhost/css/site.css" -o /dev/null && note "- static files OK over the socket"
+else
+  note "- :warning: the engine did not answer on the private socket (the app then falls back to TCP)"
+  tail -n 30 "$LOGS/console-socket.txt"
+fi
+stop_server
 
 rm -rf "$WORK"
 if [ "$FAIL" -ne 0 ]; then

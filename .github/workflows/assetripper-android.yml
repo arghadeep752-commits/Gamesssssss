@@ -1,11 +1,17 @@
 # Builds "Asset Digger": the AssetRipper linux-arm64 engine wrapped in a modern
 # Android app, and publishes the APK as a GitHub release.
 #
-#  runtime (ARM64 runner): glibc from Debian bookworm + AssetRipper, patched so that
-#          Android's app seccomp filter does not kill it, then tested under a
-#          simulation of that filter (start server, load Unity files, export).
+#  dumper  (ARM64 runner): Il2CppDumper (MIT, pinned commit) built as a NativeAOT
+#          linux-arm64 program, smoke-tested on a real IL2CPP game (the repo owner's
+#          own GridPrototype build).
+#  runtime (ARM64 runner): glibc from Debian bookworm + AssetRipper + Il2CppDumper,
+#          patched so that Android's app seccomp filter does not kill them, then
+#          tested under a simulation of that filter (start server, load Unity files,
+#          export, make a method map, private engine socket).
 #  apk     (x86 runner):   Android app with the tested runtime inside, signed.
 #  report:                 pushes the logs to the assetripper-android-ci branch.
+#
+# A commit message containing [ci-only] runs everything but does not publish a release.
 name: Asset Digger (Android)
 
 on:
@@ -21,12 +27,120 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  runtime:
-    name: Build and test the ARM64 runtime
+  dumper:
+    name: Build Il2CppDumper (NativeAOT, linux-arm64)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
+    timeout-minutes: 40
+    env:
+      IL2CPPDUMPER_REPO: https://github.com/Perfare/Il2CppDumper.git
+      IL2CPPDUMPER_COMMIT: 4741d46ba9cd6159c5d853eb9d6fc48b4bfa2b1a
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Native toolchain for NativeAOT
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang zlib1g-dev >/dev/null
+          clang --version | head -n 1
+
+      - name: Fetch the Il2CppDumper source (pinned commit)
+        run: |
+          set -euo pipefail
+          mkdir -p work logs
+          git init -q work/il2cppdumper
+          git -C work/il2cppdumper remote add origin "$IL2CPPDUMPER_REPO"
+          git -C work/il2cppdumper fetch -q --depth 1 origin "$IL2CPPDUMPER_COMMIT"
+          git -C work/il2cppdumper checkout -q FETCH_HEAD
+          git -C work/il2cppdumper log -1 --format='%H %ad %s' | tee logs/il2cppdumper-source.txt
+
+      - name: Patch for NativeAOT
+        run: python3 ci/patch_il2cppdumper.py work/il2cppdumper/Il2CppDumper ci/il2cppdumper 2>&1 | tee logs/il2cppdumper-patch.txt
+
+      - name: Publish (NativeAOT, linux-arm64)
+        run: |
+          set -o pipefail
+          dotnet publish work/il2cppdumper/Il2CppDumper/Il2CppDumper.csproj -c Release -r linux-arm64 \
+            -o work/dumper-publish -nologo 2>&1 | tee logs/il2cppdumper-build.txt
+          ls -la work/dumper-publish | tee -a logs/il2cppdumper-build.txt
+
+      - name: Check the binary
+        run: |
+          set -euo pipefail
+          B=work/dumper-publish/Il2CppDumper
+          test -x "$B"
+          readelf -h "$B" | grep -q AArch64
+          readelf -l "$B" | grep -i interpreter | tee logs/il2cppdumper-elf.txt
+          readelf -d "$B" | grep NEEDED | tee -a logs/il2cppdumper-elf.txt
+          maxglibc=$(objdump -T "$B" | grep -o 'GLIBC_[0-9.]*' | sort -u -V | tail -n 1)
+          echo "highest glibc symbol version: $maxglibc" | tee -a logs/il2cppdumper-elf.txt
+          # the app bundles glibc 2.36 (Debian bookworm)
+          python3 -c "import sys; v=tuple(int(x) for x in sys.argv[1].split('_')[1].split('.')); sys.exit(0 if v <= (2,36) else 1)" "$maxglibc"
+
+      - name: Download a real IL2CPP game (the repo owner's own Unity 6 build)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p work/sample
+          gh release download grid-prototype-build-5 --repo "$GITHUB_REPOSITORY" --pattern 'GridPrototype-5.apk' --dir work/sample
+          unzip -o -j -q work/sample/GridPrototype-5.apk lib/arm64-v8a/libil2cpp.so \
+            assets/bin/Data/Managed/Metadata/global-metadata.dat -d work/sample
+          ls -la work/sample | tee logs/il2cpp-sample.txt
+
+      - name: Smoke test on the build machine
+        run: |
+          set -uo pipefail
+          D=work/dumper
+          rm -rf "$D" && mkdir -p "$D/scripts" work/mm
+          cp work/dumper-publish/Il2CppDumper "$D/"
+          cp ci/il2cppdumper/config.json "$D/config.json"
+          cp work/il2cppdumper/Il2CppDumper/*.py "$D/scripts/"
+          cp work/il2cppdumper/LICENSE "$D/LICENSE.txt"
+          start=$(date +%s)
+          timeout 900 "$D/Il2CppDumper" work/sample/libil2cpp.so work/sample/global-metadata.dat work/mm < /dev/null \
+            2>&1 | tee logs/il2cppdumper-native.txt
+          echo "exit ${PIPESTATUS[0]} after $(( $(date +%s) - start )) s" | tee -a logs/il2cppdumper-native.txt
+          (cd work/mm && find . -type f -printf '%s %p\n' | sort -k2) | tee logs/il2cppdumper-native-files.txt
+          head -n 120 work/mm/dump.cs > logs/dump-head.cs 2>/dev/null || true
+          rva=$(grep -c '// RVA: 0x' work/mm/dump.cs 2>/dev/null || echo 0)
+          echo "methods with an address in dump.cs: $rva" | tee -a logs/il2cppdumper-native.txt
+          test "$rva" -gt 100
+          test -s work/mm/script.json
+          test -s work/mm/il2cpp.h
+          test -s work/mm/stringliteral.json
+          test -s work/mm/DummyDll/Assembly-CSharp.dll
+          python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('script.json:', {k: (len(v) if isinstance(v, list) else v) for k, v in d.items()})" \
+            work/mm/script.json | tee -a logs/il2cppdumper-native.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dumper
+          path: work/dumper/
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dumper-logs
+          path: logs/
+          retention-days: 14
+
+  runtime:
+    name: Build and test the ARM64 runtime
+    needs: dumper
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dumper
+          path: work/dumper
 
       - name: Unpack AssetRipper (linux-arm64)
         run: |
@@ -42,7 +156,20 @@ jobs:
           python3 ci/fetch_debs.py work/debs work/sysroot libc6 libgcc-s1 libssl3 2>&1 | tee logs/debian-packages.txt
 
       - name: Assemble the runtime
-        run: bash ci/build_runtime.sh work/assetripper work/sysroot work/runtime logs
+        run: |
+          chmod +x work/dumper/Il2CppDumper
+          bash ci/build_runtime.sh work/assetripper work/sysroot work/runtime logs work/dumper
+
+      - name: Download a real IL2CPP game for the tests (the repo owner's own Unity 6 build)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p work/il2cpp-sample
+          gh release download grid-prototype-build-5 --repo "$GITHUB_REPOSITORY" --pattern 'GridPrototype-5.apk' --dir work/il2cpp-sample
+          unzip -o -j -q work/il2cpp-sample/GridPrototype-5.apk lib/arm64-v8a/libil2cpp.so \
+            assets/bin/Data/Managed/Metadata/global-metadata.dat -d work/il2cpp-sample
+          ls -la work/il2cpp-sample
 
       - name: Build the Android seccomp simulator
         # static, so the runtime's LD_LIBRARY_PATH/LD_PRELOAD (meant for AssetRipper) cannot affect it
@@ -54,7 +181,7 @@ jobs:
           # test a copy, so files written during the test never end up in the APK
           rm -rf work/runtime-test && cp -a work/runtime work/runtime-test
           bash ci/test_runtime.sh work/runtime-test work/android_seccomp_sim ci/android_allowed_arm64.txt \
-            work/assetripper/AssetRipper.GUI.Free logs/test 2>&1 | tee logs/test-output.txt
+            work/assetripper/AssetRipper.GUI.Free logs/test work/il2cpp-sample 2>&1 | tee logs/test-output.txt
           code=${PIPESTATUS[0]}
           cat logs/test/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null
           exit $code
@@ -166,6 +293,7 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | head -n 5 | tee -a logs/apk.txt
 
       - name: Publish the release
+        if: ${{ !contains(github.event.head_commit.message, '[ci-only]') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -203,7 +331,7 @@ jobs:
 
   report:
     name: Publish the CI report
-    needs: [runtime, apk]
+    needs: [dumper, runtime, apk]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -217,6 +345,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.run_number }}
+          RESULT_DUMPER: ${{ needs.dumper.result }}
           RESULT_RUNTIME: ${{ needs.runtime.result }}
           RESULT_APK: ${{ needs.apk.result }}
         run: |
@@ -234,8 +363,8 @@ jobs:
           mkdir -p "reports/run-$RUN"
           cp -r ../logs/. "reports/run-$RUN/" || true
           find "reports/run-$RUN" -type f -size +3M -delete || true
-          printf 'run %s (attempt %s)\ncommit %s\nruntime job: %s\napk job: %s\n' \
-            "$RUN" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" "$RESULT_RUNTIME" "$RESULT_APK" > "reports/run-$RUN/RESULT.txt"
+          printf 'run %s (attempt %s)\ncommit %s\ndumper job: %s\nruntime job: %s\napk job: %s\n' \
+            "$RUN" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" "$RESULT_DUMPER" "$RESULT_RUNTIME" "$RESULT_APK" > "reports/run-$RUN/RESULT.txt"
           cp "reports/run-$RUN/RESULT.txt" latest.txt
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
