@@ -276,6 +276,15 @@ jobs:
             echo "KEY_ALIAS=assetripper"
           } >> "$GITHUB_ENV"
 
+      - name: Test the engine proxy (token gate + Unix-socket tunnel)
+        run: |
+          set -euo pipefail
+          mkdir -p logs work/proxytest
+          AJAR=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -n 1)
+          javac -cp "$AJAR" -d work/proxytest \
+            app/src/main/java/com/mxyan/assetripper/EngineProxy.java ci/test/EngineProxyTest.java
+          java -cp "work/proxytest:$AJAR" com.mxyan.assetripper.EngineProxyTest 2>&1 | tee logs/proxy-test.txt
+
       - name: Build the APK
         run: |
           set -o pipefail
@@ -313,6 +322,10 @@ jobs:
           - Open \`.apk\`, \`.xapk\`, \`.apks\`, \`.obb\`, asset bundles, folders, or an installed game
           - Browse and preview textures, audio, models and text
           - **Export → Unity project as ZIP**: one file to unzip and open in Unity Hub (README inside)
+          - **Game check**: tells you if a game is Mono (real C# source) or IL2CPP (empty script stubs)
+          - **Include the game's own code files** (libil2cpp.so, global-metadata.dat, APKs) with checksums
+          - **IL2CPP method map** (Il2CppDumper): names + addresses of every method, searchable on the phone, for IDA / Ghidra
+          - The engine runs on a private socket other apps can't reach
           - Exports and ZIPs go to *Internal storage/AssetDigger/Exports*
 
           Engine: AssetRipper build $AR_BUILD - app built from ${GITHUB_SHA::7}.

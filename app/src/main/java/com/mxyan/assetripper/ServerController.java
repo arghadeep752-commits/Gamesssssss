@@ -51,6 +51,9 @@ final class ServerController {
     private volatile int installPermille = -1;
     private OutputStream logFile;
     private Thread worker;
+    private volatile EngineProxy proxy;
+    private volatile String token;
+    private volatile boolean proxyMode;
 
     static synchronized ServerController get(Context c) {
         if (instance == null) {
@@ -190,6 +193,7 @@ final class ServerController {
                 }
             } catch (Throwable ignored) {
             }
+            stopProxy();
             killStrayProcesses();
         }, "assetripper-stop").start();
     }
@@ -286,76 +290,113 @@ final class ServerController {
             //noinspection ResultOfMethodCallIgnored
             arLog.delete();
 
-            int p = pickPort();
-            List<String> cmd = new ArrayList<>();
-            cmd.add(new File(rt, RuntimeInstaller.BINARY).getAbsolutePath());
-            cmd.add("--port");
-            cmd.add(String.valueOf(p));
-            cmd.add("--log-path");
-            cmd.add(arLog.getAbsolutePath());
-            // Note: no --headless. In headless mode AssetRipper would empty a non-empty
-            // export folder without asking. Without it, it refuses (there is no desktop
-            // dialog to ask), and the app steers users to a fresh subfolder instead.
+            File socket = new File(app.getFilesDir(), "engine.sock");
+            //noinspection ResultOfMethodCallIgnored
+            socket.delete();
+            token = newToken();
+            long heap = heapLimitBytes(app, 0.75);
 
-            ProcessBuilder pb = new ProcessBuilder(cmd);
-            pb.directory(rt); // the ELF interpreter path is relative: lib/ld-linux-aarch64.so.1
-            pb.redirectErrorStream(true);
-            Map<String, String> env = pb.environment();
-            env.clear();
-            env.put("PATH", "/system/bin:/system/xbin");
-            env.put("HOME", home.getAbsolutePath());
-            env.put("TMPDIR", tmp.getAbsolutePath());
-            env.put("XDG_CONFIG_HOME", new File(home, ".config").getAbsolutePath());
-            env.put("XDG_DATA_HOME", new File(home, ".local/share").getAbsolutePath());
-            env.put("XDG_CACHE_HOME", tmp.getAbsolutePath());
-            env.put("LANG", "C.UTF-8");
-            env.put("LC_ALL", "C.UTF-8");
-            env.put("LD_LIBRARY_PATH", lib.getAbsolutePath());
-            File guard = new File(lib, "libsigsys_guard.so");
-            if (guard.isFile()) {
-                env.put("LD_PRELOAD", guard.getAbsolutePath());
-            }
-            env.put("GLIBC_TUNABLES", "glibc.pthread.rseq=0");
-            env.put("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1");
-            env.put("DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY", "0");
-            env.put("DOTNET_gcServer", "0");
-            env.put("DOTNET_GCHeapHardLimit", Long.toHexString(heapLimitBytes()));
-            env.put("DOTNET_EnableDiagnostics", "0");
-
-            log("Starting: " + String.join(" ", cmd));
-            log("GC heap limit: " + Util.formatSize(heapLimitBytes()));
-            final Process proc = pb.start();
-            process = proc;
-            port = p;
-            Thread reader = new Thread(() -> pump(proc.getInputStream()), "assetripper-console");
-            reader.start();
-
+            // Preferred: the engine listens on a Unix socket inside our private storage (no other
+            // app can reach it), and a token-gated loopback proxy bridges the WebView to it. If the
+            // socket does not come up, fall back to a plain loopback TCP port (still works, just not
+            // isolated from other apps on the phone).
+            Process proc = null;
+            Thread reader = null;
             boolean ready = false;
-            long deadline = SystemClock.elapsedRealtime() + 180_000;
-            while (!stopRequested && SystemClock.elapsedRealtime() < deadline) {
-                if (!proc.isAlive()) {
+            for (int attempt = 0; attempt < 2 && !stopRequested && !ready; attempt++) {
+                boolean useSocket = attempt == 0;
+                stopProxy();
+                int enginePort = pickPort();
+                List<String> cmd = new ArrayList<>();
+                cmd.add(new File(rt, RuntimeInstaller.BINARY).getAbsolutePath());
+                cmd.add("--port");
+                cmd.add(String.valueOf(enginePort));
+                cmd.add("--log-path");
+                cmd.add(arLog.getAbsolutePath());
+                // Note: no --headless. In headless mode AssetRipper would empty a non-empty
+                // export folder without asking. Without it, it refuses (there is no desktop
+                // dialog to ask), and the app steers users to a fresh subfolder instead.
+
+                ProcessBuilder pb = new ProcessBuilder(cmd);
+                pb.directory(rt); // the ELF interpreter path is relative: lib/ld-linux-aarch64.so.1
+                pb.redirectErrorStream(true);
+                Map<String, String> env = pb.environment();
+                env.clear();
+                putRuntimeEnv(app, env, heap);
+                if (useSocket) {
+                    // ASP.NET Core Kestrel binds only this endpoint (no TCP port) when it is set.
+                    env.put("Kestrel__Endpoints__Private__Url", "http://unix:" + socket.getAbsolutePath());
+                }
+
+                log(useSocket ? "Starting the engine on a private socket…" : "Starting the engine on a local port…");
+                log("GC heap limit: " + Util.formatSize(heap));
+                proc = pb.start();
+                process = proc;
+                reader = new Thread(pumpTask(proc.getInputStream()), "assetripper-console");
+                reader.start();
+
+                if (useSocket) {
+                    EngineProxy p = EngineProxy.forUnixSocket(token, socket.getAbsolutePath());
+                    try {
+                        int proxyPort = p.start();
+                        proxy = p;
+                        proxyMode = true;
+                        port = proxyPort;
+                    } catch (IOException e) {
+                        log("Could not start the local proxy: " + e);
+                        proxyMode = false;
+                        port = enginePort;
+                    }
+                } else {
+                    proxyMode = false;
+                    port = enginePort;
+                }
+
+                long deadline = SystemClock.elapsedRealtime() + 180_000;
+                while (!stopRequested && SystemClock.elapsedRealtime() < deadline) {
+                    if (!proc.isAlive()) {
+                        break;
+                    }
+                    if (probe()) {
+                        ready = true;
+                        break;
+                    }
+                    SystemClock.sleep(400);
+                }
+                if (ready) {
                     break;
                 }
-                if (probe(p)) {
-                    ready = true;
-                    break;
+                if (useSocket && proc.isAlive() && !stopRequested) {
+                    // The socket did not answer; retry once on a plain TCP port.
+                    log("The private socket did not answer; retrying on a local port.");
+                    stopProxy();
+                    proc.destroyForcibly();
+                    proc.waitFor();
+                    process = null;
                 }
-                SystemClock.sleep(400);
             }
+
             if (ready) {
-                log("AssetRipper is ready at " + baseUrl());
+                log("AssetRipper is ready" + (proxyMode ? " (private socket)" : "") + " at " + baseUrl());
                 setState(State.RUNNING, baseUrl());
-            } else if (proc.isAlive() && !stopRequested) {
+            } else if (proc != null && proc.isAlive() && !stopRequested) {
                 log("AssetRipper did not answer within 3 minutes; stopping it.");
                 proc.destroyForcibly();
+            }
+            if (proc == null) {
+                setState(State.FAILED, "The engine could not be started.");
+                return;
             }
 
             int code = proc.waitFor();
             try {
-                reader.join(2000);
+                if (reader != null) {
+                    reader.join(2000);
+                }
             } catch (InterruptedException ignored) {
             }
             process = null;
+            stopProxy();
             log("AssetRipper exited: " + describeExit(code));
             if (stopRequested) {
                 setState(State.IDLE, "Stopped");
@@ -381,7 +422,43 @@ final class ServerController {
         }
     }
 
-    private long heapLimitBytes() {
+    /**
+     * The environment that every bundled program (the engine and Il2CppDumper) needs on Android:
+     * a writable HOME/TMPDIR, the bundled glibc on LD_LIBRARY_PATH, the SIGSYS guard preloaded,
+     * and the .NET tuning that keeps NativeAOT happy without a desktop. Shared so the engine and
+     * the method-map tool run in exactly the same way.
+     */
+    static void putRuntimeEnv(Context app, Map<String, String> env, long heapBytes) {
+        File rt = RuntimeInstaller.runtimeDir(app);
+        File lib = new File(rt, "lib");
+        File home = new File(app.getFilesDir(), "home");
+        File tmp = new File(app.getCacheDir(), "tmp");
+        //noinspection ResultOfMethodCallIgnored
+        home.mkdirs();
+        //noinspection ResultOfMethodCallIgnored
+        tmp.mkdirs();
+        env.put("PATH", "/system/bin:/system/xbin");
+        env.put("HOME", home.getAbsolutePath());
+        env.put("TMPDIR", tmp.getAbsolutePath());
+        env.put("XDG_CONFIG_HOME", new File(home, ".config").getAbsolutePath());
+        env.put("XDG_DATA_HOME", new File(home, ".local/share").getAbsolutePath());
+        env.put("XDG_CACHE_HOME", tmp.getAbsolutePath());
+        env.put("LANG", "C.UTF-8");
+        env.put("LC_ALL", "C.UTF-8");
+        env.put("LD_LIBRARY_PATH", lib.getAbsolutePath());
+        File guard = new File(lib, "libsigsys_guard.so");
+        if (guard.isFile()) {
+            env.put("LD_PRELOAD", guard.getAbsolutePath());
+        }
+        env.put("GLIBC_TUNABLES", "glibc.pthread.rseq=0");
+        env.put("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1");
+        env.put("DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY", "0");
+        env.put("DOTNET_gcServer", "0");
+        env.put("DOTNET_GCHeapHardLimit", Long.toHexString(heapBytes));
+        env.put("DOTNET_EnableDiagnostics", "0");
+    }
+
+    static long heapLimitBytes(Context app, double fraction) {
         long total = 0;
         try {
             ActivityManager am = (ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE);
@@ -393,7 +470,7 @@ final class ServerController {
         if (total <= 0) {
             total = 3L * 1024 * 1024 * 1024;
         }
-        long limit = total * 3 / 4;
+        long limit = (long) (total * fraction);
         return Math.max(limit, 768L * 1024 * 1024);
     }
 
@@ -431,10 +508,10 @@ final class ServerController {
         }
     }
 
-    private static boolean probe(int port) {
+    private boolean probe() {
         HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/").openConnection(Proxy.NO_PROXY);
+            c = openConnection(baseUrl());
             c.setConnectTimeout(1000);
             c.setReadTimeout(5000);
             c.setInstanceFollowRedirects(false);
@@ -446,6 +523,53 @@ final class ServerController {
             if (c != null) {
                 c.disconnect();
             }
+        }
+    }
+
+    /** True when the engine is reached through the private, token-gated proxy. */
+    boolean isProxied() {
+        return proxyMode;
+    }
+
+    /**
+     * Opens an HttpURLConnection to the engine, carrying this session's token when the engine is
+     * behind the private proxy (so the proxy lets the request through). Use for every app-side
+     * call to the engine.
+     */
+    HttpURLConnection openConnection(String url) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection(Proxy.NO_PROXY);
+        String t = token;
+        if (proxyMode && t != null) {
+            c.setRequestProperty(EngineProxy.headerName(), t);
+        }
+        return c;
+    }
+
+    /** The per-session secret, or null before the engine starts. */
+    String token() {
+        return token;
+    }
+
+    private Runnable pumpTask(InputStream in) {
+        return () -> pump(in);
+    }
+
+    private static String newToken() {
+        byte[] b = new byte[24];
+        new java.security.SecureRandom().nextBytes(b);
+        StringBuilder s = new StringBuilder(b.length * 2);
+        for (byte x : b) {
+            s.append(Character.forDigit((x >> 4) & 0xF, 16)).append(Character.forDigit(x & 0xF, 16));
+        }
+        return s.toString();
+    }
+
+    private void stopProxy() {
+        EngineProxy p = proxy;
+        proxy = null;
+        proxyMode = false;
+        if (p != null) {
+            p.stop();
         }
     }
 

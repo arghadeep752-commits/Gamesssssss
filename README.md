@@ -17,14 +17,54 @@ Asset Digger is an Android app that runs the **AssetRipper** engine (the Linux A
    (a README inside names the game's Unity version), or export a folder / assets only.
    Everything goes to *Internal storage/AssetDigger/Exports*.
 
-The Export sheet shows whether the game is a **Mono** build (real C# source can be
-decompiled) or an **IL2CPP** build (C# was compiled to machine code, so the scripts come
-out as empty outlines — no tool can recover IL2CPP source). Before exporting an IL2CPP
-Unity project it warns you, so you're not surprised by empty scripts. For an IL2CPP game
-you can also tick **include the game's original binaries** to bundle its `libil2cpp.so` and
-`global-metadata.dat` (the same files already in the APK) into the ZIP.
+### The game check (Mono vs IL2CPP)
+
+The Export sheet first says what the game is:
+
+- **Mono** build — the real C# ships as `Assembly-CSharp.dll`, so the export includes
+  decompiled, readable C# source.
+- **IL2CPP** build — the C# was compiled to native machine code (`libil2cpp.so` +
+  `global-metadata.dat`) when the game was built, so the exported scripts are empty
+  outlines (names only, no code). No tool can recover IL2CPP source; before an IL2CPP
+  Unity-project export the app warns you so you aren't surprised.
+
+The check reads folders, `.apk`/`.xapk`/`.apks`/`.obb` files and APKs nested inside XAPK/APKS
+bundles, reports the Unity version and metadata version, and says plainly when a game's code
+is **encrypted or packed** by its developer (Asset Digger does not break game protection).
+
+### Keep the game's own code files
+
+Tick **include the game's own code files** in the Export sheet to bundle the game's
+unchanged `libil2cpp.so` (per ABI), `global-metadata.dat`, any managed `.dll`s and, for an
+installed game, its APK/OBB files into the ZIP under `_OriginalCode/`, with a `SHA256SUMS.txt`
+so you can verify them. These are copies of files already inside the game — useful if you
+want to come back to the game's real code later.
+
+### IL2CPP method map (for IDA / Ghidra)
+
+For an IL2CPP game, **Export → Method map** (or **More → IL2CPP method map**) runs the bundled
+**Il2CppDumper** (MIT) on the phone and produces, the same as on a PC:
+
+- `dump.cs` — every class, field and method with its RVA, file offset and VA;
+- `script.json` + `il2cpp.h` — for the IDA / Ghidra naming scripts (included);
+- `DummyDll/` — the game's assemblies with full signatures (no method bodies).
+
+A built-in **method finder** lets you search the map by class or method name on the phone and
+copy a method's file offset; you then open `libil2cpp.so` in a desktop disassembler (IDA,
+Ghidra) at that offset. The map recovers names and addresses, **not** the original C# source,
+and Asset Digger never modifies the game.
 
 Keep the app open during big loads and exports; the terminal icon (top right) shows the live engine log.
+
+## Safety
+
+- The engine runs on a **private Unix socket** inside the app's own storage, which other apps
+  on the phone cannot open. A small loopback proxy bridges the in-app browser to it and
+  admits only requests carrying a per-session secret token, so no other app can drive the
+  engine (load or export arbitrary files). If the socket cannot be used, the app falls back to
+  a local port and says so in the log.
+- Games are only ever **read**. Asset Digger does not patch, repackage or modify any game, and
+  it refuses to touch games whose code the developer has encrypted or packed.
 
 ## How it works
 
@@ -43,15 +83,29 @@ a desktop Linux program cannot run on its own. The build therefore:
 - targets API 28, the last level at which Android lets an app execute a program
   stored in its own data folder.
 
-CI (`.github/workflows/assetripper-android.yml`) tests the runtime on an ARM64 runner
-under a simulation of Android's seccomp filter (the unpatched binary must die with
-SIGSYS; the patched one must start, load real Unity bundles and export), then builds and
-signs the APK. Logs are pushed to the `assetripper-android-ci` branch.
+The method map uses **Il2CppDumper**, which the CI builds from a pinned commit as a NativeAOT
+`linux-arm64` program (`ci/patch_il2cppdumper.py` makes it AOT-safe: a non-generic structure
+reader and reflection-free JSON) and patches the same way as the engine so it survives the
+seccomp filter. It ships under `il2cppdumper/` in the runtime.
+
+CI (`.github/workflows/assetripper-android.yml`) runs on ARM64 runners under a simulation of
+Android's seccomp filter:
+
+- the unpatched engine must die with SIGSYS; the patched one must start, load real Unity
+  bundles and export;
+- Il2CppDumper must build, and produce a real method map for an actual IL2CPP game (the repo
+  owner's own Unity 6 build) — both on the build machine and under the seccomp filter;
+- an IL2CPP game APK must load and export through the engine;
+- the engine must answer on a **private Unix socket with no TCP port**.
+
+Then it builds and signs the APK. Logs are pushed to the `assetripper-android-ci` branch.
+A commit message containing `[ci-only]` runs everything but skips publishing a release.
 
 ## Licenses
 
 AssetRipper is free software under GPL-3.0, (c) the AssetRipper contributors:
 https://github.com/AssetRipper/AssetRipper (its in-app *Licenses* page lists its
-dependencies). glibc (LGPL-2.1+), libgcc (GPL-3.0 with runtime exception), OpenSSL
-(Apache-2.0) and Capstone (BSD) come from their upstream/Debian builds unchanged except
-for the syscall patching described above.
+dependencies). **Il2CppDumper** is MIT, (c) Perfare: https://github.com/Perfare/Il2CppDumper
+(its licence travels in the runtime and in every method-map ZIP). glibc (LGPL-2.1+), libgcc
+(GPL-3.0 with runtime exception), OpenSSL (Apache-2.0) and Capstone (BSD) come from their
+upstream/Debian builds unchanged except for the syscall patching described above.

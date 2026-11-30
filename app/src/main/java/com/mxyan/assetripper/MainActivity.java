@@ -24,6 +24,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.ConsoleMessage;
+import android.webkit.CookieManager;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -63,6 +64,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -110,6 +112,8 @@ public class MainActivity extends Activity implements ServerController.Listener 
     private long busySince;
     private boolean askedPermissionThisRun;
     private boolean actionRunning;
+    private GameFormat.Result loadedFormat;
+    private String loadedFormatPath;
 
     private final Runnable busyTicker = new Runnable() {
         @Override
@@ -463,6 +467,8 @@ public class MainActivity extends Activity implements ServerController.Listener 
         s.setLoadWithOverviewMode(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE); // pages change whenever a game is loaded
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
         w.addJavascriptInterface(new WebBridge(this), "AndroidBridge");
         w.setWebViewClient(new Client());
         w.setWebChromeClient(new Chrome());
@@ -484,8 +490,24 @@ public class MainActivity extends Activity implements ServerController.Listener 
         loadedBase = null;
         if (server.isRunning()) {
             loadedBase = server.baseUrl();
-            web.loadUrl(loadedBase);
+            loadEngine(loadedBase);
         }
+    }
+
+    /** Seeds the per-session token cookie (so the private proxy admits it), then navigates. */
+    private void loadEngine(String url) {
+        String token = server.token();
+        if (server.isProxied() && token != null) {
+            try {
+                String origin = server.baseUrl();
+                origin = origin.endsWith("/") ? origin.substring(0, origin.length() - 1) : origin;
+                CookieManager.getInstance().setCookie(origin,
+                        EngineProxy.cookieName() + "=" + token + "; Path=/");
+                CookieManager.getInstance().flush();
+            } catch (Throwable ignored) {
+            }
+        }
+        web.loadUrl(url);
     }
 
     private final Runnable installTicker = new Runnable() {
@@ -608,7 +630,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 String base = server.baseUrl();
                 if (!base.equals(loadedBase)) {
                     loadedBase = base;
-                    web.loadUrl(base);
+                    loadEngine(base);
                 }
                 if (pendingLoad != null) {
                     String p = pendingLoad;
@@ -667,33 +689,38 @@ public class MainActivity extends Activity implements ServerController.Listener 
             if (isFinishing()) {
                 return;
             }
-            final GameFormat.Result fmt = loaded ? detectFormat() : new GameFormat.Result(GameFormat.Kind.UNKNOWN, null, null);
+            final GameFormat.Result fmt = loaded ? detectFormat() : GameFormat.UNKNOWN_RESULT;
             final boolean il2cpp = fmt.kind == GameFormat.Kind.IL2CPP;
-            // Checkbox state for "include original binaries"; read when an export action runs.
-            final boolean[] includeBin = {false};
-            String sub = loaded ? "Export \"" + gameName() + "\"" : "Open a game first, then export it here.";
+            // Checkbox state for "include the game's own code files"; read when an export runs.
+            final boolean[] includeCode = {false};
+            String sub = loaded ? fmt.summary() : "Open a game first, then export it here.";
             Sheet s = new Sheet(this, "Export", sub);
             if (loaded && fmt.kind == GameFormat.Kind.MONO) {
                 s.note("Mono game — the export includes the real decompiled C# source.");
             } else if (il2cpp) {
-                s.note("IL2CPP game — its C# was compiled to machine code when the game was built, so the "
-                        + "script files export as empty outlines (names only, no code). Assets still export fully. "
-                        + "No tool can rebuild IL2CPP source.");
+                s.note("IL2CPP game — its C# was compiled to machine code when the game was built, so the script "
+                        + "files export as empty outlines (names only, no code). Assets still export fully. No tool "
+                        + "can rebuild IL2CPP source; the method map below gives names and addresses for a desktop "
+                        + "disassembler.");
             }
             s.section("For Unity");
             s.action(R.drawable.ic_zip, Ui.ACCENT, "Unity project as ZIP",
                     "Recommended. One ZIP: unzip it and open the folder in Unity Hub", loaded,
-                    () -> exportZip("UnityProject", includeBin[0]));
+                    () -> exportZip("UnityProject", includeCode[0]));
             s.action(R.drawable.ic_cube, Ui.ACCENT, "Unity project as folder", "Saved to AssetDigger/Exports", loaded,
                     () -> exportGame("UnityProject", Util.defaultExportFolder().getAbsolutePath(), true));
             s.section("Assets only");
             s.action(R.drawable.ic_zip, Ui.TEAL, "Assets as ZIP", "Images, audio, models and text in one ZIP", loaded,
-                    () -> exportZip("PrimaryContent", includeBin[0]));
+                    () -> exportZip("PrimaryContent", includeCode[0]));
             s.action(R.drawable.ic_image, Ui.TEAL, "Assets as folder", "Saved to AssetDigger/Exports", loaded,
                     () -> exportGame("PrimaryContent", Util.defaultExportFolder().getAbsolutePath(), true));
-            if (il2cpp && fmt.hasOriginalBinaries()) {
-                s.section("Original files");
-                s.view(binariesCheckbox(includeBin));
+            if (il2cpp) {
+                s.section("IL2CPP code");
+                s.action(R.drawable.ic_search, Ui.TEAL, "Method map", mapActionSub(fmt), loaded,
+                        () -> showMethodMapSheet(fmt));
+                if (fmt.hasOriginalCode()) {
+                    s.view(codeCheckbox(includeCode, fmt));
+                }
             }
             s.section("More");
             s.action(R.drawable.ic_tune, Ui.TEXT2, "Advanced export", "Choose any folder and options", true,
@@ -705,10 +732,19 @@ public class MainActivity extends Activity implements ServerController.Listener 
         });
     }
 
-    /** Checkbox for "include the game's original binaries" in an IL2CPP export. */
-    private CheckBox binariesCheckbox(boolean[] holder) {
+    private String mapActionSub(GameFormat.Result fmt) {
+        if (fmt.canMapMethods()) {
+            return "Names + addresses of every method (for IDA / Ghidra)";
+        }
+        return fmt.metadataProtected || fmt.libProtected ? "This game's code is protected — no map" : "Needs an IL2CPP game";
+    }
+
+    /** Checkbox for "include the game's own code files" in an export. */
+    private CheckBox codeCheckbox(boolean[] holder, GameFormat.Result fmt) {
         CheckBox cb = new CheckBox(this);
-        cb.setText("Also include the game's original binaries (libil2cpp.so, global-metadata.dat)");
+        String what = fmt.packageName != null ? "the game's APKs, libil2cpp.so and global-metadata.dat"
+                : "libil2cpp.so and global-metadata.dat";
+        cb.setText("Also include the game's own code files (" + what + ")");
         cb.setTextColor(Ui.TEXT2);
         cb.setTextSize(13f);
         cb.setButtonTintList(ColorStateList.valueOf(Ui.ACCENT));
@@ -721,6 +757,8 @@ public class MainActivity extends Activity implements ServerController.Listener 
     private void showMoreSheet() {
         new Sheet(this, "More", null)
                 .action(R.drawable.ic_search, "Search assets", "Find assets by name", () -> openPage("Search/View"))
+                .action(R.drawable.ic_terminal, "IL2CPP method map", "Names + addresses for IDA / Ghidra",
+                        this::openMethodMap)
                 .action(R.drawable.ic_settings, "Engine settings", "Export formats, script and texture options",
                         () -> openPage("Settings/Edit"))
                 .action(R.drawable.ic_tune, "Configuration files", null, () -> openPage("ConfigurationFiles"))
@@ -740,7 +778,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
             Toast.makeText(this, "The engine is not running yet", Toast.LENGTH_SHORT).show();
             return;
         }
-        web.loadUrl(server.baseUrl() + path);
+        loadEngine(server.baseUrl() + path);
     }
 
     private void reloadPage() {
@@ -778,7 +816,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
             boolean loaded = false;
             HttpURLConnection c = null;
             try {
-                c = (HttpURLConnection) new URL(url).openConnection(Proxy.NO_PROXY);
+                c = server.openConnection(url);
                 c.setConnectTimeout(3000);
                 c.setReadTimeout(8000);
                 try (InputStream in = c.getInputStream()) {
@@ -864,9 +902,11 @@ public class MainActivity extends Activity implements ServerController.Listener 
         runServerAction("LoadFolder", "Path=" + formValue(p), "Opening " + name, () -> {
             setGameName(name);
             setGamePath(p);
+            loadedFormat = null;
+            loadedFormatPath = null;
             addRecent(p, name);
             if (server.isRunning()) {
-                web.loadUrl(server.baseUrl());
+                loadEngine(server.baseUrl());
             }
         });
     }
@@ -915,10 +955,21 @@ public class MainActivity extends Activity implements ServerController.Listener 
         prefs().edit().putString("gamePath", path == null ? "" : path).apply();
     }
 
-    /** Detects the loaded game's engine format (Mono / IL2CPP), or UNKNOWN if not determinable. */
+    /**
+     * Inspects the loaded game (Mono / IL2CPP, Unity version, where its code files are). Cached
+     * per game path, because a scan reads the whole folder / archive.
+     */
     private GameFormat.Result detectFormat() {
         String p = gamePath();
-        return p == null ? GameFormat.detect(null) : GameFormat.detect(new File(p));
+        if (p == null) {
+            return GameFormat.UNKNOWN_RESULT;
+        }
+        if (loadedFormat != null && p.equals(loadedFormatPath)) {
+            return loadedFormat;
+        }
+        loadedFormat = GameFormat.inspect(this, p);
+        loadedFormatPath = p;
+        return loadedFormat;
     }
 
     private List<String[]> recents() {
@@ -988,7 +1039,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
     }
 
     /** Exports to a private folder, then packs everything into one ZIP in AssetDigger/Exports. */
-    void exportZip(String kind, boolean includeBinaries) {
+    void exportZip(String kind, boolean includeCode) {
         if (!"UnityProject".equals(kind) && !"PrimaryContent".equals(kind)) {
             return;
         }
@@ -1013,15 +1064,15 @@ public class MainActivity extends Activity implements ServerController.Listener 
                             + "names, no code inside), and the project won't play in Unity as-is. This is true of "
                             + "every IL2CPP game and every tool — the original C# source can't be recovered.\n\n"
                             + "You'll still get every asset: images, audio, models, scenes and prefabs.\n\nExport anyway?")
-                    .setPositiveButton("Export", (d, w) -> runZipExport(kind, project, includeBinaries, fmt))
+                    .setPositiveButton("Export", (d, w) -> runZipExport(kind, project, includeCode, fmt))
                     .setNegativeButton("Cancel", null)
                     .show();
             return;
         }
-        runZipExport(kind, project, includeBinaries, fmt);
+        runZipExport(kind, project, includeCode, fmt);
     }
 
-    private void runZipExport(String kind, boolean project, boolean includeBinaries, GameFormat.Result fmt) {
+    private void runZipExport(String kind, boolean project, boolean includeCode, GameFormat.Result fmt) {
         final String name = zipSafe(gameName());
         final File work = new File(getFilesDir(), "zip_work");
         Util.deleteRecursive(work);
@@ -1030,7 +1081,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
         final File exportDir = new File(work, "export");
         String body = "Path=" + formValue(exportDir.getAbsolutePath()) + "&CreateSubfolder=false";
         runServerAction("Export/" + kind, body, project ? "Exporting Unity project" : "Exporting assets",
-                () -> packZip(project, name, work, exportDir, includeBinaries, fmt));
+                () -> packZip(project, name, work, exportDir, includeCode, fmt));
     }
 
     private static String zipSafe(String s) {
@@ -1038,7 +1089,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
         return n.isEmpty() ? "Game" : n;
     }
 
-    private void packZip(boolean project, String name, File work, File exportDir, boolean includeBinaries,
+    private void packZip(boolean project, String name, File work, File exportDir, boolean includeCode,
             GameFormat.Result fmt) {
         final File projectDir = new File(exportDir, "ExportedProject");
         final List<ZipExporter.Part> parts = new ArrayList<>();
@@ -1054,6 +1105,26 @@ public class MainActivity extends Activity implements ServerController.Listener 
             rootName = name + (project ? "_UnityProject" : "_Assets");
             parts.add(new ZipExporter.Part(exportDir, rootName));
         }
+        // The game's own code files are streamed straight from the game (no extra copy on disk).
+        final List<ZipExporter.Source> sources = new ArrayList<>();
+        final boolean codeIncluded = includeCode && fmt != null && fmt.hasOriginalCode();
+        if (codeIncluded) {
+            String base = rootName + "/_OriginalCode";
+            for (GameFormat.Item it : fmt.nativeLibs) {
+                sources.add(ZipExporter.itemSource(it, base + "/lib/" + it.name() + (it.abi().isEmpty() ? ""
+                        : "." + it.abi())));
+            }
+            if (fmt.metadata != null) {
+                sources.add(ZipExporter.itemSource(fmt.metadata, base + "/global-metadata.dat"));
+            }
+            for (GameFormat.Item it : fmt.managed) {
+                sources.add(ZipExporter.itemSource(it, base + "/Managed/" + it.name()));
+            }
+            for (File pkg : fmt.packages) {
+                sources.add(ZipExporter.fileSource(pkg, base + "/packages/" + pkg.getName()));
+            }
+        }
+        final String checksums = codeIncluded ? rootName + "/_OriginalCode/SHA256SUMS.txt" : null;
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
         final File out = new File(Util.defaultExportFolder(), name + (project ? "_UnityProject_" : "_Assets_") + stamp + ".zip");
 
@@ -1068,28 +1139,8 @@ public class MainActivity extends Activity implements ServerController.Listener 
             int files = 0;
             String ver = "";
             int scripts = 0;
-            boolean binIncluded = false;
             try {
-                // Optionally bundle the game's own original binaries (files the user already has in
-                // the APK) into the ZIP, neatly labelled, so everything is in one place.
-                if (includeBinaries && fmt != null && fmt.kind == GameFormat.Kind.IL2CPP && fmt.hasOriginalBinaries()) {
-                    File binDir = new File(work, "orig_bin");
-                    if (binDir.mkdirs() || binDir.isDirectory()) {
-                        int copied = 0;
-                        if (Util.copyFile(fmt.il2cppLib, new File(binDir, "libil2cpp.so"))) {
-                            copied++;
-                        }
-                        if (Util.copyFile(fmt.globalMetadata, new File(binDir, "global-metadata.dat"))) {
-                            copied++;
-                        }
-                        if (copied > 0) {
-                            Util.writeText(new File(binDir, "README.txt"), binariesReadme());
-                            parts.add(new ZipExporter.Part(binDir, rootName + "/_OriginalBinaries"));
-                            binIncluded = true;
-                        }
-                    }
-                }
-                long total = ZipExporter.totalSize(parts);
+                long total = ZipExporter.totalSize(parts) + ZipExporter.sourcesSize(sources);
                 if (total == 0) {
                     throw new IOException("The engine did not export any files. Open \"Engine log\" to see why.");
                 }
@@ -1108,14 +1159,18 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 }
                 List<String[]> extras = new ArrayList<>();
                 extras.add(new String[]{rootName + "/README_ASSET_DIGGER.txt",
-                        readme(project, rootName, ver, scripts, fmt, binIncluded)});
-                files = ZipExporter.zip(parts, extras, out, (fd, ft, bd, bt) -> runOnUiThread(() -> {
-                    if (bt > 0) {
-                        setBusyProgress((int) (bd * 1000 / bt));
-                    }
-                    busyLive = String.format(Locale.US, "%,d / %,d files  ·  %s / %s", fd, ft, Util.formatSize(bd),
-                            Util.formatSize(bt));
-                }));
+                        readme(project, rootName, ver, scripts, fmt, codeIncluded)});
+                if (codeIncluded) {
+                    extras.add(new String[]{rootName + "/_OriginalCode/README.txt", originalCodeReadme(fmt)});
+                }
+                files = ZipExporter.zip(parts, sources, extras, checksums, rootName + "/_OriginalCode", out,
+                        (fd, ft, bd, bt) -> runOnUiThread(() -> {
+                            if (bt > 0) {
+                                setBusyProgress((int) (bd * 1000 / bt));
+                            }
+                            busyLive = String.format(Locale.US, "%,d / %,d files  ·  %s / %s", fd, ft, Util.formatSize(bd),
+                                    Util.formatSize(bt));
+                        }));
                 MediaScannerConnection.scanFile(this, new String[]{out.getAbsolutePath()}, null, null);
             } catch (Exception e) {
                 error = e.getMessage() != null ? e.getMessage() : e.toString();
@@ -1142,14 +1197,14 @@ public class MainActivity extends Activity implements ServerController.Listener 
                             .setNegativeButton("Close", null)
                             .show();
                 } else {
-                    showZipResult(out, ff, fv, fs, project, rootName, fmt);
+                    showZipResult(out, ff, fv, fs, project, rootName, fmt, codeIncluded);
                 }
             });
         }, "zip-export").start();
     }
 
     private String readme(boolean project, String rootName, String unityVersion, int scripts,
-            GameFormat.Result fmt, boolean binIncluded) {
+            GameFormat.Result fmt, boolean codeIncluded) {
         String date = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
         GameFormat.Kind kind = fmt != null ? fmt.kind : GameFormat.Kind.UNKNOWN;
         StringBuilder b = new StringBuilder();
@@ -1179,6 +1234,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 b.append("- This is an IL2CPP game. The script files are empty outlines (class and field names,\n");
                 b.append("  no method bodies), because the C# was compiled to machine code when the game was built.\n");
                 b.append("  The original source cannot be recovered by any tool - the gameplay code has to be rewritten.\n");
+                b.append("  Use \"Method map\" in Asset Digger for the names and addresses of every method.\n");
             } else {
                 b.append("- Mono games include decompiled C# source; IL2CPP games include only empty script stubs.\n");
             }
@@ -1187,34 +1243,45 @@ public class MainActivity extends Activity implements ServerController.Listener 
         } else {
             b.append("\nThis ZIP holds the game's assets as normal files (images, audio, models, text).\n\n");
         }
-        if (binIncluded) {
-            b.append("Original binaries\n-----------------\n");
-            b.append("_OriginalBinaries/ holds copies of the game's own libil2cpp.so and global-metadata.dat\n");
-            b.append("(the same files already inside the game's APK). They are not C# source and Unity does not\n");
-            b.append("use them; see _OriginalBinaries/README.txt.\n\n");
+        if (codeIncluded) {
+            b.append("Original code files\n-------------------\n");
+            b.append("_OriginalCode/ holds copies of the game's own code files (the same ones already inside its\n");
+            b.append("APK): see _OriginalCode/README.txt and SHA256SUMS.txt. They are not C# source and Unity does\n");
+            b.append("not use them.\n\n");
         }
-        b.append("Exported with Asset Digger (powered by AssetRipper, GPL-3.0). Only use assets from games you own\n");
-        b.append("or have permission to use.\n");
+        b.append("Exported with Asset Digger (powered by AssetRipper, GPL-3.0). Only use content from games you\n");
+        b.append("own or have permission to use.\n");
         return b.toString();
     }
 
-    /** README placed alongside the bundled original binaries. */
-    private String binariesReadme() {
+    /** README placed alongside the game's own code files. */
+    private String originalCodeReadme(GameFormat.Result fmt) {
         StringBuilder b = new StringBuilder();
-        b.append("Original game binaries\n======================\n\n");
-        b.append("These are copies of files that are already inside the game's own APK:\n\n");
-        b.append("  libil2cpp.so        - the game's code, compiled to native ARM machine code\n");
-        b.append("  global-metadata.dat - names and layout of the game's types and methods\n\n");
-        b.append("They are kept here only so everything from this game is in one place. They are NOT C# source\n");
-        b.append("code: an IL2CPP build has no recoverable C# source, so the script files in the Unity project\n");
-        b.append("are empty outlines. Reading these native files is a separate job that needs desktop\n");
-        b.append("reverse-engineering tools on a computer; Asset Digger does not do that.\n\n");
+        b.append("Original game code files\n========================\n\n");
+        b.append("These are unchanged copies of files that are already inside the game you loaded. They are kept\n");
+        b.append("here so everything about the game is in one place, and SHA256SUMS.txt lets you check them.\n\n");
+        if (!fmt.nativeLibs.isEmpty()) {
+            b.append("  lib/libil2cpp.so.<abi>  - the game's code, compiled to native machine code (per ABI)\n");
+        }
+        if (fmt.metadata != null) {
+            b.append("  global-metadata.dat     - names and layout of the game's types and methods\n");
+        }
+        if (!fmt.managed.isEmpty()) {
+            b.append("  Managed/*.dll           - the game's managed assemblies (Mono games only)\n");
+        }
+        if (!fmt.packages.isEmpty()) {
+            b.append("  packages/               - the game's own APK / split APK / OBB files\n");
+        }
+        b.append("\nFor an IL2CPP game these native files are NOT C# source: the original source cannot be\n");
+        b.append("recovered by any tool. To study the code you disassemble libil2cpp.so in a desktop tool such\n");
+        b.append("as IDA or Ghidra, using the method map (dump.cs / script.json) Asset Digger can make. That is a\n");
+        b.append("separate, manual job on a computer; Asset Digger does not modify the game.\n\n");
         b.append("Only use files from games you own or have permission to use.\n");
         return b.toString();
     }
 
     private void showZipResult(File zip, int files, String unityVersion, int scripts, boolean project, String rootName,
-            GameFormat.Result fmt) {
+            GameFormat.Result fmt, boolean codeIncluded) {
         GameFormat.Kind kind = fmt != null ? fmt.kind : GameFormat.Kind.UNKNOWN;
         Sheet s = new Sheet(this, "ZIP ready", zip.getName());
         LinearLayout info = new LinearLayout(this);
@@ -1232,6 +1299,9 @@ public class MainActivity extends Activity implements ServerController.Listener 
                     + (kind == GameFormat.Kind.IL2CPP ? "  (empty stubs)" : "");
             info.addView(infoLine("C# scripts", scriptsVal));
         }
+        if (codeIncluded) {
+            info.addView(infoLine("Includes", "_OriginalCode (the game's own code files)"));
+        }
         info.addView(infoLine("Saved in", Util.displayPath(zip.getParent())));
         s.view(info);
         if (project && kind == GameFormat.Kind.IL2CPP) {
@@ -1242,11 +1312,374 @@ public class MainActivity extends Activity implements ServerController.Listener 
         s.action(R.drawable.ic_share, "Share ZIP", "Send it to Drive, Telegram or a computer", () -> shareFile(zip));
         s.action(R.drawable.ic_folder_open, "Open file manager", null, this::openFileManager);
         s.action(R.drawable.ic_copy, "Copy path", null, () -> copyText(zip.getAbsolutePath()));
+        if (kind == GameFormat.Kind.IL2CPP && fmt.canMapMethods()) {
+            s.action(R.drawable.ic_search, Ui.TEAL, "Make a method map", "Names + addresses for IDA / Ghidra", true,
+                    () -> showMethodMapSheet(fmt));
+        }
         if (project) {
             s.note("Open in Unity: unzip it on a computer, then Unity Hub → Add → Add project from disk → choose the \""
                     + rootName + "\" folder. Details are in README_ASSET_DIGGER.txt inside the ZIP.");
         }
         s.show();
+    }
+
+    // ------------------------------------------------------------------ method map (IL2CPP)
+
+    /** From the More menu: map for the loaded game, or the last map made, or an explanation. */
+    private void openMethodMap() {
+        if (!server.isRunning()) {
+            Toast.makeText(this, "The engine is not running yet", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        checkLoaded(loaded -> {
+            if (isFinishing()) {
+                return;
+            }
+            if (loaded) {
+                showMethodMapSheet(detectFormat());
+                return;
+            }
+            MethodMapper.MapInfo last = MethodMapper.last(this);
+            if (last != null) {
+                showMapResult(last);
+            } else {
+                new AlertDialog.Builder(this)
+                        .setTitle("Method map")
+                        .setMessage("Open an IL2CPP game first (Open → Installed games or Browse files). Then the "
+                                + "method map lists every method with its address, for use in a desktop disassembler "
+                                + "like IDA or Ghidra.")
+                        .setPositiveButton("Open a game", (d, w) -> showOpenSheet())
+                        .setNegativeButton("What is IL2CPP?", (d, w) -> showIl2cppHelp())
+                        .show();
+            }
+        });
+    }
+
+    /** Explains and offers the IL2CPP method map (names + addresses, for a desktop disassembler). */
+    private void showMethodMapSheet(GameFormat.Result fmt) {
+        Sheet s = new Sheet(this, "Method map", "IL2CPP game: " + gameName());
+        if (!fmt.canMapMethods()) {
+            s.note(fmt.mapProblem());
+            s.section("");
+            s.action(R.drawable.ic_info, Ui.TEXT2, "What is this?", "Why IL2CPP code can't be turned back into C#",
+                    true, this::showIl2cppHelp);
+            s.show();
+            return;
+        }
+        s.note("A method map lists every class, field and method in the game with its address (RVA) and file "
+                + "offset in libil2cpp.so — the same output as Il2CppDumper on a PC. It does NOT recover the C# "
+                + "code; you use it to find a function in a disassembler like IDA or Ghidra on a computer.");
+        MethodMapper.MapInfo cached = MethodMapper.cached(this, fmt);
+        if (cached != null) {
+            s.section("Ready — made " + MethodMapper.describeCreated(cached.created));
+            s.action(R.drawable.ic_search, Ui.TEAL, "Find a method", String.format(Locale.US, "%,d methods mapped",
+                    cached.methods), true, () -> showMethodFinder(cached));
+            s.action(R.drawable.ic_zip, Ui.ACCENT, "Export map as ZIP", "dump.cs, script.json, il2cpp.h, DummyDll",
+                    true, () -> exportMapZip(cached));
+            s.action(R.drawable.ic_refresh, Ui.TEXT2, "Re-create the map", null, true, () -> runMethodMap(fmt));
+        } else {
+            s.section("");
+            s.action(R.drawable.ic_search, Ui.TEAL, "Create the method map", "Runs on your phone — a minute or two",
+                    true, () -> runMethodMap(fmt));
+        }
+        s.show();
+    }
+
+    private void showIl2cppHelp() {
+        new AlertDialog.Builder(this)
+                .setTitle("Mono vs IL2CPP")
+                .setMessage("Unity games are built one of two ways.\n\n"
+                        + "• Mono keeps the C# as Assembly-CSharp.dll, so the real source can be decompiled.\n\n"
+                        + "• IL2CPP translates the C# to C++ and compiles it to native machine code "
+                        + "(libil2cpp.so) when the game is built. The method bodies become machine code; the "
+                        + "original C# is gone and no tool can bring it back.\n\n"
+                        + "For an IL2CPP game, the most you can recover is the structure — every type, field and "
+                        + "method name, and where each method lives in libil2cpp.so. That is the \"method map\". "
+                        + "You then read the machine code in a desktop disassembler (IDA, Ghidra).")
+                .setPositiveButton("Got it", null)
+                .show();
+    }
+
+    private void runMethodMap(GameFormat.Result fmt) {
+        final AtomicBoolean cancel = new AtomicBoolean(false);
+        final String game = gameName();
+        actionRunning = true;
+        busyFromNative = true;
+        zipPhase = true; // show the live tool output, not the (n/m) engine progress
+        showBusy("Making the method map", "Reading the game's code with Il2CppDumper…");
+        busyFromNative = true;
+        zipPhase = true;
+        new Thread(() -> {
+            String error = null;
+            MethodMapper.MapInfo info = null;
+            try {
+                info = MethodMapper.make(this, fmt, game, line -> runOnUiThread(() -> busyLive = line), cancel);
+            } catch (Exception e) {
+                error = e.getMessage() != null ? e.getMessage() : e.toString();
+            }
+            final String fe = error;
+            final MethodMapper.MapInfo fi = info;
+            runOnUiThread(() -> {
+                actionRunning = false;
+                busyFromNative = false;
+                zipPhase = false;
+                hideBusy();
+                if (isFinishing()) {
+                    return;
+                }
+                if (fe != null) {
+                    new AlertDialog.Builder(this)
+                            .setTitle("Could not make the method map")
+                            .setMessage(fe)
+                            .setPositiveButton("Close", null)
+                            .show();
+                } else {
+                    showMapResult(fi);
+                }
+            });
+        }, "method-map").start();
+    }
+
+    private void showMapResult(MethodMapper.MapInfo map) {
+        Sheet s = new Sheet(this, "Method map ready", map.game);
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setBackground(Ui.outlined(this, Ui.SURFACE2, Ui.BORDER, 16));
+        int p = Util.dp(this, 14);
+        info.setPadding(p, p, p, p);
+        info.addView(infoLine("Methods", String.format(Locale.US, "%,d", map.methods)));
+        if (!map.abi.isEmpty()) {
+            info.addView(infoLine("Library", "libil2cpp.so (" + map.abi + ")"));
+        }
+        if (!map.unityVersion.isEmpty()) {
+            info.addView(infoLine("Unity", map.unityVersion));
+        }
+        if (map.metadataVersion > 0) {
+            info.addView(infoLine("Metadata", "v" + map.metadataVersion));
+        }
+        s.view(info);
+        s.view(Ui.space(this, 6));
+        s.action(R.drawable.ic_search, Ui.TEAL, "Find a method", "Search by class or method name", true,
+                () -> showMethodFinder(map));
+        s.action(R.drawable.ic_zip, Ui.ACCENT, "Export map as ZIP", "dump.cs, script.json, il2cpp.h, DummyDll",
+                true, () -> exportMapZip(map));
+        if (!map.arm64()) {
+            s.note("This map is for the " + map.abi + " build. Most phones run arm64-v8a; addresses differ per ABI.");
+        }
+        s.note("Next step is on a computer: open libil2cpp.so in IDA or Ghidra and jump to a method's offset. "
+                + "Export the ZIP to get script.json (for the IDA/Ghidra scripts) and DummyDll.");
+        s.show();
+    }
+
+    /** A simple search box over the method index; tap a result to copy its address/offset. */
+    private void showMethodFinder(MethodMapper.MapInfo map) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Util.dp(this, 16);
+        box.setPadding(pad, pad / 2, pad, 0);
+
+        final EditText input = new EditText(this);
+        input.setHint("Class or method name, e.g. PlayerController jump");
+        input.setSingleLine(true);
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setTextColor(Ui.TEXT);
+        input.setHintTextColor(Ui.TEXT3);
+        box.addView(input);
+
+        final TextView status = Ui.text(this, "Type at least 2 letters.", 12.5f, Ui.TEXT2, Ui.REGULAR);
+        status.setPadding(Util.dp(this, 2), Util.dp(this, 8), 0, Util.dp(this, 6));
+        box.addView(status);
+
+        final LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(results);
+        box.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Util.dp(this, 360)));
+
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Find a method")
+                .setView(box)
+                .setNegativeButton("Close", null)
+                .create();
+
+        final Runnable search = () -> {
+            String q = input.getText().toString().trim();
+            results.removeAllViews();
+            if (q.length() < 2) {
+                status.setText("Type at least 2 letters.");
+                return;
+            }
+            List<MethodMapper.Hit> hits = MethodMapper.search(map.index, q, 200);
+            if (hits.isEmpty()) {
+                status.setText("No match for \"" + q + "\".");
+                return;
+            }
+            status.setText(hits.size() >= 200 ? "First 200 matches:" : hits.size() + " match"
+                    + (hits.size() == 1 ? "" : "es") + ":");
+            for (MethodMapper.Hit h : hits) {
+                results.addView(methodHitRow(map, h));
+            }
+        };
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int st, int c, int a) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int st, int b, int c) {
+                Util.MAIN.removeCallbacks(finderSearch);
+                finderSearch = search;
+                Util.MAIN.postDelayed(search, 180);
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+            }
+        });
+        dialog.show();
+    }
+
+    private Runnable finderSearch;
+
+    private View methodHitRow(MethodMapper.MapInfo map, MethodMapper.Hit h) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        int p = Util.dp(this, 10);
+        row.setPadding(p, p, p, p);
+        row.setBackground(Ui.outlined(this, Ui.SURFACE2, Ui.BORDER, 12));
+        TextView type = Ui.text(this, h.type, 12.5f, Ui.TEAL, Ui.MEDIUM);
+        row.addView(type);
+        TextView member = Ui.text(this, h.member, 13.5f, Ui.TEXT, Ui.REGULAR);
+        row.addView(member);
+        String addr = h.hasAddress() ? "RVA " + h.rva + "   ·   Offset " + h.offset : "no address (abstract / not compiled)";
+        TextView meta = Ui.text(this, addr, 12f, h.hasAddress() ? Ui.ACCENT : Ui.TEXT3, Ui.MONO);
+        meta.setPadding(0, Util.dp(this, 4), 0, 0);
+        row.addView(meta);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Util.dp(this, 8);
+        row.setLayoutParams(lp);
+        if (h.hasAddress()) {
+            row.setBackground(Ui.ripple(Ui.outlined(this, Ui.SURFACE2, Ui.BORDER, 12), this, 12));
+            row.setOnClickListener(v -> {
+                copyText(h.offset);
+                Toast.makeText(this, "Copied file offset " + h.offset + " — paste it in your disassembler",
+                        Toast.LENGTH_LONG).show();
+            });
+        }
+        return row;
+    }
+
+    /** Zips the method map (dump.cs, script.json, il2cpp.h, DummyDll, scripts) into Exports. */
+    private void exportMapZip(MethodMapper.MapInfo map) {
+        if (!StoragePermission.granted(this)) {
+            StoragePermission.request(this);
+            Toast.makeText(this, "Allow storage access, then export again", Toast.LENGTH_LONG).show();
+            return;
+        }
+        final String name = zipSafe(map.game);
+        String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
+        final File out = new File(Util.defaultExportFolder(), name + "_MethodMap_" + stamp + ".zip");
+        final File toolScripts = new File(MethodMapper.toolDir(this), "scripts");
+        actionRunning = true;
+        busyFromNative = true;
+        zipPhase = true;
+        showBusy("Creating ZIP", "Packing the method map…");
+        busyFromNative = true;
+        zipPhase = true;
+        setBusyProgress(0);
+        new Thread(() -> {
+            String error = null;
+            int files = 0;
+            try {
+                List<ZipExporter.Part> parts = new ArrayList<>();
+                String root = name + "_MethodMap";
+                parts.add(new ZipExporter.Part(map.dir, root));
+                if (toolScripts.isDirectory()) {
+                    parts.add(new ZipExporter.Part(toolScripts, root + "/ida-ghidra-scripts"));
+                }
+                File dir = out.getParentFile();
+                if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
+                    throw new IOException("Cannot create " + dir);
+                }
+                List<String[]> extras = new ArrayList<>();
+                extras.add(new String[]{root + "/README_METHOD_MAP.txt", methodMapReadme(map, root)});
+                files = ZipExporter.zip(parts, null, extras, null, null, out, (fd, ft, bd, bt) -> runOnUiThread(() -> {
+                    if (bt > 0) {
+                        setBusyProgress((int) (bd * 1000 / bt));
+                    }
+                    busyLive = String.format(Locale.US, "%,d / %,d files", fd, ft);
+                }));
+                MediaScannerConnection.scanFile(this, new String[]{out.getAbsolutePath()}, null, null);
+            } catch (Exception e) {
+                error = e.getMessage() != null ? e.getMessage() : e.toString();
+            }
+            final String fe = error;
+            final int ff = files;
+            runOnUiThread(() -> {
+                actionRunning = false;
+                busyFromNative = false;
+                zipPhase = false;
+                hideBusy();
+                if (isFinishing()) {
+                    return;
+                }
+                if (fe != null) {
+                    new AlertDialog.Builder(this).setTitle("ZIP export failed").setMessage(fe)
+                            .setPositiveButton("Close", null).show();
+                } else {
+                    Sheet s = new Sheet(this, "Method map ZIP ready", out.getName());
+                    LinearLayout info = new LinearLayout(this);
+                    info.setOrientation(LinearLayout.VERTICAL);
+                    info.setBackground(Ui.outlined(this, Ui.SURFACE2, Ui.BORDER, 16));
+                    int p = Util.dp(this, 14);
+                    info.setPadding(p, p, p, p);
+                    info.addView(infoLine("Size", Util.formatSize(out.length()) + "  ·  "
+                            + String.format(Locale.US, "%,d", ff) + " files"));
+                    info.addView(infoLine("Saved in", Util.displayPath(out.getParent())));
+                    s.view(info);
+                    s.view(Ui.space(this, 6));
+                    s.action(R.drawable.ic_share, "Share ZIP", "Send it to a computer", () -> shareFile(out));
+                    s.action(R.drawable.ic_folder_open, "Open file manager", null, this::openFileManager);
+                    s.action(R.drawable.ic_copy, "Copy path", null, () -> copyText(out.getAbsolutePath()));
+                    s.note("On a computer: open libil2cpp.so in IDA or Ghidra, then run the matching script from "
+                            + "ida-ghidra-scripts/ and pick script.json to name every function.");
+                    s.show();
+                }
+            });
+        }, "map-zip").start();
+    }
+
+    private String methodMapReadme(MethodMapper.MapInfo map, String root) {
+        StringBuilder b = new StringBuilder();
+        b.append("Asset Digger — IL2CPP method map\n================================\n\n");
+        b.append("Game: ").append(map.game).append('\n');
+        b.append("Made: ").append(MethodMapper.describeCreated(map.created)).append('\n');
+        if (!map.abi.isEmpty()) {
+            b.append("Library: libil2cpp.so (").append(map.abi).append(")\n");
+        }
+        if (!map.unityVersion.isEmpty()) {
+            b.append("Unity: ").append(map.unityVersion).append('\n');
+        }
+        b.append("Methods mapped: ").append(String.format(Locale.US, "%,d", map.methods)).append("\n\n");
+        b.append("What's here (made by Il2CppDumper, MIT licence)\n");
+        b.append("-----------------------------------------------\n");
+        b.append("  dump.cs            every type, field and method with its RVA, file offset and VA\n");
+        b.append("  script.json        method addresses + names, for the IDA / Ghidra scripts\n");
+        b.append("  il2cpp.h           C structs for the game's types\n");
+        b.append("  stringliteral.json the game's string literals and their addresses\n");
+        b.append("  DummyDll/          the game's assemblies with full signatures (no method bodies)\n");
+        b.append("  ida-ghidra-scripts/ the Il2CppDumper scripts for IDA, Ghidra and others\n\n");
+        b.append("How to use it (on a computer)\n-----------------------------\n");
+        b.append("1. Get the game's own libil2cpp.so (export it from Asset Digger with \"include the game's own\n");
+        b.append("   code files\", or take it from the game's APK under lib/<abi>/).\n");
+        b.append("2. Open libil2cpp.so in IDA or Ghidra.\n");
+        b.append("3. Run the matching script (e.g. ida_with_struct_py3.py) and select script.json and il2cpp.h.\n");
+        b.append("   Every function gets its real name, so you can read the machine code of the method you want.\n\n");
+        b.append("This is for studying a game you own. Asset Digger does not modify the game, and the map alone\n");
+        b.append("does not recover the original C# source — IL2CPP compiles it away when the game is built.\n");
+        return b.toString();
     }
 
     private LinearLayout infoLine(String label, String value) {
@@ -1293,7 +1726,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
             String error = null;
             HttpURLConnection c = null;
             try {
-                c = (HttpURLConnection) new URL(url).openConnection(Proxy.NO_PROXY);
+                c = server.openConnection(url);
                 c.setRequestMethod("POST");
                 c.setDoOutput(true);
                 c.setConnectTimeout(10_000);
@@ -1595,7 +2028,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
     private WebResourceResponse themedStylesheet(Uri url) {
         HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL(url.toString()).openConnection(Proxy.NO_PROXY);
+            c = server.openConnection(url.toString());
             c.setConnectTimeout(3000);
             c.setReadTimeout(10_000);
             String original;
@@ -1638,7 +2071,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
             String message;
             HttpURLConnection c = null;
             try {
-                c = (HttpURLConnection) new URL(url).openConnection(Proxy.NO_PROXY);
+                c = server.openConnection(url);
                 c.setConnectTimeout(5000);
                 c.setReadTimeout(120_000);
                 int code = c.getResponseCode();
