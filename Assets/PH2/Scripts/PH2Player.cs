@@ -74,6 +74,8 @@ namespace PH2
             if (camera3d != null)
             {
                 camera3d.nearClipPlane = 0.05f;
+                camera3d.farClipPlane = 45f;
+                camera3d.useOcclusionCulling = false;
                 camera3d.fieldOfView = 68f;
                 camera3d.tag = "MainCamera";
             }

@@ -42,6 +42,8 @@ namespace PH2
             Instance = this;
             Time.timeScale = 1f;
             AudioListener.pause = false;
+            RenderSettings.fogDensity = Mathf.Min(RenderSettings.fogDensity, 0.17f);
+            foreach (Camera c in Camera.allCameras) c.useOcclusionCulling = false;
             lay = PH2Layout.Load();
             hud = PH2Hud.Create();
             hud.SetFade(1f);
