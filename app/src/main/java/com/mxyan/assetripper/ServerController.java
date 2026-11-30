@@ -48,6 +48,7 @@ final class ServerController {
     private volatile Process process;
     private volatile boolean stopRequested;
     private volatile String lastLine = "";
+    private volatile int installPermille = -1;
     private OutputStream logFile;
     private Thread worker;
 
@@ -84,6 +85,11 @@ final class ServerController {
 
     String lastLogLine() {
         return lastLine;
+    }
+
+    /** First-launch unpack progress in 0..1000, or -1 when unknown. */
+    int installProgress() {
+        return installPermille;
     }
 
     File logsDir() {
@@ -171,7 +177,7 @@ final class ServerController {
             }
             return;
         }
-        setState(State.STOPPING, "Stopping AssetRipper…");
+        setState(State.STOPPING, "Stopping the engine…");
         new Thread(() -> {
             try {
                 p.destroy(); // SIGTERM: lets AssetRipper shut down cleanly
@@ -245,24 +251,26 @@ final class ServerController {
                 logLines.clear();
                 openLogFile();
             }
-            log("AssetRipper Mobile " + BuildInfo.versionName(app) + " on Android "
+            log("Asset Digger " + BuildInfo.versionName(app) + " on Android "
                     + android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + "), "
                     + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL);
             killStrayProcesses();
 
             if (!RuntimeInstaller.isInstalled(app)) {
-                setState(State.INSTALLING, "Unpacking AssetRipper (first launch only)…");
+                setState(State.INSTALLING, "Unpacking the engine (first launch only)…");
                 RuntimeInstaller.ensureInstalled(app, (done, total) -> {
+                    installPermille = total > 0 ? (int) Math.min(1000, done * 1000 / total) : -1;
                     String pct = total > 0 ? String.format(Locale.US, "%d%%", Math.min(100, done * 100 / total)) : Util.formatSize(done);
-                    setState(State.INSTALLING, "Unpacking AssetRipper (first launch only)… " + pct);
+                    setState(State.INSTALLING, "Unpacking the engine (first launch only)… " + pct);
                 });
+                installPermille = -1;
                 log("Runtime unpacked.");
             }
             if (stopRequested) {
                 setState(State.IDLE, "Stopped");
                 return;
             }
-            setState(State.STARTING, "Starting AssetRipper…");
+            setState(State.STARTING, "Starting the engine…");
 
             File rt = RuntimeInstaller.runtimeDir(app);
             File lib = new File(rt, "lib");
@@ -352,7 +360,7 @@ final class ServerController {
             if (stopRequested) {
                 setState(State.IDLE, "Stopped");
             } else {
-                setState(State.FAILED, "AssetRipper stopped unexpectedly: " + describeExit(code));
+                setState(State.FAILED, "The engine stopped unexpectedly: " + describeExit(code));
             }
         } catch (Throwable t) {
             process = null;

@@ -42,9 +42,9 @@ public class ServerService extends Service implements ServerController.Listener 
         super.onCreate();
         server = ServerController.get(this);
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "AssetRipper server",
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "Asset Digger engine",
                 NotificationManager.IMPORTANCE_LOW);
-        ch.setDescription("Shown while AssetRipper is running");
+        ch.setDescription("Shown while the Asset Digger engine is running");
         nm.createNotificationChannel(ch);
     }
 
@@ -72,7 +72,7 @@ public class ServerService extends Service implements ServerController.Listener 
         switch (state) {
             case RUNNING:
                 acquireWakeLock();
-                updateNotification("Running - tap to open");
+                updateNotification("Engine running - tap to open");
                 break;
             case INSTALLING:
             case STARTING:
@@ -126,7 +126,8 @@ public class ServerService extends Service implements ServerController.Listener 
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_server)
-                .setContentTitle("AssetRipper")
+                .setContentTitle("Asset Digger")
+                .setColor(0xFFFFB547)
                 .setContentText(text)
                 .setContentIntent(open)
                 .setOngoing(true)
@@ -143,7 +144,7 @@ public class ServerService extends Service implements ServerController.Listener 
     private void acquireWakeLock() {
         if (wakeLock == null) {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AssetRipper:server");
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AssetDigger:engine");
             wakeLock.setReferenceCounted(false);
         }
         if (!wakeLock.isHeld()) {

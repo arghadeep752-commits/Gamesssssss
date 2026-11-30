@@ -7,10 +7,11 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.database.Cursor;
 import android.graphics.Bitmap;
-import android.graphics.Color;
-import android.graphics.Typeface;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Bundle;
@@ -20,8 +21,6 @@ import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.text.InputType;
 import android.view.Gravity;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.ConsoleMessage;
@@ -30,18 +29,20 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -54,51 +55,60 @@ import java.net.URL;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * The app's single screen: shows AssetRipper's own web interface (served by the local
- * AssetRipper process) in a WebView, plus Android-native file pickers and status screens.
+ * Asset Digger's single screen: the engine's web interface (AssetRipper, running locally)
+ * inside a WebView, wrapped in a native top bar, bottom navigation, bottom sheets, file pickers,
+ * progress cards and ZIP export.
  */
 public class MainActivity extends Activity implements ServerController.Listener {
     private static final int REQ_FILE_CHOOSER = 7;
-
-    private static final int M_LOAD = 1;
-    private static final int M_EXPORT = 2;
-    private static final int M_LOAD_APP = 3;
-    private static final int M_HOME = 4;
-    private static final int M_RELOAD = 5;
-    private static final int M_SETTINGS = 6;
-    private static final int M_LOG = 7;
-    private static final int M_FILES = 8;
-    private static final int M_RESTART = 9;
-    private static final int M_CLEAN = 10;
-    private static final int M_ABOUT = 11;
-    private static final int M_EXIT = 12;
+    private static final Pattern PROGRESS = Pattern.compile("\\((\\d+)/(\\d+)\\)");
 
     private ServerController server;
-    private FrameLayout root;
+    private LinearLayout root;
+    private TextView statusChip;
+    private FrameLayout content;
     private WebView web;
     private ProgressBar pageProgress;
-    private LinearLayout statusPanel;
-    private ProgressBar statusSpinner;
-    private TextView statusTitle;
-    private TextView statusDetail;
-    private Button statusStart;
-    private LinearLayout busyPanel;
+
+    private View startPanel;
+    private TextView startTitle;
+    private TextView startDetail;
+    private ProgressBar startProgress;
+    private TextView startPrimary;
+
+    private FrameLayout busyPanel;
     private TextView busyTitle;
     private TextView busyDetail;
+    private ProgressBar busyBar;
     private TextView busyLog;
+
+    private final List<View[]> navItems = new ArrayList<>();
 
     private String loadedBase;
     private String pendingLoad;
+    private String pendingLoadLabel;
     private String injectScript;
+    private String themeCss;
     private ValueCallback<Uri[]> fileChooserCallback;
     private boolean busyActive;
     private boolean busyNavStarted;
     private boolean busyFromNative;
+    private boolean zipPhase;
+    private String busyLive;
     private long busySince;
     private boolean askedPermissionThisRun;
+    private boolean actionRunning;
 
     private final Runnable busyTicker = new Runnable() {
         @Override
@@ -107,7 +117,22 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 return;
             }
             long s = (SystemClock.elapsedRealtime() - busySince) / 1000;
-            busyLog.setText(String.format(Locale.US, "Elapsed %d:%02d\n%s", s / 60, s % 60, server.lastLogLine()));
+            String line = server.lastLogLine();
+            if (!zipPhase) {
+                Matcher m = PROGRESS.matcher(line == null ? "" : line);
+                if (m.find()) {
+                    try {
+                        int a = Integer.parseInt(m.group(1));
+                        int b = Integer.parseInt(m.group(2));
+                        if (b > 0 && a <= b) {
+                            setBusyProgress(a * 1000 / b);
+                        }
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+            String live = zipPhase && busyLive != null ? busyLive : line;
+            busyLog.setText(String.format(Locale.US, "%d:%02d  ·  %s", s / 60, s % 60, live == null ? "" : live));
             Util.MAIN.postDelayed(this, 1000);
         }
     };
@@ -154,6 +179,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
     @Override
     protected void onDestroy() {
         Util.MAIN.removeCallbacks(busyTicker);
+        Util.MAIN.removeCallbacks(installTicker);
         if (web != null) {
             web.destroy();
         }
@@ -166,16 +192,13 @@ public class MainActivity extends Activity implements ServerController.Listener 
             hideBusy();
             return;
         }
-        if (web != null && web.canGoBack() && statusPanel.getVisibility() != View.VISIBLE) {
+        if (web != null && web.canGoBack() && startPanel.getVisibility() != View.VISIBLE) {
             web.goBack();
             return;
         }
-        new AlertDialog.Builder(this)
-                .setTitle("Leave AssetRipper?")
-                .setMessage("\"Keep running\" leaves AssetRipper working in the background (for example during a long export).")
-                .setPositiveButton("Stop and exit", (d, w) -> exitApp())
-                .setNeutralButton("Keep running", (d, w) -> moveTaskToBack(true))
-                .setNegativeButton("Cancel", null)
+        new Sheet(this, "Leave Asset Digger?", "Keep it running to finish a long export in the background.")
+                .action(R.drawable.ic_home, Ui.TEAL, "Keep running", "Go to the home screen", true, () -> moveTaskToBack(true))
+                .action(R.drawable.ic_power, Ui.RED, "Stop and exit", "Stops the engine", true, this::exitApp)
                 .show();
     }
 
@@ -200,8 +223,8 @@ public class MainActivity extends Activity implements ServerController.Listener 
         } else {
             new AlertDialog.Builder(this)
                     .setTitle("No storage access")
-                    .setMessage("Without it AssetRipper cannot read game files from your storage or save exports there. "
-                            + "Installed games can still be loaded.\n\nYou can allow it later in Android settings → Apps → "
+                    .setMessage("Without it, Asset Digger cannot read game files from your storage or save exports there. "
+                            + "Installed games can still be opened.\n\nYou can allow it later in Android settings → Apps → "
                             + getString(R.string.app_name) + " → Permissions.")
                     .setPositiveButton("Open settings", (d, w) -> StoragePermission.openAppSettings(this))
                     .setNegativeButton("Not now", null)
@@ -212,96 +235,221 @@ public class MainActivity extends Activity implements ServerController.Listener 
     // ------------------------------------------------------------------ UI
 
     private void buildUi() {
-        root = new FrameLayout(this);
-        web = createWebView();
-        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Ui.BG);
 
+        FrameLayout logo = Ui.logo(this, 38);
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) logo.getLayoutParams();
+        lp.leftMargin = Util.dp(this, 8);
+        TextView title = Ui.title(this, getString(R.string.app_name), 19);
+        statusChip = Ui.statusChip(this);
+        Ui.setStatus(this, statusChip, "Starting", Ui.ACCENT);
+        LinearLayout statusRow = new LinearLayout(this);
+        statusRow.addView(statusChip);
+        root.addView(Ui.topBar(this, logo, title, statusRow,
+                Ui.iconButton(this, R.drawable.ic_refresh, "Reload", v -> reloadPage()),
+                Ui.iconButton(this, R.drawable.ic_terminal, "Engine log", v -> openLog())));
+
+        content = new FrameLayout(this);
+        web = createWebView();
+        content.addView(web, matchParent());
         pageProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         pageProgress.setMax(100);
+        Ui.tint(pageProgress);
         pageProgress.setVisibility(View.GONE);
-        root.addView(pageProgress, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                Util.dp(this, 4), Gravity.TOP));
+        content.addView(pageProgress, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                Util.dp(this, 3), Gravity.TOP));
+        startPanel = buildStartPanel();
+        content.addView(startPanel, matchParent());
+        busyPanel = buildBusyPanel();
+        content.addView(busyPanel, matchParent());
+        root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        int pad = Util.dp(this, 24);
-        statusPanel = new LinearLayout(this);
-        statusPanel.setOrientation(LinearLayout.VERTICAL);
-        statusPanel.setGravity(Gravity.CENTER_HORIZONTAL);
-        statusPanel.setPadding(pad, pad * 2, pad, pad);
-        statusPanel.setBackgroundColor(Color.rgb(250, 250, 252));
-        statusPanel.setClickable(true);
-        statusSpinner = new ProgressBar(this);
-        statusPanel.addView(statusSpinner);
-        statusTitle = new TextView(this);
-        statusTitle.setTextSize(20);
-        statusTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        statusTitle.setGravity(Gravity.CENTER);
-        statusTitle.setPadding(0, pad / 2, 0, pad / 2);
-        statusPanel.addView(statusTitle);
-        ScrollView detailScroll = new ScrollView(this);
-        statusDetail = new TextView(this);
-        statusDetail.setTextSize(13);
-        statusDetail.setTextIsSelectable(true);
-        detailScroll.addView(statusDetail);
-        statusPanel.addView(detailScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(buildBottomNav());
+    }
+
+    private static FrameLayout.LayoutParams matchParent() {
+        return new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+    }
+
+    private View buildStartPanel() {
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        sv.setBackgroundColor(Ui.BG);
+        sv.setClickable(true);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        int pad = Util.dp(this, 22);
+        col.setPadding(pad, Util.dp(this, 36), pad, pad);
+
+        FrameLayout logo = Ui.logo(this, 92);
+        col.addView(logo);
+        TextView name = Ui.title(this, getString(R.string.app_name), 27);
+        name.setGravity(Gravity.CENTER);
+        name.setPadding(0, Util.dp(this, 18), 0, Util.dp(this, 6));
+        col.addView(name);
+        TextView tag = Ui.text(this, "Open Unity games, preview their assets and export a ready-to-open Unity project, "
+                + "right on your phone.", 14.5f, Ui.TEXT2, Ui.REGULAR);
+        tag.setGravity(Gravity.CENTER);
+        tag.setLineSpacing(0, 1.15f);
+        col.addView(tag);
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.outlined(this, Ui.SURFACE, Ui.BORDER, 22));
+        int cp = Util.dp(this, 18);
+        card.setPadding(cp, cp, cp, cp);
+        startTitle = Ui.title(this, "Starting", 17);
+        card.addView(startTitle);
+        startDetail = Ui.text(this, "", 13.5f, Ui.TEXT2, Ui.REGULAR);
+        startDetail.setTextIsSelectable(true);
+        startDetail.setLineSpacing(0, 1.15f);
+        startDetail.setPadding(0, Util.dp(this, 6), 0, Util.dp(this, 12));
+        card.addView(startDetail);
+        startProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        startProgress.setMax(1000);
+        startProgress.setIndeterminate(true);
+        Ui.tint(startProgress);
+        card.addView(startProgress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Util.dp(this, 8)));
         LinearLayout buttons = new LinearLayout(this);
-        buttons.setGravity(Gravity.CENTER);
-        statusStart = new Button(this);
-        statusStart.setText("Start AssetRipper");
-        statusStart.setOnClickListener(v -> ServerService.start(this));
-        buttons.addView(statusStart);
-        Button logs = new Button(this);
-        logs.setText("View log");
-        logs.setOnClickListener(v -> startActivity(new Intent(this, LogActivity.class)));
-        buttons.addView(logs);
-        statusPanel.addView(buttons);
-        root.addView(statusPanel, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+        buttons.setPadding(0, Util.dp(this, 14), 0, 0);
+        startPrimary = Ui.pill(this, "Start engine", R.drawable.ic_power, true);
+        startPrimary.setOnClickListener(v -> ServerService.start(this));
+        buttons.addView(startPrimary, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView logBtn = Ui.pill(this, "View log", R.drawable.ic_terminal, false);
+        logBtn.setOnClickListener(v -> openLog());
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        blp.leftMargin = Util.dp(this, 10);
+        buttons.addView(logBtn, blp);
+        card.addView(buttons);
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardLp.topMargin = Util.dp(this, 26);
+        col.addView(card, cardLp);
 
-        busyPanel = new LinearLayout(this);
-        busyPanel.setOrientation(LinearLayout.VERTICAL);
-        busyPanel.setGravity(Gravity.CENTER);
-        busyPanel.setPadding(pad, pad, pad, pad);
-        busyPanel.setBackgroundColor(Color.argb(215, 15, 16, 20));
-        busyPanel.setClickable(true);
-        busyPanel.setVisibility(View.GONE);
-        busyPanel.addView(new ProgressBar(this));
-        busyTitle = new TextView(this);
-        busyTitle.setTextColor(Color.WHITE);
-        busyTitle.setTextSize(18);
+        TextView foot = Ui.text(this, "Powered by AssetRipper (GPL-3.0)", 12, Ui.TEXT3, Ui.REGULAR);
+        foot.setGravity(Gravity.CENTER);
+        foot.setPadding(0, Util.dp(this, 20), 0, 0);
+        col.addView(foot);
+        sv.addView(col);
+        return sv;
+    }
+
+    private FrameLayout buildBusyPanel() {
+        FrameLayout scrim = new FrameLayout(this);
+        scrim.setBackgroundColor(0xD907080B);
+        scrim.setClickable(true);
+        scrim.setVisibility(View.GONE);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setBackground(Ui.outlined(this, Ui.SURFACE, Ui.BORDER, 26));
+        int p = Util.dp(this, 22);
+        card.setPadding(p, p, p, Util.dp(this, 18));
+        ProgressBar spinner = new ProgressBar(this);
+        Ui.tint(spinner);
+        card.addView(spinner, new LinearLayout.LayoutParams(Util.dp(this, 44), Util.dp(this, 44)));
+        busyTitle = Ui.title(this, "", 18);
         busyTitle.setGravity(Gravity.CENTER);
-        busyTitle.setPadding(0, pad / 2, 0, pad / 3);
-        busyPanel.addView(busyTitle);
-        busyDetail = new TextView(this);
-        busyDetail.setTextColor(Color.LTGRAY);
+        busyTitle.setPadding(0, Util.dp(this, 14), 0, Util.dp(this, 4));
+        card.addView(busyTitle);
+        busyDetail = Ui.text(this, "", 13.5f, Ui.TEXT2, Ui.REGULAR);
         busyDetail.setGravity(Gravity.CENTER);
-        busyPanel.addView(busyDetail);
-        busyLog = new TextView(this);
-        busyLog.setTextColor(Color.rgb(160, 200, 160));
-        busyLog.setTypeface(Typeface.MONOSPACE);
-        busyLog.setTextSize(11);
+        card.addView(busyDetail);
+        busyBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        busyBar.setMax(1000);
+        Ui.tint(busyBar);
+        busyBar.setVisibility(View.GONE);
+        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Util.dp(this, 8));
+        barLp.topMargin = Util.dp(this, 14);
+        card.addView(busyBar, barLp);
+        busyLog = Ui.text(this, "", 11, 0xFF9FE6D8, Ui.MONO);
         busyLog.setGravity(Gravity.CENTER);
-        busyLog.setMaxLines(4);
-        busyLog.setPadding(0, pad / 2, 0, pad / 2);
-        busyPanel.addView(busyLog);
-        LinearLayout busyButtons = new LinearLayout(this);
-        busyButtons.setGravity(Gravity.CENTER);
-        Button busyLogBtn = new Button(this);
-        busyLogBtn.setText("View log");
-        busyLogBtn.setOnClickListener(v -> startActivity(new Intent(this, LogActivity.class)));
-        busyButtons.addView(busyLogBtn);
-        Button busyHide = new Button(this);
-        busyHide.setText("Hide");
-        busyHide.setOnClickListener(v -> hideBusy());
-        busyButtons.addView(busyHide);
-        busyPanel.addView(busyButtons);
-        root.addView(busyPanel, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+        busyLog.setMaxLines(3);
+        busyLog.setPadding(Util.dp(this, 10), Util.dp(this, 8), Util.dp(this, 10), Util.dp(this, 8));
+        busyLog.setBackground(Ui.rounded(this, 0xFF0A0C10, 12));
+        LinearLayout.LayoutParams logLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        logLp.topMargin = Util.dp(this, 14);
+        card.addView(busyLog, logLp);
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, Util.dp(this, 14), 0, 0);
+        TextView log = Ui.pill(this, "View log", R.drawable.ic_terminal, false);
+        log.setOnClickListener(v -> openLog());
+        row.addView(log, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView hide = Ui.pill(this, "Hide", 0, false);
+        hide.setOnClickListener(v -> hideBusy());
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        hlp.leftMargin = Util.dp(this, 10);
+        row.addView(hide, hlp);
+        card.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        int m = Util.dp(this, 18);
+        clp.setMargins(m, m, m, m);
+        scrim.addView(card, clp);
+        return scrim;
+    }
+
+    private View buildBottomNav() {
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setBackgroundColor(Ui.SURFACE);
+        wrap.addView(Ui.divider(this));
+        LinearLayout nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.setPadding(Util.dp(this, 6), Util.dp(this, 6), Util.dp(this, 6), Util.dp(this, 8));
+        nav.addView(navItem(R.drawable.ic_home, "Home", v -> openPage("")), navLp());
+        nav.addView(navItem(R.drawable.ic_folder_open, "Open", v -> showOpenSheet()), navLp());
+        nav.addView(navItem(R.drawable.ic_archive, "Export", v -> showExportSheet()), navLp());
+        nav.addView(navItem(R.drawable.ic_more_horiz, "More", v -> showMoreSheet()), navLp());
+        wrap.addView(nav);
+        return wrap;
+    }
+
+    private static LinearLayout.LayoutParams navLp() {
+        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+    }
+
+    private View navItem(int iconRes, String label, View.OnClickListener onClick) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER_HORIZONTAL);
+        item.setPadding(0, Util.dp(this, 4), 0, Util.dp(this, 2));
+        item.setBackground(Ui.rippleOnly(this, 18));
+        item.setClickable(true);
+        item.setFocusable(true);
+        item.setOnClickListener(onClick);
+        FrameLayout pill = new FrameLayout(this);
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(iconRes);
+        icon.setImageTintList(ColorStateList.valueOf(Ui.TEXT2));
+        pill.addView(icon, new FrameLayout.LayoutParams(Util.dp(this, 22), Util.dp(this, 22), Gravity.CENTER));
+        item.addView(pill, new LinearLayout.LayoutParams(Util.dp(this, 60), Util.dp(this, 30)));
+        TextView text = Ui.text(this, label, 12, Ui.TEXT2, Ui.MEDIUM);
+        text.setPadding(0, Util.dp(this, 3), 0, 0);
+        item.addView(text);
+        navItems.add(new View[]{pill, icon, text});
+        return item;
+    }
+
+    private void selectNav(int index) {
+        for (int i = 0; i < navItems.size(); i++) {
+            View[] v = navItems.get(i);
+            boolean on = i == index;
+            v[0].setBackground(on ? Ui.rounded(this, Ui.ACCENT_SOFT, 999) : null);
+            ((ImageView) v[1]).setImageTintList(ColorStateList.valueOf(on ? Ui.ACCENT : Ui.TEXT2));
+            ((TextView) v[2]).setTextColor(on ? Ui.TEXT : Ui.TEXT2);
+        }
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private WebView createWebView() {
         WebView w = new WebView(this);
+        w.setBackgroundColor(Ui.BG);
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -324,15 +472,14 @@ public class MainActivity extends Activity implements ServerController.Listener 
 
     private void recreateWebView() {
         if (web != null) {
-            root.removeView(web);
+            content.removeView(web);
             try {
                 web.destroy();
             } catch (Throwable ignored) {
             }
         }
         web = createWebView();
-        root.addView(web, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+        content.addView(web, 0, matchParent());
         loadedBase = null;
         if (server.isRunning()) {
             loadedBase = server.baseUrl();
@@ -340,24 +487,48 @@ public class MainActivity extends Activity implements ServerController.Listener 
         }
     }
 
-    private void showStatus(String title, String detail, boolean spinning, boolean showStart) {
-        statusPanel.setVisibility(View.VISIBLE);
-        statusTitle.setText(title);
-        statusDetail.setText(detail);
-        statusSpinner.setVisibility(spinning ? View.VISIBLE : View.GONE);
-        statusStart.setVisibility(showStart ? View.VISIBLE : View.GONE);
+    private final Runnable installTicker = new Runnable() {
+        @Override
+        public void run() {
+            int p = server.installProgress();
+            if (p >= 0) {
+                startProgress.setIndeterminate(false);
+                startProgress.setProgress(p);
+            }
+            if (server.getState() == ServerController.State.INSTALLING) {
+                Util.MAIN.postDelayed(this, 300);
+            }
+        }
+    };
+
+    private void showStatus(String title, String detail, boolean working, boolean showStart) {
+        startPanel.setVisibility(View.VISIBLE);
+        startTitle.setText(title);
+        startDetail.setText(detail);
+        startProgress.setVisibility(working ? View.VISIBLE : View.GONE);
+        startProgress.setIndeterminate(true);
+        startPrimary.setVisibility(showStart ? View.VISIBLE : View.GONE);
     }
 
     void showBusy(String title, String detail) {
         busyActive = true;
         busyNavStarted = false;
+        zipPhase = false;
+        busyLive = null;
         busySince = SystemClock.elapsedRealtime();
         busyTitle.setText(title);
         busyDetail.setText(detail);
         busyLog.setText("");
+        busyBar.setVisibility(View.GONE);
         busyPanel.setVisibility(View.VISIBLE);
+        Ui.setStatus(this, statusChip, "Working", Ui.ACCENT);
         Util.MAIN.removeCallbacks(busyTicker);
         Util.MAIN.post(busyTicker);
+    }
+
+    private void setBusyProgress(int permille) {
+        busyBar.setVisibility(View.VISIBLE);
+        busyBar.setProgress(Math.max(0, Math.min(1000, permille)));
     }
 
     /** Busy overlay requested by a page (a form we did not take over); hidden when the next page loads. */
@@ -366,13 +537,43 @@ public class MainActivity extends Activity implements ServerController.Listener 
             return;
         }
         busyFromNative = false;
-        showBusy(title, "Big games can take several minutes. Keep this app open. Tap \"View log\" to watch progress.");
+        showBusy(title, "Big games can take several minutes. Keep this app open.");
     }
 
     private void hideBusy() {
         busyActive = false;
         busyPanel.setVisibility(View.GONE);
         Util.MAIN.removeCallbacks(busyTicker);
+        refreshStatusChip();
+    }
+
+    private void showBusyAgain() {
+        busyPanel.setVisibility(View.VISIBLE);
+        busyActive = true;
+        Util.MAIN.removeCallbacks(busyTicker);
+        Util.MAIN.post(busyTicker);
+    }
+
+    private void refreshStatusChip() {
+        if (actionRunning) {
+            Ui.setStatus(this, statusChip, "Working", Ui.ACCENT);
+            return;
+        }
+        switch (server.getState()) {
+            case RUNNING:
+                Ui.setStatus(this, statusChip, "Ready", Ui.TEAL);
+                break;
+            case INSTALLING:
+            case STARTING:
+                Ui.setStatus(this, statusChip, "Starting", Ui.ACCENT);
+                break;
+            case STOPPING:
+                Ui.setStatus(this, statusChip, "Stopping", Ui.ACCENT);
+                break;
+            default:
+                Ui.setStatus(this, statusChip, "Stopped", Ui.RED);
+                break;
+        }
     }
 
     private static String lastLines(String text, int n) {
@@ -388,18 +589,21 @@ public class MainActivity extends Activity implements ServerController.Listener 
 
     @Override
     public void onServerState(ServerController.State state, String detail) {
+        refreshStatusChip();
         switch (state) {
             case INSTALLING:
-                showStatus("Setting up AssetRipper", detail, true, false);
+                showStatus("Setting things up", detail + "\nThis happens only once after installing or updating.", true, false);
+                Util.MAIN.removeCallbacks(installTicker);
+                Util.MAIN.post(installTicker);
                 break;
             case STARTING:
-                showStatus("Starting AssetRipper", detail, true, false);
+                showStatus("Starting the engine", detail, true, false);
                 break;
             case STOPPING:
-                showStatus("Stopping AssetRipper", detail, true, false);
+                showStatus("Stopping the engine", detail, true, false);
                 break;
             case RUNNING:
-                statusPanel.setVisibility(View.GONE);
+                startPanel.setVisibility(View.GONE);
                 String base = server.baseUrl();
                 if (!base.equals(loadedBase)) {
                     loadedBase = base;
@@ -407,100 +611,124 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 }
                 if (pendingLoad != null) {
                     String p = pendingLoad;
+                    String l = pendingLoadLabel;
                     pendingLoad = null;
-                    loadPath(p);
+                    pendingLoadLabel = null;
+                    loadPath(p, l);
                 }
                 break;
             case FAILED:
                 hideBusy();
                 loadedBase = null;
-                showStatus("AssetRipper stopped", detail + "\n\nLast output:\n" + lastLines(server.logSnapshot(), 15),
+                showStatus("The engine stopped", detail + "\n\nLast output:\n" + lastLines(server.logSnapshot(), 12),
                         false, true);
-                statusStart.setText("Start again");
+                startPrimary.setText("Start again");
                 break;
             case IDLE:
             default:
                 hideBusy();
                 loadedBase = null;
-                showStatus("AssetRipper is not running", "Tap \"Start AssetRipper\" to launch it.", false, true);
-                statusStart.setText("Start AssetRipper");
+                showStatus("Engine stopped", "Tap \"Start engine\" to launch it.", false, true);
+                startPrimary.setText("Start engine");
                 break;
         }
     }
 
-    // ------------------------------------------------------------------ menu
+    // ------------------------------------------------------------------ sheets
 
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, M_LOAD, 0, "Load").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS | MenuItem.SHOW_AS_ACTION_WITH_TEXT);
-        menu.add(0, M_EXPORT, 1, "Export").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM | MenuItem.SHOW_AS_ACTION_WITH_TEXT);
-        menu.add(0, M_LOAD_APP, 2, "Load installed game");
-        menu.add(0, M_HOME, 3, "Home");
-        menu.add(0, M_RELOAD, 4, "Reload page");
-        menu.add(0, M_SETTINGS, 5, "AssetRipper settings");
-        menu.add(0, M_LOG, 6, "View log");
-        menu.add(0, M_FILES, 7, "Where are my files?");
-        menu.add(0, M_RESTART, 8, "Restart AssetRipper");
-        menu.add(0, M_CLEAN, 9, "Free up space");
-        menu.add(0, M_ABOUT, 10, "About");
-        menu.add(0, M_EXIT, 11, "Stop and exit");
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        switch (item.getItemId()) {
-            case M_LOAD:
-                chooseLoadSource();
-                return true;
-            case M_EXPORT:
-                openPage("Commands");
-                return true;
-            case M_LOAD_APP:
-                pickInstalledGame();
-                return true;
-            case M_HOME:
-                openPage("");
-                return true;
-            case M_RELOAD:
-                if (server.isRunning()) {
-                    web.reload();
-                }
-                return true;
-            case M_SETTINGS:
-                openPage("Settings/Edit");
-                return true;
-            case M_LOG:
-                startActivity(new Intent(this, LogActivity.class));
-                return true;
-            case M_FILES:
-                showFilesInfo();
-                return true;
-            case M_RESTART:
-                hideBusy();
-                server.restart();
-                ServerService.start(this);
-                return true;
-            case M_CLEAN:
-                confirmClean();
-                return true;
-            case M_ABOUT:
-                showAbout();
-                return true;
-            case M_EXIT:
-                exitApp();
-                return true;
-            default:
-                return super.onOptionsItemSelected(item);
+    void showOpenSheet() {
+        Sheet s = new Sheet(this, "Open a game", "APK, XAPK, APKS, OBB, asset bundles or a whole data folder");
+        s.action(R.drawable.ic_folder_open, "Browse files", "Pick a game file or folder on this phone",
+                () -> PathPicker.show(this, PathPicker.Mode.LOAD, null, p -> {
+                    if (p != null) {
+                        loadPath(p, null);
+                    }
+                }));
+        s.action(R.drawable.ic_gamepad, "Installed games", "Unpack a game installed on this phone (all its APKs)",
+                this::pickInstalledGame);
+        s.action(R.drawable.ic_keyboard, "Type a path", "e.g. /storage/emulated/0/Download/game.apk", this::askTypedPath);
+        List<String[]> recents = recents();
+        if (!recents.isEmpty()) {
+            s.section("Recent");
+            for (final String[] r : recents) {
+                s.action(R.drawable.ic_history, Ui.TEAL, r[1], Util.displayPath(r[0]), true, () -> loadPath(r[0], r[1]));
+            }
         }
+        s.show();
     }
+
+    void showExportSheet() {
+        if (!server.isRunning()) {
+            Toast.makeText(this, "The engine is not running yet", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        checkLoaded(loaded -> {
+            if (isFinishing()) {
+                return;
+            }
+            String sub = loaded ? "Export \"" + gameName() + "\"" : "Open a game first, then export it here.";
+            Sheet s = new Sheet(this, "Export", sub);
+            s.section("For Unity");
+            s.action(R.drawable.ic_zip, Ui.ACCENT, "Unity project as ZIP",
+                    "Recommended. One ZIP: unzip it and open the folder in Unity Hub", loaded, () -> exportZip("UnityProject"));
+            s.action(R.drawable.ic_cube, Ui.ACCENT, "Unity project as folder", "Saved to AssetDigger/Exports", loaded,
+                    () -> exportGame("UnityProject", Util.defaultExportFolder().getAbsolutePath(), true));
+            s.section("Assets only");
+            s.action(R.drawable.ic_zip, Ui.TEAL, "Assets as ZIP", "Images, audio, models and text in one ZIP", loaded,
+                    () -> exportZip("PrimaryContent"));
+            s.action(R.drawable.ic_image, Ui.TEAL, "Assets as folder", "Saved to AssetDigger/Exports", loaded,
+                    () -> exportGame("PrimaryContent", Util.defaultExportFolder().getAbsolutePath(), true));
+            s.section("More");
+            s.action(R.drawable.ic_tune, Ui.TEXT2, "Advanced export", "Choose any folder and options", true,
+                    () -> openPage("Commands"));
+            if (!loaded) {
+                s.action(R.drawable.ic_folder_open, Ui.ACCENT, "Open a game", null, true, this::showOpenSheet);
+            }
+            s.show();
+        });
+    }
+
+    private void showMoreSheet() {
+        new Sheet(this, "More", null)
+                .action(R.drawable.ic_search, "Search assets", "Find assets by name", () -> openPage("Search/View"))
+                .action(R.drawable.ic_settings, "Engine settings", "Export formats, script and texture options",
+                        () -> openPage("Settings/Edit"))
+                .action(R.drawable.ic_tune, "Configuration files", null, () -> openPage("ConfigurationFiles"))
+                .action(R.drawable.ic_folder, "My files", "Where exports and saved assets go", this::showFilesInfo)
+                .action(R.drawable.ic_terminal, "Engine log", "Live output of the engine", this::openLog)
+                .action(R.drawable.ic_restart, "Restart engine", "Closes the open game", this::restartEngine)
+                .action(R.drawable.ic_sweep, "Free up space", "Delete unpacked games and temporary files", this::confirmClean)
+                .action(R.drawable.ic_info, "About", null, this::showAbout)
+                .action(R.drawable.ic_power, Ui.RED, "Stop and exit", null, true, this::exitApp)
+                .show();
+    }
+
+    // ------------------------------------------------------------------ navigation helpers
 
     private void openPage(String path) {
         if (!server.isRunning()) {
-            Toast.makeText(this, "AssetRipper is not running yet", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "The engine is not running yet", Toast.LENGTH_SHORT).show();
             return;
         }
         web.loadUrl(server.baseUrl() + path);
+    }
+
+    private void reloadPage() {
+        if (server.isRunning()) {
+            web.reload();
+        } else {
+            ServerService.start(this);
+        }
+    }
+
+    private void openLog() {
+        startActivity(new Intent(this, LogActivity.class));
+    }
+
+    private void restartEngine() {
+        hideBusy();
+        server.restart();
+        ServerService.start(this);
     }
 
     private void exitApp() {
@@ -509,36 +737,40 @@ public class MainActivity extends Activity implements ServerController.Listener 
         finishAndRemoveTask();
     }
 
-    // ------------------------------------------------------------------ loading games
-
-    private void chooseLoadSource() {
-        String[] items = {
-                "📄  A file or folder on this phone",
-                "🎮  An installed app or game",
-                "⌨  Type a path",
-        };
-        new AlertDialog.Builder(this)
-                .setTitle("Load game files")
-                .setItems(items, (d, which) -> {
-                    if (which == 0) {
-                        PathPicker.show(this, PathPicker.Mode.LOAD, null, p -> {
-                            if (p != null) {
-                                loadPath(p);
-                            }
-                        });
-                    } else if (which == 1) {
-                        pickInstalledGame();
-                    } else {
-                        askTypedPath();
-                    }
-                })
-                .show();
+    interface BoolCallback {
+        void on(boolean value);
     }
+
+    /** Asks the engine whether a game is loaded (its Commands page then shows export options). */
+    private void checkLoaded(BoolCallback cb) {
+        final String url = server.baseUrl() + "Commands";
+        new Thread(() -> {
+            boolean loaded = false;
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(url).openConnection(Proxy.NO_PROXY);
+                c.setConnectTimeout(3000);
+                c.setReadTimeout(8000);
+                try (InputStream in = c.getInputStream()) {
+                    loaded = Util.readAll(in).contains("export_path");
+                }
+            } catch (IOException ignored) {
+            } finally {
+                if (c != null) {
+                    c.disconnect();
+                }
+            }
+            final boolean fl = loaded;
+            runOnUiThread(() -> cb.on(fl));
+        }, "check-loaded").start();
+    }
+
+    // ------------------------------------------------------------------ opening games
 
     private void pickInstalledGame() {
         AppPicker.show(this, p -> {
             if (p != null) {
-                loadPath(p);
+                loadPath(p, null);
             }
         });
     }
@@ -548,7 +780,8 @@ public class MainActivity extends Activity implements ServerController.Listener 
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         input.setText(Util.primaryStorage().getAbsolutePath() + "/");
-        int pad = Util.dp(this, 16);
+        input.setTextColor(Ui.TEXT);
+        int pad = Util.dp(this, 20);
         LinearLayout wrap = new LinearLayout(this);
         wrap.setPadding(pad, pad / 2, pad, 0);
         wrap.addView(input, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -557,10 +790,10 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 .setTitle("Path to a file or folder")
                 .setView(wrap)
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Load", (d, w) -> {
+                .setPositiveButton("Open", (d, w) -> {
                     String p = input.getText().toString().trim();
                     if (new File(p).exists()) {
-                        loadPath(p);
+                        loadPath(p, null);
                     } else {
                         Toast.makeText(this, "Not found: " + p, Toast.LENGTH_LONG).show();
                     }
@@ -576,29 +809,102 @@ public class MainActivity extends Activity implements ServerController.Listener 
         }
     }
 
-    /** Asks AssetRipper to load a file or folder (same as its own "Load" button). */
+    /** Called from the page (WebBridge). */
     void loadPath(String path) {
+        loadPath(path, null);
+    }
+
+    /** Asks the engine to load a file or folder (same as its own "Load" button). */
+    void loadPath(String path, String label) {
         if (path == null || path.trim().isEmpty()) {
             return;
         }
         final String p = path.trim();
+        final String name = label != null ? label : labelForPath(p);
         if (!server.isRunning()) {
             pendingLoad = p;
-            Toast.makeText(this, "AssetRipper is starting; the game will load when it is ready", Toast.LENGTH_LONG).show();
+            pendingLoadLabel = name;
+            Toast.makeText(this, "The engine is starting; the game opens when it is ready", Toast.LENGTH_LONG).show();
             return;
         }
         if (!new File(p).exists()) {
             Toast.makeText(this, "Not found: " + p, Toast.LENGTH_LONG).show();
             return;
         }
-        runServerAction("LoadFolder", "Path=" + formValue(p), "Loading " + new File(p).getName() + "…", () -> {
+        runServerAction("LoadFolder", "Path=" + formValue(p), "Opening " + name, () -> {
+            setGameName(name);
+            addRecent(p, name);
             if (server.isRunning()) {
                 web.loadUrl(server.baseUrl());
             }
         });
     }
 
-    /** Runs an export (same as the buttons on AssetRipper's Commands page). */
+    private String labelForPath(String path) {
+        File f = new File(path);
+        File staging = new File(getFilesDir(), "staging");
+        if (staging.getAbsolutePath().equals(f.getParent())) {
+            try {
+                PackageManager pm = getPackageManager();
+                return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(f.getName(), 0)));
+            } catch (Exception ignored) {
+                return f.getName();
+            }
+        }
+        String n = f.getName();
+        String lower = n.toLowerCase(Locale.US);
+        for (String ext : new String[]{".apk", ".xapk", ".apks", ".obb", ".zip", ".unity3d", ".bundle"}) {
+            if (lower.endsWith(ext) && n.length() > ext.length()) {
+                return n.substring(0, n.length() - ext.length());
+            }
+        }
+        return n.isEmpty() ? "Game" : n;
+    }
+
+    private SharedPreferences prefs() {
+        return getSharedPreferences("state", MODE_PRIVATE);
+    }
+
+    private String gameName() {
+        String n = prefs().getString("game", null);
+        return n == null || n.isEmpty() ? "Game" : n;
+    }
+
+    private void setGameName(String name) {
+        prefs().edit().putString("game", name).apply();
+    }
+
+    private List<String[]> recents() {
+        List<String[]> out = new ArrayList<>();
+        String raw = prefs().getString("recents", "");
+        for (String line : raw.split("\n")) {
+            int tab = line.indexOf('\t');
+            if (tab > 0) {
+                String p = line.substring(0, tab);
+                if (new File(p).exists()) {
+                    out.add(new String[]{p, line.substring(tab + 1)});
+                }
+            }
+        }
+        return out;
+    }
+
+    private void addRecent(String path, String label) {
+        StringBuilder b = new StringBuilder(path).append('\t').append(label.replace('\n', ' ').replace('\t', ' '));
+        int n = 1;
+        for (String[] r : recents()) {
+            if (r[0].equals(path) || n >= 5) {
+                continue;
+            }
+            b.append('\n').append(r[0]).append('\t').append(r[1]);
+            n++;
+        }
+        prefs().edit().putString("recents", b.toString()).apply();
+    }
+
+    // ------------------------------------------------------------------ export
+
+    /** Exports to a folder (same as the buttons on the engine's Commands page). */
     void exportGame(String kind, String path, boolean createSubfolder) {
         if (!"UnityProject".equals(kind) && !"PrimaryContent".equals(kind)) {
             return;
@@ -608,12 +914,19 @@ public class MainActivity extends Activity implements ServerController.Listener 
             return;
         }
         if (!server.isRunning()) {
-            Toast.makeText(this, "AssetRipper is not running", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "The engine is not running", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!StoragePermission.granted(this) && path.startsWith(Util.primaryStorage().getAbsolutePath())) {
+            StoragePermission.request(this);
+            Toast.makeText(this, "Allow storage access, then export again", Toast.LENGTH_LONG).show();
             return;
         }
         final String p = path.trim();
+        //noinspection ResultOfMethodCallIgnored
+        new File(p).mkdirs();
         final long started = System.currentTimeMillis();
-        String title = "UnityProject".equals(kind) ? "Exporting Unity project…" : "Exporting primary content…";
+        String title = "UnityProject".equals(kind) ? "Exporting Unity project" : "Exporting assets";
         String body = "Path=" + formValue(p) + "&CreateSubfolder=" + (createSubfolder ? "true" : "false");
         runServerAction("Export/" + kind, body, title, () -> {
             showExportResult(p, createSubfolder, started);
@@ -623,20 +936,214 @@ public class MainActivity extends Activity implements ServerController.Listener 
         });
     }
 
-    private boolean actionRunning;
+    /** Exports to a private folder, then packs everything into one ZIP in AssetDigger/Exports. */
+    void exportZip(String kind) {
+        if (!"UnityProject".equals(kind) && !"PrimaryContent".equals(kind)) {
+            return;
+        }
+        if (!server.isRunning()) {
+            Toast.makeText(this, "The engine is not running", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!StoragePermission.granted(this)) {
+            StoragePermission.request(this);
+            Toast.makeText(this, "Allow storage access, then export again", Toast.LENGTH_LONG).show();
+            return;
+        }
+        final boolean project = "UnityProject".equals(kind);
+        final String name = zipSafe(gameName());
+        final File work = new File(getFilesDir(), "zip_work");
+        Util.deleteRecursive(work);
+        //noinspection ResultOfMethodCallIgnored
+        work.mkdirs();
+        final File exportDir = new File(work, "export");
+        String body = "Path=" + formValue(exportDir.getAbsolutePath()) + "&CreateSubfolder=false";
+        runServerAction("Export/" + kind, body, project ? "Exporting Unity project" : "Exporting assets",
+                () -> packZip(project, name, work, exportDir));
+    }
+
+    private static String zipSafe(String s) {
+        String n = Util.sanitizeFileName(s).replace(' ', '_');
+        return n.isEmpty() ? "Game" : n;
+    }
+
+    private void packZip(boolean project, String name, File work, File exportDir) {
+        final File projectDir = new File(exportDir, "ExportedProject");
+        final List<ZipExporter.Part> parts = new ArrayList<>();
+        final String rootName;
+        if (project && projectDir.isDirectory()) {
+            rootName = name;
+            parts.add(new ZipExporter.Part(projectDir, rootName));
+            File aux = new File(exportDir, "AuxiliaryFiles");
+            if (aux.isDirectory()) {
+                parts.add(new ZipExporter.Part(aux, rootName + "/AuxiliaryFiles"));
+            }
+        } else {
+            rootName = name + (project ? "_UnityProject" : "_Assets");
+            parts.add(new ZipExporter.Part(exportDir, rootName));
+        }
+        String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
+        final File out = new File(Util.defaultExportFolder(), name + (project ? "_UnityProject_" : "_Assets_") + stamp + ".zip");
+
+        actionRunning = true;
+        busyFromNative = true;
+        showBusy("Creating ZIP", "Packing everything into one file…");
+        busyFromNative = true;
+        zipPhase = true;
+        setBusyProgress(0);
+        new Thread(() -> {
+            String error = null;
+            int files = 0;
+            String ver = "";
+            int scripts = 0;
+            try {
+                long total = ZipExporter.totalSize(parts);
+                if (total == 0) {
+                    throw new IOException("The engine did not export any files. Open \"Engine log\" to see why.");
+                }
+                File dir = out.getParentFile();
+                if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
+                    throw new IOException("Cannot create " + dir);
+                }
+                long free = dir != null ? dir.getUsableSpace() : 0;
+                if (free < total + 64L * 1024 * 1024) {
+                    throw new IOException("Not enough free space for the ZIP: it needs up to " + Util.formatSize(total)
+                            + ", only " + Util.formatSize(free) + " is free.");
+                }
+                if (project) {
+                    ver = ZipExporter.unityVersion(projectDir);
+                    scripts = ZipExporter.countByExtension(projectDir, "cs");
+                }
+                List<String[]> extras = new ArrayList<>();
+                extras.add(new String[]{rootName + "/README_ASSET_DIGGER.txt", readme(project, rootName, ver, scripts)});
+                files = ZipExporter.zip(parts, extras, out, (fd, ft, bd, bt) -> runOnUiThread(() -> {
+                    if (bt > 0) {
+                        setBusyProgress((int) (bd * 1000 / bt));
+                    }
+                    busyLive = String.format(Locale.US, "%,d / %,d files  ·  %s / %s", fd, ft, Util.formatSize(bd),
+                            Util.formatSize(bt));
+                }));
+                MediaScannerConnection.scanFile(this, new String[]{out.getAbsolutePath()}, null, null);
+            } catch (Exception e) {
+                error = e.getMessage() != null ? e.getMessage() : e.toString();
+            } finally {
+                Util.deleteRecursive(work);
+            }
+            final String fe = error;
+            final int ff = files;
+            final String fv = ver;
+            final int fs = scripts;
+            runOnUiThread(() -> {
+                actionRunning = false;
+                busyFromNative = false;
+                zipPhase = false;
+                hideBusy();
+                if (isFinishing()) {
+                    return;
+                }
+                if (fe != null) {
+                    new AlertDialog.Builder(this)
+                            .setTitle("ZIP export failed")
+                            .setMessage(fe)
+                            .setPositiveButton("Engine log", (d, w) -> openLog())
+                            .setNegativeButton("Close", null)
+                            .show();
+                } else {
+                    showZipResult(out, ff, fv, fs, project, rootName);
+                }
+            });
+        }, "zip-export").start();
+    }
+
+    private String readme(boolean project, String rootName, String unityVersion, int scripts) {
+        String date = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
+        StringBuilder b = new StringBuilder();
+        b.append("Asset Digger export\n===================\n\n");
+        b.append("Game: ").append(gameName()).append('\n');
+        b.append("Exported: ").append(date).append('\n');
+        if (project) {
+            b.append("Unity version of the game: ").append(unityVersion.isEmpty() ? "unknown" : unityVersion).append('\n');
+            b.append("C# script files: ").append(scripts).append("\n\n");
+            b.append("How to open it in Unity\n-----------------------\n");
+            b.append("1. Unzip this file (on a computer).\n");
+            b.append("2. Unity Hub -> Add -> Add project from disk -> choose the \"").append(rootName).append("\" folder.\n");
+            b.append("3. Open it with Unity ").append(unityVersion.isEmpty() ? "(the game's version)" : unityVersion)
+                    .append(" - the same version avoids upgrade problems.\n\n");
+            b.append("Good to know\n------------\n");
+            b.append("- Games built with Mono include decompiled C# source in Assets/Scripts.\n");
+            b.append("- Games built with IL2CPP only include script stubs (classes and fields, empty methods),\n");
+            b.append("  so their gameplay code has to be rewritten.\n");
+            b.append("- Some shaders cannot be recovered; materials using them may look pink until replaced.\n");
+            b.append("- AuxiliaryFiles/ holds extra data from the export; Unity ignores it.\n\n");
+        } else {
+            b.append("\nThis ZIP holds the game's assets as normal files (images, audio, models, text).\n\n");
+        }
+        b.append("Exported with Asset Digger (powered by AssetRipper, GPL-3.0). Only use assets from games you own\n");
+        b.append("or have permission to use.\n");
+        return b.toString();
+    }
+
+    private void showZipResult(File zip, int files, String unityVersion, int scripts, boolean project, String rootName) {
+        Sheet s = new Sheet(this, "ZIP ready", zip.getName());
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setBackground(Ui.outlined(this, Ui.SURFACE2, Ui.BORDER, 16));
+        int p = Util.dp(this, 14);
+        info.setPadding(p, p, p, p);
+        info.addView(infoLine("Size", Util.formatSize(zip.length()) + "  ·  " + String.format(Locale.US, "%,d", files) + " files"));
+        if (project) {
+            info.addView(infoLine("Unity version", unityVersion.isEmpty() ? "unknown" : unityVersion));
+            info.addView(infoLine("C# scripts", String.format(Locale.US, "%,d", scripts)));
+        }
+        info.addView(infoLine("Saved in", Util.displayPath(zip.getParent())));
+        s.view(info);
+        s.view(Ui.space(this, 6));
+        s.action(R.drawable.ic_share, "Share ZIP", "Send it to Drive, Telegram or a computer", () -> shareFile(zip));
+        s.action(R.drawable.ic_folder_open, "Open file manager", null, this::openFileManager);
+        s.action(R.drawable.ic_copy, "Copy path", null, () -> copyText(zip.getAbsolutePath()));
+        if (project) {
+            s.note("Open in Unity: unzip it on a computer, then Unity Hub → Add → Add project from disk → choose the \""
+                    + rootName + "\" folder. Details are in README_ASSET_DIGGER.txt inside the ZIP.");
+        }
+        s.show();
+    }
+
+    private LinearLayout infoLine(String label, String value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, Util.dp(this, 3), 0, Util.dp(this, 3));
+        TextView l = Ui.text(this, label, 13, Ui.TEXT2, Ui.REGULAR);
+        row.addView(l, new LinearLayout.LayoutParams(Util.dp(this, 110), ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView v = Ui.text(this, value, 13, Ui.TEXT, Ui.MEDIUM);
+        row.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return row;
+    }
+
+    private void shareFile(File f) {
+        try {
+            startActivity(FileShareProvider.shareIntent(this, f, f.getName().endsWith(".zip") ? "application/zip" : "*/*"));
+        } catch (Exception e) {
+            Toast.makeText(this, "No app can share this file", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void copyText(String text) {
+        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        cm.setPrimaryClip(ClipData.newPlainText("path", text));
+        Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show();
+    }
 
     /**
-     * Sends a long-running command to AssetRipper from the app (not from the WebView), so it
+     * Sends a long-running command to the engine from the app (not from the WebView), so it
      * cannot time out or be cancelled by page navigation, and shows progress meanwhile.
      */
     private void runServerAction(String endpoint, String body, String title, Runnable onSuccess) {
         if (actionRunning) {
-            Toast.makeText(this, "AssetRipper is still busy with the previous task", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Still busy with the previous task", Toast.LENGTH_LONG).show();
             showBusyAgain();
             return;
         }
         actionRunning = true;
-        showBusy(title, "Big games can take several minutes. Keep this app open. Tap \"View log\" to watch progress.");
+        showBusy(title, "Big games can take several minutes. Keep this app open.");
         busyFromNative = true;
         final String url = server.baseUrl() + endpoint;
         final byte[] data = body.getBytes(StandardCharsets.UTF_8);
@@ -658,10 +1165,10 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 }
                 int code = c.getResponseCode();
                 if (code >= 400) {
-                    error = "AssetRipper answered HTTP " + code + ". See the log for details.";
+                    error = "The engine answered HTTP " + code + ". Open \"Engine log\" for details.";
                 }
             } catch (IOException e) {
-                error = "Lost connection to AssetRipper (" + e.getMessage() + ").";
+                error = "Lost connection to the engine (" + e.getMessage() + ").";
             } finally {
                 if (c != null) {
                     c.disconnect();
@@ -679,7 +1186,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
                     new AlertDialog.Builder(this)
                             .setTitle("Something went wrong")
                             .setMessage(fe)
-                            .setPositiveButton("View log", (d, w) -> startActivity(new Intent(this, LogActivity.class)))
+                            .setPositiveButton("Engine log", (d, w) -> openLog())
                             .setNegativeButton("Close", null)
                             .show();
                 } else {
@@ -687,13 +1194,6 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 }
             });
         }, "server-action").start();
-    }
-
-    private void showBusyAgain() {
-        busyPanel.setVisibility(View.VISIBLE);
-        busyActive = true;
-        Util.MAIN.removeCallbacks(busyTicker);
-        Util.MAIN.post(busyTicker);
     }
 
     private void showExportResult(String chosen, boolean subfolder, long startedAt) {
@@ -722,24 +1222,17 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 if (count <= 0) {
                     new AlertDialog.Builder(this)
                             .setTitle("Nothing was exported")
-                            .setMessage("AssetRipper did not write any files to\n" + Util.displayPath(ft.getAbsolutePath())
-                                    + "\n\nThe log usually says why (for example a folder that is not empty).")
-                            .setPositiveButton("View log", (d, w) -> startActivity(new Intent(this, LogActivity.class)))
+                            .setMessage("The engine did not write any files to\n" + Util.displayPath(ft.getAbsolutePath())
+                                    + "\n\nThe engine log usually says why.")
+                            .setPositiveButton("Engine log", (d, w) -> openLog())
                             .setNegativeButton("Close", null)
                             .show();
                     return;
                 }
-                new AlertDialog.Builder(this)
-                        .setTitle("Export finished")
-                        .setMessage(count + " files saved to:\n\n" + Util.displayPath(ft.getAbsolutePath())
-                                + "\n\nOpen this folder with your file manager to use the files.")
-                        .setPositiveButton("Open file manager", (d, w) -> openFileManager())
-                        .setNeutralButton("Copy path", (d, w) -> {
-                            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                            cm.setPrimaryClip(ClipData.newPlainText("path", ft.getAbsolutePath()));
-                            Toast.makeText(this, "Path copied", Toast.LENGTH_SHORT).show();
-                        })
-                        .setNegativeButton("OK", null)
+                new Sheet(this, "Export finished", String.format(Locale.US, "%,d files saved to %s", count,
+                        Util.displayPath(ft.getAbsolutePath())))
+                        .action(R.drawable.ic_folder_open, "Open file manager", null, this::openFileManager)
+                        .action(R.drawable.ic_copy, "Copy path", null, () -> copyText(ft.getAbsolutePath()))
                         .show();
             });
         }, "export-result").start();
@@ -785,7 +1278,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
         final Uri fu = uri;
         String direct = resolveUriToPath(fu);
         if (direct != null && new File(direct).canRead()) {
-            loadPath(direct);
+            loadPath(direct, null);
             return;
         }
         importByCopy(fu);
@@ -877,7 +1370,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 if (fe != null) {
                     Toast.makeText(this, "Could not open the file: " + fe, Toast.LENGTH_LONG).show();
                 } else {
-                    loadPath(fo.getAbsolutePath());
+                    loadPath(fo.getAbsolutePath(), null);
                 }
             });
         }, "import-copy").start();
@@ -905,7 +1398,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
             case "confirmExport":
                 new AlertDialog.Builder(this)
                         .setTitle("This folder is not empty")
-                        .setMessage("AssetRipper only exports into an empty folder:\n\n" + Util.displayPath(arg)
+                        .setMessage("Exports only go into an empty folder:\n\n" + Util.displayPath(arg)
                                 + "\n\nExport into a new subfolder inside it instead? Nothing will be deleted.")
                         .setPositiveButton("Use a new subfolder", (d, w) -> resolveJs(id, "subfolder"))
                         .setNegativeButton("Cancel", (d, w) -> resolveJs(id, ""))
@@ -925,15 +1418,26 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 + Util.jsString(value == null ? "" : value) + ")", null);
     }
 
+    private String asset(String name) {
+        try (InputStream in = getAssets().open(name)) {
+            return Util.readAll(in);
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
     private String injectScript() {
         if (injectScript == null) {
-            try (InputStream in = getAssets().open("inject.js")) {
-                injectScript = Util.readAll(in);
-            } catch (IOException e) {
-                injectScript = "";
-            }
+            injectScript = asset("inject.js");
         }
         return injectScript;
+    }
+
+    private synchronized String themeCss() {
+        if (themeCss == null) {
+            themeCss = asset("theme.css");
+        }
+        return themeCss;
     }
 
     private void inject(WebView view) {
@@ -944,6 +1448,30 @@ public class MainActivity extends Activity implements ServerController.Listener 
         String cfg = "window.__arConfig={exportDir:" + Util.jsString(Util.defaultExportFolder().getAbsolutePath())
                 + ",storageOk:" + StoragePermission.granted(this) + "};";
         view.evaluateJavascript(cfg + js, null);
+    }
+
+    /** Serves the engine's site.css with the Asset Digger theme appended (applies before first paint). */
+    private WebResourceResponse themedStylesheet(Uri url) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url.toString()).openConnection(Proxy.NO_PROXY);
+            c.setConnectTimeout(3000);
+            c.setReadTimeout(10_000);
+            String original;
+            try (InputStream in = c.getInputStream()) {
+                original = Util.readAll(in);
+            }
+            byte[] css = (original + "\n" + themeCss()).getBytes(StandardCharsets.UTF_8);
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Cache-Control", "no-store");
+            return new WebResourceResponse("text/css", "utf-8", 200, "OK", headers, new ByteArrayInputStream(css));
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (c != null) {
+                c.disconnect();
+            }
+        }
     }
 
     // ------------------------------------------------------------------ downloads ("Save" buttons)
@@ -974,7 +1502,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 c.setReadTimeout(120_000);
                 int code = c.getResponseCode();
                 if (code != 200) {
-                    throw new IOException("server answered HTTP " + code);
+                    throw new IOException("the engine answered HTTP " + code);
                 }
                 String name = suggestedName;
                 String cd = c.getHeaderField("Content-Disposition");
@@ -1031,7 +1559,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
         return null;
     }
 
-    // ------------------------------------------------------------------ misc dialogs
+    // ------------------------------------------------------------------ misc
 
     private void askStoragePermission() {
         if (askedPermissionThisRun) {
@@ -1040,8 +1568,8 @@ public class MainActivity extends Activity implements ServerController.Listener 
         askedPermissionThisRun = true;
         new AlertDialog.Builder(this)
                 .setTitle("Allow access to your files")
-                .setMessage("AssetRipper needs storage access to read game files (APK, XAPK, OBB, bundles) and to save "
-                        + "exports to Internal storage/AssetRipper.")
+                .setMessage("Asset Digger needs storage access to read game files (APK, XAPK, OBB, bundles) and to save "
+                        + "exports to Internal storage/AssetDigger.")
                 .setPositiveButton("Allow", (d, w) -> StoragePermission.request(this))
                 .setNegativeButton("Not now", null)
                 .show();
@@ -1053,26 +1581,19 @@ public class MainActivity extends Activity implements ServerController.Listener 
     }
 
     private void showFilesInfo() {
-        String exports = Util.displayPath(Util.defaultExportFolder().getAbsolutePath());
-        String saved = Util.displayPath(Util.downloadFolder().getAbsolutePath());
-        new AlertDialog.Builder(this)
-                .setTitle("Where are my files?")
-                .setMessage("Exports (default): " + exports + "\n\n"
-                        + "Files saved from previews: " + saved + "\n\n"
-                        + "Open them with your phone's file manager (for example \"My Files\").")
-                .setPositiveButton("Open file manager", (d, w) -> openFileManager())
-                .setNeutralButton("Copy path", (d, w) -> {
-                    ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    cm.setPrimaryClip(ClipData.newPlainText("path", Util.defaultExportFolder().getAbsolutePath()));
-                    Toast.makeText(this, "Path copied", Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton("Close", null)
+        new Sheet(this, "My files", "Open these folders with your file manager (for example \"My Files\").")
+                .action(R.drawable.ic_archive, "Exports and ZIPs", Util.displayPath(Util.defaultExportFolder().getAbsolutePath()),
+                        () -> copyText(Util.defaultExportFolder().getAbsolutePath()))
+                .action(R.drawable.ic_download, "Saved assets", Util.displayPath(Util.downloadFolder().getAbsolutePath()),
+                        () -> copyText(Util.downloadFolder().getAbsolutePath()))
+                .action(R.drawable.ic_folder_open, "Open file manager", null, this::openFileManager)
+                .note("Tap a folder to copy its path.")
                 .show();
     }
 
     private void openFileManager() {
         Intent folder = new Intent(Intent.ACTION_VIEW).setDataAndType(
-                DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:AssetRipper/Exports"),
+                DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:AssetDigger/Exports"),
                 DocumentsContract.Document.MIME_TYPE_DIR);
         Intent[] tries = {
                 getPackageManager().getLaunchIntentForPackage("com.sec.android.app.myfiles"),
@@ -1098,11 +1619,12 @@ public class MainActivity extends Activity implements ServerController.Listener 
         File staging = new File(getFilesDir(), "staging");
         File imports = new File(getFilesDir(), "imports");
         long size = Util.dirSize(staging) + Util.dirSize(imports) + Util.dirSize(new File(getCacheDir(), "tmp"))
-                + Util.dirSize(new File(RuntimeInstaller.runtimeDir(this), "temp"));
+                + Util.dirSize(new File(RuntimeInstaller.runtimeDir(this), "temp"))
+                + Util.dirSize(new File(getFilesDir(), "zip_work"));
         new AlertDialog.Builder(this)
                 .setTitle("Free up space?")
                 .setMessage("Deletes unpacked games and temporary files (about " + Util.formatSize(size)
-                        + ") and restarts AssetRipper, which unloads the current game. Your exports are not touched.")
+                        + ") and restarts the engine, which closes the open game. Your exports are not touched.")
                 .setPositiveButton("Delete", (d, w) -> {
                     hideBusy();
                     new Thread(() -> {
@@ -1115,6 +1637,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
                         }
                         Util.deleteRecursive(staging);
                         Util.deleteRecursive(imports);
+                        Util.deleteRecursive(new File(getFilesDir(), "zip_work"));
                         Util.deleteRecursive(new File(getCacheDir(), "tmp"));
                         Util.deleteRecursive(new File(RuntimeInstaller.runtimeDir(this), "temp"));
                         runOnUiThread(() -> {
@@ -1131,9 +1654,9 @@ public class MainActivity extends Activity implements ServerController.Listener 
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.app_name))
                 .setMessage("Version " + BuildInfo.versionName(this) + "\n"
-                        + "AssetRipper build: " + BuildInfo.assetRipperBuild(this) + "\n\n"
-                        + "An unofficial Android port: it runs the AssetRipper Linux ARM64 program on your phone and shows "
-                        + "its interface here.\n\n"
+                        + "Engine build: " + BuildInfo.assetRipperBuild(this) + "\n\n"
+                        + "Asset Digger runs the AssetRipper engine (Linux ARM64 build) on your phone and wraps it in a "
+                        + "mobile interface.\n\n"
                         + "AssetRipper is free software (GPL-3.0) by the AssetRipper contributors:\n"
                         + "github.com/AssetRipper/AssetRipper\n\n"
                         + "Only extract assets from games you own or have permission to use.")
@@ -1168,7 +1691,17 @@ public class MainActivity extends Activity implements ServerController.Listener 
         }
 
         @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri u = request.getUrl();
+            if (isLocal(u) && "/css/site.css".equals(u.getPath()) && "GET".equalsIgnoreCase(request.getMethod())) {
+                return themedStylesheet(u);
+            }
+            return null;
+        }
+
+        @Override
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            pageProgress.setVisibility(View.VISIBLE);
             if (busyActive && !busyFromNative) {
                 busyNavStarted = true;
             }
@@ -1177,6 +1710,9 @@ public class MainActivity extends Activity implements ServerController.Listener 
         @Override
         public void onPageFinished(WebView view, String url) {
             inject(view);
+            Uri u = Uri.parse(url);
+            String path = u.getPath();
+            selectNav(isLocal(u) && (path == null || path.isEmpty() || "/".equals(path)) ? 0 : -1);
             if (busyActive && busyNavStarted && !busyFromNative) {
                 hideBusy();
             }

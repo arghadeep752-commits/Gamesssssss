@@ -4,13 +4,12 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.text.InputType;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
+import android.widget.BaseAdapter;
+import android.widget.HorizontalScrollView;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -49,7 +48,7 @@ final class PathPicker {
     private TextView pathView;
     private TextView emptyView;
     private EditText nameField;
-    private ArrayAdapter<Entry> adapter;
+    private BaseAdapter adapter;
     private boolean delivered;
 
     private static final class Entry {
@@ -57,12 +56,16 @@ final class PathPicker {
         final boolean dir;
         final String title;
         final String subtitle;
+        final int icon;
+        final int tint;
 
-        Entry(File file, boolean dir, String title, String subtitle) {
+        Entry(File file, boolean dir, String title, String subtitle, int icon, int tint) {
             this.file = file;
             this.dir = dir;
             this.title = title;
             this.subtitle = subtitle;
+            this.icon = icon;
+            this.tint = tint;
         }
     }
 
@@ -112,14 +115,18 @@ final class PathPicker {
         root.setPadding(pad, pad / 2, pad, 0);
 
         pathView = new TextView(act);
-        pathView.setTypeface(Typeface.MONOSPACE);
+        pathView.setTypeface(Ui.MONO);
         pathView.setTextSize(12);
+        pathView.setTextColor(Ui.TEXT2);
         pathView.setMaxLines(3);
+        pathView.setPadding(Util.dp(act, 12), Util.dp(act, 8), Util.dp(act, 12), Util.dp(act, 8));
+        pathView.setBackground(Ui.rounded(act, Ui.SURFACE2, 12));
         root.addView(pathView);
 
         LinearLayout bar = new LinearLayout(act);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        Button up = smallButton("⬆ Up");
+        bar.setPadding(0, Util.dp(act, 10), 0, Util.dp(act, 6));
+        TextView up = Ui.chip(act, "Up", R.drawable.ic_arrow_up);
         up.setOnClickListener(v -> {
             File parent = current == null ? null : current.getParentFile();
             if (parent != null && parent.canRead()) {
@@ -129,39 +136,54 @@ final class PathPicker {
             }
         });
         bar.addView(up);
-        Button places = smallButton("📍 Places");
+        TextView places = Ui.chip(act, "Places", R.drawable.ic_place);
         places.setOnClickListener(v -> showPlaces());
-        bar.addView(places);
+        addWithGap(bar, places);
         if (mode != Mode.LOAD) {
-            Button mk = smallButton("＋ Folder");
+            TextView mk = Ui.chip(act, "New folder", R.drawable.ic_new_folder);
             mk.setOnClickListener(v -> askNewFolder());
-            bar.addView(mk);
+            addWithGap(bar, mk);
         }
-        root.addView(bar);
+        HorizontalScrollView barScroll = new HorizontalScrollView(act);
+        barScroll.setHorizontalScrollBarEnabled(false);
+        barScroll.addView(bar);
+        root.addView(barScroll);
 
         ListView list = new ListView(act);
-        adapter = new ArrayAdapter<Entry>(act, android.R.layout.simple_list_item_2, android.R.id.text1, entries) {
+        adapter = new BaseAdapter() {
+            @Override
+            public int getCount() {
+                return entries.size();
+            }
+
+            @Override
+            public Object getItem(int position) {
+                return entries.get(position);
+            }
+
+            @Override
+            public long getItemId(int position) {
+                return position;
+            }
+
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {
-                View v = super.getView(position, convertView, parent);
-                Entry e = getItem(position);
-                TextView t1 = v.findViewById(android.R.id.text1);
-                TextView t2 = v.findViewById(android.R.id.text2);
-                if (e != null) {
-                    t1.setText(e.title);
-                    t2.setText(e.subtitle);
-                    boolean dim = mode == Mode.FOLDER && !e.dir;
-                    t1.setAlpha(dim ? 0.45f : 1f);
-                    t2.setAlpha(dim ? 0.45f : 0.8f);
-                }
-                return v;
+                Entry e = entries.get(position);
+                LinearLayout row = Ui.row(act, e.icon, e.tint, e.title, e.subtitle);
+                row.setClickable(false);
+                row.setFocusable(false);
+                row.setBackground(null);
+                row.setAlpha(mode == Mode.FOLDER && !e.dir ? 0.45f : 1f);
+                return row;
             }
         };
+        list.setSelector(Ui.rippleOnly(act, 14));
+        list.setDivider(null);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id) -> onEntry(entries.get(position)));
         emptyView = new TextView(act);
         emptyView.setPadding(pad, pad, pad, pad);
-        emptyView.setTextColor(Color.GRAY);
+        emptyView.setTextColor(Ui.TEXT3);
         root.addView(emptyView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         list.setEmptyView(emptyView);
@@ -178,7 +200,7 @@ final class PathPicker {
 
         TextView hint = new TextView(act);
         hint.setTextSize(12);
-        hint.setTextColor(Color.GRAY);
+        hint.setTextColor(Ui.TEXT3);
         hint.setPadding(0, pad / 2, 0, 0);
         if (mode == Mode.LOAD) {
             hint.setText("Tap a game file (.apk, .xapk, .obb, bundle…) to load it, or open a folder and tap \"Load this folder\".");
@@ -203,11 +225,11 @@ final class PathPicker {
         navigate(startDir(initialPath));
     }
 
-    private Button smallButton(String text) {
-        Button b = new Button(act, null, android.R.attr.buttonStyleSmall);
-        b.setText(text);
-        b.setAllCaps(false);
-        return b;
+    private void addWithGap(LinearLayout bar, View v) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = Util.dp(act, 8);
+        bar.addView(v, lp);
     }
 
     private void onPositive() {
@@ -270,7 +292,7 @@ final class PathPicker {
         if (files == null) {
             emptyView.setText(StoragePermission.granted(act)
                     ? "This folder cannot be read."
-                    : "Storage permission is missing. Allow \"Files and media\" for AssetRipper Mobile in Android settings.");
+                    : "Storage permission is missing. Allow \"Files and media\" for Asset Digger in Android settings.");
         } else {
             emptyView.setText("(empty folder)");
             List<File> dirs = new ArrayList<>();
@@ -289,13 +311,14 @@ final class PathPicker {
             dirs.sort(byName);
             plain.sort(byName);
             for (File f : dirs) {
-                entries.add(new Entry(f, true, "📁  " + f.getName(), "Folder"));
+                entries.add(new Entry(f, true, f.getName(), "Folder", R.drawable.ic_folder, Ui.TEAL));
             }
             for (File f : plain) {
                 String ext = extension(f.getName());
                 boolean game = GAME_EXTENSIONS.contains(ext) || ext.isEmpty();
-                String icon = game ? "🎮  " : "📄  ";
-                entries.add(new Entry(f, false, icon + f.getName(), Util.formatSize(f.length())));
+                String sub = Util.formatSize(f.length()) + (game ? "  •  game file" : "");
+                entries.add(new Entry(f, false, f.getName(), sub,
+                        game ? R.drawable.ic_gamepad : R.drawable.ic_file, game ? Ui.ACCENT : Ui.TEXT2));
             }
         }
         adapter.notifyDataSetChanged();
@@ -312,13 +335,13 @@ final class PathPicker {
         List<File> roots = Util.storageRoots(act);
         for (int i = 0; i < roots.size(); i++) {
             places.add(roots.get(i));
-            labels.add(i == 0 ? "📱  Internal storage" : "💾  SD card (" + roots.get(i).getName() + ")");
+            labels.add(i == 0 ? "Internal storage" : "SD card (" + roots.get(i).getName() + ")");
         }
-        addPlace(places, labels, new File(Util.primaryStorage(), "Download"), "⬇  Download");
-        addPlace(places, labels, Util.assetRipperFolder(), "📦  AssetRipper folder");
-        addPlace(places, labels, Util.defaultExportFolder(), "📤  AssetRipper exports");
-        addPlace(places, labels, new File(act.getFilesDir(), "imports"), "📥  Files opened with this app");
-        addPlace(places, labels, new File(act.getFilesDir(), "staging"), "🎮  Unpacked installed games");
+        addPlace(places, labels, new File(Util.primaryStorage(), "Download"), "Download");
+        addPlace(places, labels, Util.assetDiggerFolder(), "Asset Digger folder");
+        addPlace(places, labels, Util.defaultExportFolder(), "Asset Digger exports");
+        addPlace(places, labels, new File(act.getFilesDir(), "imports"), "Files opened with this app");
+        addPlace(places, labels, new File(act.getFilesDir(), "staging"), "Unpacked installed games");
         new AlertDialog.Builder(act)
                 .setTitle("Places")
                 .setItems(labels.toArray(new String[0]), (d, which) -> navigate(places.get(which)))

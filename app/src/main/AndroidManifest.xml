@@ -49,10 +49,17 @@
         <activity
             android:name=".LogActivity"
             android:exported="false"
-            android:label="AssetRipper log" />
+            android:label="Engine log" />
 
         <service
             android:name=".ServerService"
             android:exported="false" />
+
+        <!-- read-only sharing of exported ZIPs (only files the user explicitly shares) -->
+        <provider
+            android:name=".FileShareProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

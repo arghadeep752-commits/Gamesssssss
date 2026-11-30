@@ -1,22 +1,23 @@
-# AssetRipper Mobile (Android)
+# Asset Digger (Android)
 
-An unofficial Android app that runs **AssetRipper** (the Linux ARM64 build in
-`vendor/`) directly on your phone and shows its normal interface inside the app.
+Asset Digger is an Android app that runs the **AssetRipper** engine (the Linux ARM64 build in
+`vendor/`) directly on your phone, with a modern mobile interface around it.
 
 ## Using the app
 
-1. Install the APK from this repository's Releases page (`assetripper-android-v1.0.N`).
+1. Install the APK from this repository's Releases page (`asset-digger-v1.0.N`).
 2. Open it and allow storage access. The first start unpacks AssetRipper (about 170 MB).
-3. Tap **Load** (or the buttons on the home page):
+3. Tap **Open** in the bottom bar:
    - a file or folder on the phone: `.apk`, `.xapk`, `.apks`, `.obb`, asset bundles, a data folder;
    - an **installed game** (its base and split APKs are unpacked so AssetRipper can read them);
-   - or use "Open with / Share → AssetRipper Mobile" from a file manager.
+   - or use "Open with / Share → Asset Digger" from a file manager.
 4. Browse and preview assets. Tap **Save** under a preview to save that asset to
-   *Download/AssetRipper*.
-5. Tap **Export**, choose a folder (default *Internal storage/AssetRipper/Exports*, each export
-   in a new subfolder), then **Export Unity Project** or **Export Primary Content**.
+   *Download/AssetDigger*.
+5. Tap **Export → Unity project as ZIP** to get one ZIP that you unzip and open in Unity Hub
+   (a README inside names the game's Unity version), or export a folder / assets only.
+   Everything goes to *Internal storage/AssetDigger/Exports*.
 
-Keep the app open during big loads and exports; **⋮ → View log** shows live progress.
+Keep the app open during big loads and exports; the terminal icon (top right) shows the live engine log.
 
 ## How it works
 

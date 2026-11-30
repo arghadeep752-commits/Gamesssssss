@@ -1,15 +1,17 @@
 /*
- * AssetRipper Mobile - glue between AssetRipper's web interface and Android.
- * Injected by MainActivity after every page load (it is safe to run more than once).
+ * Asset Digger - glue between the engine's web interface (AssetRipper) and Android.
+ * Injected by MainActivity after every page load (safe to run more than once).
  *
- *  - AssetRipper's "native dialog" endpoints (/Dialogs/OpenFile ...) need desktop tools
+ *  - Dark theme switch (the colours themselves come from theme.css).
+ *  - The engine's "native dialog" endpoints (/Dialogs/OpenFile ...) need desktop tools
  *    (zenity/kdialog); they are answered by Android file pickers instead.
- *  - The Commands page gets "Choose" buttons (AssetRipper hides its own when no desktop
- *    dialogs exist), a default export folder, and a guard for non-empty export folders.
- *  - "Save" links (<a download>) are saved to Download/AssetRipper by the app.
+ *  - The Commands page gets Android "Choose" buttons, a default export folder, ZIP export,
+ *    and a guard for non-empty export folders (nothing is ever deleted).
+ *  - "Save" links (<a download>) are saved to Download/AssetDigger by the app.
  */
 (function () {
   'use strict';
+  document.documentElement.setAttribute('data-bs-theme', 'dark');
   var B = window.AndroidBridge;
   if (!B) {
     return;
@@ -62,16 +64,14 @@
     };
   }
 
-  // ---------------------------------------------------------------- small mobile CSS fixes
+  // fallback look for our cards if theme.css could not be applied
   if (!document.getElementById('ar-android-style')) {
     var st = document.createElement('style');
     st.id = 'ar-android-style';
     st.textContent =
-      'pre{white-space:pre-wrap;word-break:break-word}' +
-      'img,video,canvas{max-width:100%;height:auto}' +
-      '.ar-android-box{margin:.75rem 0;padding:.75rem;border:1px dashed #f28c28;border-radius:.5rem;background:rgba(242,140,40,.06)}' +
-      '.ar-android-box .btn{margin:0 .4rem .4rem 0}' +
-      '.ar-android-hint{font-size:.85rem;opacity:.75;margin-top:.25rem}';
+      '.ar-android-box{margin:.9rem 0;padding:1rem;border:1px solid rgba(127,127,127,.35);border-radius:1.2rem}' +
+      '.ar-android-box .btn{margin:0 .5rem .5rem 0}.ar-android-box .ar-title{font-weight:700}' +
+      '.ar-android-hint{font-size:.85rem;opacity:.7;margin-top:.25rem}';
     (document.head || document.documentElement).appendChild(st);
   }
 
@@ -111,11 +111,16 @@
     }
   }
 
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text) { e.textContent = text; }
+    return e;
+  }
+
   function button(text, cls, onClick) {
-    var b = document.createElement('button');
+    var b = el('button', 'btn ' + cls, text);
     b.type = 'button';
-    b.className = 'btn ' + cls;
-    b.textContent = text;
     b.addEventListener('click', function (ev) {
       ev.preventDefault();
       onClick();
@@ -123,11 +128,12 @@
     return b;
   }
 
-  function hint(text) {
-    var d = document.createElement('div');
-    d.className = 'ar-android-hint';
-    d.textContent = text;
-    return d;
+  function card(id, title, sub) {
+    var box = el('div', 'ar-android-box');
+    box.id = id;
+    if (title) { box.appendChild(el('div', 'ar-title', title)); }
+    if (sub) { box.appendChild(el('div', 'ar-sub', sub)); }
+    return box;
   }
 
   function setInput(input, value) {
@@ -146,9 +152,7 @@
     var loadForm = document.querySelector('form[action="/LoadFolder"]');
     if (loadForm && !document.getElementById('ar-android-load')) {
       var loadInput = loadForm.querySelector('input[type="text"]');
-      var box = document.createElement('div');
-      box.id = 'ar-android-load';
-      box.className = 'ar-android-box';
+      var box = card('ar-android-load', 'Open a game', 'APK, XAPK, APKS, OBB, asset bundles or a whole data folder.');
       var loadChosen = function (p) {
         if (!p) {
           return;
@@ -160,16 +164,15 @@
         }
         B.loadPath(p);
       };
-      box.appendChild(button('📄 Choose file or folder', 'btn-success', function () {
+      box.appendChild(button('Browse files', 'btn-primary', function () {
         ask('pickLoad', loadInput ? loadInput.value : '').then(loadChosen);
       }));
-      box.appendChild(button('🎮 Installed game', 'btn-success', function () {
+      box.appendChild(button('Installed game', 'btn-secondary', function () {
         ask('pickApp', '').then(loadChosen);
       }));
-      box.appendChild(hint('Choose a game file (.apk, .xapk, .apks, .obb, asset bundle) or a folder of game files and it loads ' +
-        'right away. Or type a path above and tap Load.'));
+      box.appendChild(el('div', 'ar-android-hint', 'Or type a path above and tap Load.'));
       loadForm.parentNode.insertBefore(box, loadForm.nextSibling);
-      // AssetRipper's own Load button: let the app send it (no WebView timeout, progress overlay).
+      // The engine's own Load button: let the app send it (no timeout, progress overlay).
       loadForm.addEventListener('submit', function (ev) {
         var a = vueApp();
         var p = (a && a.load_path) || (loadInput && loadInput.value) || '';
@@ -191,10 +194,12 @@
       }
     }
     if (exportInput && !document.getElementById('ar-android-export')) {
-      var ebox = document.createElement('div');
-      ebox.id = 'ar-android-export';
-      ebox.className = 'ar-android-box';
-      ebox.appendChild(button('📁 Choose export folder', 'btn-success', function () {
+      var zbox = card('ar-android-zip', 'Export as ZIP',
+        'One file with everything: unzip it and open the folder in Unity Hub.');
+      zbox.appendChild(button('Unity project (ZIP)', 'btn-primary', function () { B.exportZip('UnityProject'); }));
+      zbox.appendChild(button('Assets only (ZIP)', 'btn-secondary', function () { B.exportZip('PrimaryContent'); }));
+      var ebox = card('ar-android-export', 'Export to a folder', null);
+      ebox.appendChild(button('Choose export folder', 'btn-secondary', function () {
         ask('pickFolder', exportInput.value || CFG.exportDir || '').then(function (p) {
           if (!p) {
             return;
@@ -207,10 +212,11 @@
           }
         });
       }));
-      ebox.appendChild(hint('Default: Internal storage/AssetRipper/Exports, each export in its own new subfolder. ' +
-        'Find the files later with your file manager.'));
+      ebox.appendChild(el('div', 'ar-android-hint',
+        'Default: Internal storage/AssetDigger/Exports, each export in its own new subfolder.'));
       var holder = exportInput.form || exportInput;
       holder.parentNode.insertBefore(ebox, holder.nextSibling);
+      holder.parentNode.insertBefore(zbox, holder);
 
       if (app && !app.export_path) {
         var dir = '';
@@ -258,24 +264,28 @@
     }
   }
 
-  // ---------------------------------------------------------------- Home page quick actions
+  // ---------------------------------------------------------------- Home page
   function enhanceHomePage() {
     if (document.getElementById('ar-android-home')) {
       return;
     }
     var main = document.querySelector('main') || document.body;
-    var box = document.createElement('div');
-    box.id = 'ar-android-home';
-    box.className = 'ar-android-box';
-    box.appendChild(button('📂 Load game files', 'btn-primary', function () {
-      ask('pickLoad', '').then(function (p) { if (p) { B.loadPath(p); } });
-    }));
-    box.appendChild(button('🎮 Installed game', 'btn-primary', function () {
-      ask('pickApp', '').then(function (p) { if (p) { B.loadPath(p); } });
-    }));
-    box.appendChild(button('📤 Export', 'btn-secondary', function () {
-      window.location.href = '/Commands';
-    }));
+    var loaded = !!document.querySelector('a[href^="/Bundles/View"]');
+    var box;
+    if (loaded) {
+      box = card('ar-android-home', 'Game opened', 'Browse the files below, or export everything in one tap.');
+      box.appendChild(button('Unity project (ZIP)', 'btn-primary', function () { B.exportZip('UnityProject'); }));
+      box.appendChild(button('More export options', 'btn-secondary', function () { B.openExport(); }));
+    } else {
+      box = card('ar-android-home', 'Open a game to get started',
+        'Pick an APK, XAPK, OBB or asset bundle, or a game that is installed on this phone.');
+      box.appendChild(button('Browse files', 'btn-primary', function () {
+        ask('pickLoad', '').then(function (p) { if (p) { B.loadPath(p); } });
+      }));
+      box.appendChild(button('Installed game', 'btn-secondary', function () {
+        ask('pickApp', '').then(function (p) { if (p) { B.loadPath(p); } });
+      }));
+    }
     main.insertBefore(box, main.firstChild);
   }
 

@@ -1,4 +1,4 @@
-# Builds "AssetRipper Mobile": the AssetRipper linux-arm64 program wrapped in an
+# Builds "Asset Digger": the AssetRipper linux-arm64 engine wrapped in a modern
 # Android app, and publishes the APK as a GitHub release.
 #
 #  runtime (ARM64 runner): glibc from Debian bookworm + AssetRipper, patched so that
@@ -6,7 +6,7 @@
 #          simulation of that filter (start server, load Unity files, export).
 #  apk     (x86 runner):   Android app with the tested runtime inside, signed.
 #  report:                 pushes the logs to the assetripper-android-ci branch.
-name: AssetRipper Android
+name: Asset Digger (Android)
 
 on:
   push:
@@ -134,7 +134,7 @@ jobs:
             echo "Creating a new signing key"
             PASS=$(openssl rand -hex 24)
             keytool -genkeypair -keystore signing/release.jks -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 \
-              -alias assetripper -storepass "$PASS" -keypass "$PASS" -dname "CN=AssetRipper Mobile, O=MXYAN GAMES, C=IN"
+              -alias assetripper -storepass "$PASS" -keypass "$PASS" -dname "CN=Asset Digger, O=MXYAN GAMES, C=IN"
             echo "KEYSTORE_PASSWORD=$PASS" > signing/signing.env
             gh release create assetripper-android-signing --repo "$REPO" --draft \
               --title "assetripper-android-signing (private, do not publish)" \
@@ -171,26 +171,28 @@ jobs:
         run: |
           set -euo pipefail
           VER="1.0.$BUILD_NUMBER"
-          OUT="AssetRipper-Mobile-$VER-arm64.apk"
+          OUT="AssetDigger-$VER-arm64.apk"
           cp app/build/outputs/apk/release/app-release.apk "$OUT"
           sha256sum "$OUT" > SHA256SUMS.txt
           AR_BUILD=$(grep '^assetripper=' app/src/main/assets/runtime.version | cut -d= -f2-)
           cat > notes.md <<EOF
-          **AssetRipper Mobile $VER** - AssetRipper running on your Android phone (unofficial port).
+          **Asset Digger $VER** - open Unity games on your Android phone, preview their assets and export them.
 
           Download **$OUT**, open it and allow "Install unknown apps" if Android asks.
+          It installs as an update over earlier AssetRipper Mobile / Asset Digger builds.
           Needs a 64-bit (arm64) phone with Android 8 or newer and about 400 MB of free space.
 
-          - Load game files: \`.apk\`, \`.xapk\`, \`.apks\`, \`.obb\`, asset bundles, folders, or an installed game
-          - Browse and preview assets, export a Unity project or the primary content
-          - Exports go to *Internal storage/AssetRipper/Exports*
+          - Open \`.apk\`, \`.xapk\`, \`.apks\`, \`.obb\`, asset bundles, folders, or an installed game
+          - Browse and preview textures, audio, models and text
+          - **Export → Unity project as ZIP**: one file to unzip and open in Unity Hub (README inside)
+          - Exports and ZIPs go to *Internal storage/AssetDigger/Exports*
 
-          AssetRipper build: $AR_BUILD - built from ${GITHUB_SHA::7}.
+          Engine: AssetRipper build $AR_BUILD - app built from ${GITHUB_SHA::7}.
           AssetRipper is free software (GPL-3.0): https://github.com/AssetRipper/AssetRipper
           EOF
-          gh release create "assetripper-android-v$VER" --repo "$REPO" --target "$GITHUB_SHA" --latest=false \
-            --title "AssetRipper Mobile $VER (Android APK)" --notes-file notes.md "$OUT" SHA256SUMS.txt
-          echo "https://github.com/$REPO/releases/tag/assetripper-android-v$VER" | tee logs/release-url.txt
+          gh release create "asset-digger-v$VER" --repo "$REPO" --target "$GITHUB_SHA" --latest=false \
+            --title "Asset Digger $VER (Android APK)" --notes-file notes.md "$OUT" SHA256SUMS.txt
+          echo "https://github.com/$REPO/releases/tag/asset-digger-v$VER" | tee logs/release-url.txt
 
       - uses: actions/upload-artifact@v4
         if: always()

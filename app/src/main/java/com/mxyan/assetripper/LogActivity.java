@@ -4,24 +4,18 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
-import android.graphics.Color;
-import android.graphics.Typeface;
 import android.os.Bundle;
-import android.view.Menu;
-import android.view.MenuItem;
+import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** Shows AssetRipper's console output (live) and lets the user copy or share it. */
+/** Live engine output (AssetRipper console) with copy/share, styled like a terminal. */
 public class LogActivity extends Activity {
-    private static final int MENU_REFRESH = 1;
-    private static final int MENU_COPY = 2;
-    private static final int MENU_SHARE = 3;
-    private static final int MENU_FILE_LOG = 4;
-
     private TextView text;
+    private TextView subtitle;
     private ScrollView scroll;
     private boolean showFileLog;
     private final Runnable ticker = new Runnable() {
@@ -35,22 +29,41 @@ public class LogActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (getActionBar() != null) {
-            getActionBar().setDisplayHomeAsUpEnabled(true);
-        }
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Ui.BG);
+
+        TextView title = Ui.title(this, "Engine log", 19);
+        subtitle = Ui.text(this, "Live output", 12, Ui.TEXT2, Ui.REGULAR);
+        root.addView(Ui.topBar(this,
+                Ui.iconButton(this, R.drawable.ic_back, "Back", v -> finish()),
+                title, subtitle,
+                Ui.iconButton(this, R.drawable.ic_swap, "Switch log", v -> {
+                    showFileLog = !showFileLog;
+                    refresh(true);
+                }),
+                Ui.iconButton(this, R.drawable.ic_copy, "Copy", v -> copyAll()),
+                Ui.iconButton(this, R.drawable.ic_share, "Share", v -> shareLog())));
+
         text = new TextView(this);
-        text.setTypeface(Typeface.MONOSPACE);
+        text.setTypeface(Ui.MONO);
         text.setTextSize(11);
         text.setTextIsSelectable(true);
-        text.setTextColor(Color.rgb(220, 220, 220));
-        int pad = Util.dp(this, 8);
+        text.setTextColor(0xFFD6DEEB);
+        text.setLineSpacing(0, 1.15f);
+        int pad = Util.dp(this, 12);
         text.setPadding(pad, pad, pad, pad);
         HorizontalScrollView h = new HorizontalScrollView(this);
         h.addView(text);
         scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.rgb(24, 26, 32));
         scroll.addView(h);
-        setContentView(scroll);
+        scroll.setBackground(Ui.outlined(this, 0xFF0A0C10, Ui.BORDER, 18));
+        scroll.setClipToOutline(true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        int m = Util.dp(this, 12);
+        lp.setMargins(m, 0, m, m);
+        root.addView(scroll, lp);
+        setContentView(root);
         refresh(true);
     }
 
@@ -70,7 +83,7 @@ public class LogActivity extends Activity {
         ServerController s = ServerController.get(this);
         if (showFileLog) {
             String t = Util.readTail(s.assetRipperLogFile(), 400_000);
-            return t.isEmpty() ? "(AssetRipper has not written its log file yet)" : t;
+            return t.isEmpty() ? "(the engine has not written its log file yet)" : t;
         }
         String t = s.logSnapshot();
         if (t.isEmpty()) {
@@ -86,57 +99,30 @@ public class LogActivity extends Activity {
         boolean atBottom = scroll.getChildAt(0) == null
                 || scroll.getScrollY() + scroll.getHeight() >= scroll.getChildAt(0).getHeight() - Util.dp(this, 40);
         text.setText(content());
-        setTitle(showFileLog ? "AssetRipper.log" : "Console output");
+        subtitle.setText(showFileLog ? "AssetRipper.log file" : "Live console output");
         if (scrollToEnd || atBottom) {
             scroll.post(() -> scroll.fullScroll(ScrollView.FOCUS_DOWN));
         }
     }
 
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, MENU_REFRESH, 0, "Refresh").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-        menu.add(0, MENU_SHARE, 1, "Share").setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-        menu.add(0, MENU_COPY, 2, "Copy all");
-        menu.add(0, MENU_FILE_LOG, 3, "Switch: console / AssetRipper.log");
-        return true;
+    private void copyAll() {
+        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        String t = content();
+        if (t.length() > 200_000) {
+            t = t.substring(t.length() - 200_000);
+        }
+        cm.setPrimaryClip(ClipData.newPlainText("Asset Digger log", t));
+        Toast.makeText(this, "Log copied", Toast.LENGTH_SHORT).show();
     }
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        switch (item.getItemId()) {
-            case android.R.id.home:
-                finish();
-                return true;
-            case MENU_REFRESH:
-                refresh(true);
-                return true;
-            case MENU_COPY: {
-                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                String t = content();
-                if (t.length() > 200_000) {
-                    t = t.substring(t.length() - 200_000);
-                }
-                cm.setPrimaryClip(ClipData.newPlainText("AssetRipper log", t));
-                Toast.makeText(this, "Log copied", Toast.LENGTH_SHORT).show();
-                return true;
-            }
-            case MENU_SHARE: {
-                String t = content();
-                if (t.length() > 90_000) {
-                    t = "…" + t.substring(t.length() - 90_000);
-                }
-                Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_SUBJECT, "AssetRipper Mobile log")
-                        .putExtra(Intent.EXTRA_TEXT, t);
-                startActivity(Intent.createChooser(i, "Share log"));
-                return true;
-            }
-            case MENU_FILE_LOG:
-                showFileLog = !showFileLog;
-                refresh(true);
-                return true;
-            default:
-                return super.onOptionsItemSelected(item);
+    private void shareLog() {
+        String t = content();
+        if (t.length() > 90_000) {
+            t = "…" + t.substring(t.length() - 90_000);
         }
+        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, "Asset Digger log")
+                .putExtra(Intent.EXTRA_TEXT, t);
+        startActivity(Intent.createChooser(i, "Share log"));
     }
 }

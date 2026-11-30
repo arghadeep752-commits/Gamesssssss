@@ -39,6 +39,17 @@ final class WebBridge {
         act.runOnUiThread(() -> act.exportGame(kind, path, "true".equals(createSubfolder)));
     }
 
+    /** kind: "UnityProject" or "PrimaryContent"; exports and packs everything into one ZIP. */
+    @JavascriptInterface
+    public void exportZip(final String kind) {
+        act.runOnUiThread(() -> act.exportZip(kind));
+    }
+
+    @JavascriptInterface
+    public void openExport() {
+        act.runOnUiThread(() -> act.showExportSheet());
+    }
+
     @JavascriptInterface
     public void download(final String url, final String fileName) {
         act.runOnUiThread(() -> act.downloadFromServer(url, fileName));

@@ -259,17 +259,17 @@ final class Util {
         return Environment.getExternalStorageDirectory();
     }
 
-    static File assetRipperFolder() {
-        return new File(primaryStorage(), "AssetRipper");
+    static File assetDiggerFolder() {
+        return new File(primaryStorage(), "AssetDigger");
     }
 
     static File defaultExportFolder() {
-        return new File(assetRipperFolder(), "Exports");
+        return new File(assetDiggerFolder(), "Exports");
     }
 
     static File downloadFolder() {
         return new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                "AssetRipper");
+                "AssetDigger");
     }
 
     /** Internal storage and removable SD cards (their top-level folders). */

@@ -1,24 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Original icon: an open box with an arrow pulling an item out of it. -->
+<!-- Asset Digger icon: a shovel digging into a box of assets. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- box back -->
+    <path android:fillColor="#FFD08A" android:pathData="M28,58 L45,49.5 L62,58 L45,66.5 Z" />
+    <path android:fillColor="#FFB547" android:pathData="M28,58 L45,66.5 L45,84 L28,75.5 Z" />
+    <path android:fillColor="#E08A1E" android:pathData="M62,58 L45,66.5 L45,84 L62,75.5 Z" />
     <path
-        android:fillColor="#3A3F4D"
-        android:pathData="M30,52 L54,40 L78,52 L54,64 Z" />
-    <!-- box left face -->
+        android:strokeColor="#E9ECF2"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M80,22 L64,43.3" />
     <path
-        android:fillColor="#F28C28"
-        android:pathData="M30,52 L54,64 L54,86 L30,74 Z" />
-    <!-- box right face -->
-    <path
-        android:fillColor="#C96F17"
-        android:pathData="M78,52 L54,64 L54,86 L78,74 Z" />
-    <!-- arrow out of the box -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M50,58 L50,34 L42,34 L54,20 L66,34 L58,34 L58,58 Z" />
+        android:strokeColor="#E9ECF2"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M75.2,18.4 L84.8,25.6" />
+    <path android:fillColor="#3DD6C3" android:pathData="M57.5,40.3 L68.7,48.7 L60.7,57.7 Q53,62 51.1,50.5 Z" />
 </vector>

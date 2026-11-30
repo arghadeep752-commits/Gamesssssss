@@ -9,7 +9,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
+import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -86,9 +86,12 @@ final class AppPicker {
         box.setOrientation(LinearLayout.HORIZONTAL);
         box.setPadding(pad, pad, pad, pad);
         ProgressBar pb = new ProgressBar(a);
+        Ui.tint(pb);
         box.addView(pb);
         TextView tv = new TextView(a);
         tv.setText(message);
+        tv.setTextColor(Ui.TEXT);
+        tv.setGravity(android.view.Gravity.CENTER_VERTICAL);
         tv.setPadding(pad, 0, 0, 0);
         box.addView(tv);
         return new AlertDialog.Builder(a).setView(box).setCancelable(false).create();
@@ -163,29 +166,53 @@ final class AppPicker {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(pad, pad / 2, pad, 0);
         EditText search = new EditText(a);
-        search.setHint("Search apps");
+        search.setHint("Search apps and games");
         search.setSingleLine(true);
+        search.setTextColor(Ui.TEXT);
+        search.setTextSize(15);
+        search.setBackground(Ui.outlined(a, Ui.SURFACE2, Ui.BORDER, 14));
+        int sp = Util.dp(a, 14);
+        search.setPadding(sp, Util.dp(a, 10), sp, Util.dp(a, 10));
         root.addView(search);
+        root.addView(Ui.space(a, 8));
         ListView list = new ListView(a);
-        final ArrayAdapter<AppItem> adapter = new ArrayAdapter<AppItem>(a, android.R.layout.simple_list_item_2,
-                android.R.id.text1, shown) {
+        final BaseAdapter adapter = new BaseAdapter() {
+            @Override
+            public int getCount() {
+                return shown.size();
+            }
+
+            @Override
+            public Object getItem(int position) {
+                return shown.get(position);
+            }
+
+            @Override
+            public long getItemId(int position) {
+                return position;
+            }
+
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {
-                View v = super.getView(position, convertView, parent);
-                AppItem it = getItem(position);
-                if (it != null) {
-                    ((TextView) v.findViewById(android.R.id.text1)).setText((it.unity ? "🎮  " : "📱  ") + it.label);
-                    ((TextView) v.findViewById(android.R.id.text2)).setText(it.pkg + "  •  " + Util.formatSize(it.size)
-                            + (it.unity ? "  •  Unity" : ""));
-                }
-                return v;
+                AppItem it = shown.get(position);
+                String sub = it.pkg + "  •  " + Util.formatSize(it.size) + (it.unity ? "  •  Unity game" : "");
+                LinearLayout row = Ui.row(a, it.unity ? R.drawable.ic_gamepad : R.drawable.ic_phone,
+                        it.unity ? Ui.ACCENT : Ui.TEXT2, it.label, sub);
+                row.setClickable(false);
+                row.setFocusable(false);
+                row.setBackground(null);
+                return row;
             }
         };
+        list.setSelector(Ui.rippleOnly(a, 14));
+        list.setDivider(null);
         list.setAdapter(adapter);
         int h = (int) (a.getResources().getDisplayMetrics().heightPixels * 0.55f);
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h));
         TextView hint = new TextView(a);
         hint.setTextSize(12);
+        hint.setTextColor(Ui.TEXT3);
+        hint.setPadding(0, Util.dp(a, 8), 0, 0);
         hint.setText("Unity games are listed first. The game's APK files are unpacked into this app's storage so AssetRipper can read them.");
         root.addView(hint);
 
@@ -266,6 +293,7 @@ final class AppPicker {
         box.addView(tv);
         final ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);
+        Ui.tint(bar);
         box.addView(bar);
         final AlertDialog dlg = new AlertDialog.Builder(a)
                 .setTitle("Unpacking " + it.label)
