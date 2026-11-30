@@ -131,7 +131,7 @@ namespace PH2
                     rb.interpolation = RigidbodyInterpolation.None;
                 }
                 // furniture gets colliders (the original used separate simplified colliders that the new layout dropped)
-                AddFurnitureColliders(casa);
+                AddFurnitureColliders(casa, lay.floorY);
             });
 
             Step("doors", () =>
@@ -331,8 +331,11 @@ namespace PH2
             return best;
         }
 
-        void AddFurnitureColliders(Transform casa)
+        /// <summary>Gives furniture colliders. Run by the build in the editor (real meshes) and again at runtime for anything left.</summary>
+        public static int AddFurnitureColliders(Transform casa, float floorY)
         {
+            int added = 0;
+            Transform holder = null;
             foreach (MeshFilter mf in casa.GetComponentsInChildren<MeshFilter>(false))
             {
                 if (mf.sharedMesh == null || mf.GetComponent<Collider>() != null) continue;
@@ -342,9 +345,25 @@ namespace PH2
                 if (r == null || !r.enabled) continue;
                 Bounds b = r.bounds;
                 if (b.size.y < 0.06f && b.size.x < 0.6f && b.size.z < 0.6f) continue;
-                if (b.min.y > lay.floorY + 1.95f) continue;
+                if (b.min.y > floorY + 1.95f) continue;
                 Vector3 ls = t.lossyScale;
-                if (mf.sharedMesh.vertexCount > 6000 || ls.x < 0 || ls.y < 0 || ls.z < 0)
+                if (r.isPartOfStaticBatch || ls.x < 0 || ls.y < 0 || ls.z < 0)
+                {
+                    // combined static meshes have no usable local bounds: use a world-aligned box from the renderer
+                    if (b.size.x > 6f || b.size.z > 6f || b.size.y > 3.5f) continue;
+                    if (holder == null)
+                    {
+                        GameObject h = GameObject.Find("PH2_FurnitureBoxes");
+                        if (h == null) h = new GameObject("PH2_FurnitureBoxes");
+                        holder = h.transform;
+                    }
+                    GameObject g = new GameObject(t.name + "_box");
+                    g.transform.SetParent(holder, false);
+                    g.transform.position = b.center;
+                    BoxCollider wb = g.AddComponent<BoxCollider>();
+                    wb.size = b.size;
+                }
+                else if (mf.sharedMesh.vertexCount > 6000)
                 {
                     BoxCollider bc = mf.gameObject.AddComponent<BoxCollider>();
                     bc.center = mf.sharedMesh.bounds.center;
@@ -355,7 +374,9 @@ namespace PH2
                     MeshCollider mc = mf.gameObject.AddComponent<MeshCollider>();
                     mc.sharedMesh = mf.sharedMesh;
                 }
+                added++;
             }
+            return added;
         }
 
         static readonly Dictionary<string, KeyValuePair<ItemKind, string>> itemTypes = new Dictionary<string, KeyValuePair<ItemKind, string>>

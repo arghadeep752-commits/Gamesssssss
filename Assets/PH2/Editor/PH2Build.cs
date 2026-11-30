@@ -59,6 +59,7 @@ namespace PH2.EditorTools
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Configure(buildNumber);
             PrepareAssets();
+            BakeColliders();
             AssetDatabase.SaveAssets();
             bool ok = BuildApk(output, false);
             if (ok && !string.IsNullOrEmpty(testApk))
@@ -195,6 +196,21 @@ namespace PH2.EditorTools
                 handler.intValue = 0;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
+        }
+
+        /// <summary>Adds the furniture colliders in the editor, where meshes are not yet static-batched.</summary>
+        static void BakeColliders()
+        {
+            const string path = "Assets/Escenas/EscenaJuego/EscenaJuego.unity";
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(path, UnityEditor.SceneManagement.OpenSceneMode.Single);
+            GameObject root = null;
+            foreach (GameObject g in scene.GetRootGameObjects()) if (g.name == "Elementos_De_Escena") root = g;
+            if (root == null) { Debug.LogWarning("[PH2] collider bake: house root not found"); return; }
+            PH2Layout lay = PH2Layout.Load();
+            int n = PH2Game.AddFurnitureColliders(root.transform, lay != null ? lay.floorY : -0.46f);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+            UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+            Debug.Log("[PH2] baked " + n + " furniture colliders into the game scene");
         }
 
         static void PrepareAssets()

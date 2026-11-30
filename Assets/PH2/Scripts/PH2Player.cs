@@ -12,6 +12,7 @@ namespace PH2
         Transform rig, head, cam, hand;
         Camera camera3d;
         float yaw, pitch, vy;
+        Vector3 lastSafe; bool hasSafe;
         float rigStandY = 0.65f, rigCrouchY = 0.12f, rigY;
         public bool Crouching { get; private set; }
         public bool InputLocked { get; set; }
@@ -148,6 +149,9 @@ namespace PH2
             float speed = PH2Settings.PlayerSpeed * (Crouching ? 0.45f : 1f) * (CarryingGirl ? 0.75f : 1f);
             Vector3 dir = transform.right * mv.x + transform.forward * mv.y;
             if (dir.sqrMagnitude > 1f) dir.Normalize();
+            float fy = PH2Game.Instance != null && PH2Game.Instance.Layout != null ? PH2Game.Instance.Layout.floorY : -0.46f;
+            if (cc.isGrounded && transform.position.y > fy) { lastSafe = transform.position; hasSafe = true; }
+            if (transform.position.y < fy - 3f && hasSafe) { PlaceAt(lastSafe + Vector3.up * 0.05f, yaw); return; }
             if (cc.isGrounded && vy < 0) vy = -2f;
             vy += Physics.gravity.y * Time.deltaTime;
             Vector3 move = dir * speed + Vector3.up * vy;
