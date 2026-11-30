@@ -24,14 +24,6 @@ namespace PH2
         IEnumerator Snap(string name)
         {
             yield return new WaitForEndOfFrame();
-            string path = System.IO.Path.Combine(Application.persistentDataPath, "shot_" + name + ".png");
-            try
-            {
-                Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
-                System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
-                Destroy(tex);
-            }
-            catch (System.Exception e) { Log("snap failed " + e.Message); }
             Log("SNAP " + name);
             yield return new WaitForSecondsRealtime(3.2f);
         }

@@ -47,8 +47,8 @@ namespace PH2
             Vector2 col = new Vector2(0.24f, 0.5f);
             PH2UI.TextButton(root, "Play", "PLAY", 56, col, col, new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(420, 100), Play);
 
-            PH2UI.TextButton(root, "Prev", "<", 48, col, col, new Vector2(0.5f, 0.5f), new Vector2(-170, -85), new Vector2(76, 76), () => Change(-1));
-            PH2UI.TextButton(root, "Next", ">", 48, col, col, new Vector2(0.5f, 0.5f), new Vector2(170, -85), new Vector2(76, 76), () => Change(1));
+            PH2UI.TextButton(root, "Prev", "<", 48, col, col, new Vector2(0.5f, 0.5f), new Vector2(-170, -85), new Vector2(76, 76), () => Change(-1), PH2Assets.TextFont);
+            PH2UI.TextButton(root, "Next", ">", 48, col, col, new Vector2(0.5f, 0.5f), new Vector2(170, -85), new Vector2(76, 76), () => Change(1), PH2Assets.TextFont);
             diffName = PH2UI.Label(root, "Difficulty", "", 44, TextAnchor.MiddleCenter, PH2UI.Blood, PH2Assets.TitleFont, col, col,
                                    new Vector2(0.5f, 0.5f), new Vector2(0, -85), new Vector2(260, 80));
             diffInfo = PH2UI.Label(root, "DifficultyInfo", "", 22, TextAnchor.MiddleCenter, PH2UI.Bone, null, col, col,

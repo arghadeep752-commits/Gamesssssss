@@ -76,6 +76,7 @@ namespace PH2
             while (t != null)
             {
                 string n = t.name;
+                if (n.StartsWith("Marco") || n.StartsWith("Remarco")) return true;
                 if (n == "PuertasComunes" || n == "Elementos" || n == "Objetos_Para_Arrojar" || n == "Piso_Crujiente" ||
                     n == "Puerta_Final" || n == "Pasadisos" || n == "Psicopata_Datos" || n == "Jugador") return true;
                 t = t.parent;

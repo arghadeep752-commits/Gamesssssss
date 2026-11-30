@@ -326,6 +326,9 @@ namespace PH2
             anim.speed = speed;
             if (currentAnim == st) return;
             currentAnim = st;
+            int estado = st == "Alerta" ? 1 : st == "Golpear" ? 2 : 0;
+            foreach (AnimatorControllerParameter prm in anim.parameters)
+                if (prm.name == "Estado") anim.SetInteger("Estado", estado);
             int h = Animator.StringToHash(st);
             if (anim.HasState(0, h)) anim.CrossFadeInFixedTime(h, 0.2f, 0);
         }

@@ -182,6 +182,19 @@ namespace PH2
             return null;
         }
 
+        /// <summary>First object with this name anywhere in the scene (roots first).</summary>
+        public static GameObject Any(string name)
+        {
+            GameObject r = Root(name);
+            if (r != null) return r;
+            foreach (GameObject g in Roots())
+            {
+                Transform t = Deep(g.transform, name);
+                if (t != null) return t.gameObject;
+            }
+            return null;
+        }
+
         /// <summary>Finds a transform by path segments; "*" skips any number of levels (inserted placement nodes).</summary>
         public static Transform Deep(Transform from, string name, bool includeInactive = true)
         {

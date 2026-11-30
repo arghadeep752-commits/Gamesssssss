@@ -53,10 +53,13 @@ namespace PH2
             Setup();
             yield return null;
             Transform casa = Find("Elementos_De_Escena");
-            bool ok = PH2NavBaker.Build(lay, FindRoot("PH2_House"), casa);
+            bool ok = false;
+            try { ok = PH2NavBaker.Build(lay, FindRoot("PH2_House"), casa); }
+            catch (System.Exception e) { Debug.LogError("[PH2] navmesh failed: " + e); }
             List<Vector3> pts = new List<Vector3>();
             if (lay.patrol != null) foreach (LPoint p in lay.patrol) pts.Add(p.V);
-            if (killer != null) killer.Init(pts);
+            try { if (killer != null) killer.Init(pts); }
+            catch (System.Exception e) { Debug.LogError("[PH2] killer init failed: " + e); }
             Debug.Log("[PH2] navmesh " + ok + ", killer on navmesh: " + (killer != null && killer.Ready));
             UpdateStatus();
             SetupDone = true;
@@ -76,6 +79,12 @@ namespace PH2
         Transform FindRoot(string name) { return Find(name); }
 
         // ---------------------------------------------------------------------------------------- setup
+        void Step(string name, System.Action a)
+        {
+            try { a(); }
+            catch (System.Exception e) { Debug.LogError("[PH2] setup step '" + name + "' failed: " + e); }
+        }
+
         void Setup()
         {
             // the old camera on the menu/cinematic objects and leftover listeners
@@ -83,7 +92,7 @@ namespace PH2
             Transform dyn = PH2Find.Deep(casa, "ObjetosDinamicos");
 
             // player
-            GameObject pj = PH2Find.Root("Jugador");
+            GameObject pj = PH2Find.Any("Jugador");
             player = pj.AddComponent<PH2Player>();
             if (lay.player != null && lay.player.Length == 3)
                 playerSpawn = new Vector3(lay.player[0], lay.floorY + 0.92f, lay.player[2]);
@@ -105,139 +114,176 @@ namespace PH2
             Transform pack = PH2Find.Deep(datos, "Paquete_Final");
             if (pack != null) pack.gameObject.SetActive(false);
 
-            // every rigidbody in the house holds still until something throws it
-            foreach (Rigidbody rb in casa.GetComponentsInChildren<Rigidbody>(true))
+            Step("rigidbodies", () =>
             {
-                rb.isKinematic = true;
-                rb.interpolation = RigidbodyInterpolation.None;
-            }
-            // furniture gets colliders (the original used separate simplified colliders that the new layout dropped)
-            AddFurnitureColliders(casa);
-
-            // doors
-            Transform doors = PH2Find.Deep(dyn, "PuertasComunes");
-            if (doors != null)
-                foreach (Transform t in doors.GetComponentsInChildren<Transform>(false))
-                    if (t.name == "Puerta_Modelo") t.gameObject.AddComponent<PH2Door>();
-
-            // drawers, cupboards, safe, car boot
-            foreach (string grp in new[] { "Muebles_Que_Guardan", "Extras" })
-            {
-                Transform g = PH2Find.Deep(dyn, grp);
-                if (g == null) continue;
-                foreach (Animator a in g.GetComponentsInChildren<Animator>(false))
+                // every rigidbody in the house holds still until something throws it
+                foreach (Rigidbody rb in casa.GetComponentsInChildren<Rigidbody>(true))
                 {
-                    if (a.runtimeAnimatorController == null || !a.HasState(0, Animator.StringToHash("Abrir"))) continue;
-                    a.enabled = false;
-                    PH2Drawer d = a.gameObject.AddComponent<PH2Drawer>();
-                    if (Under(a.transform, "Caja_Fuerte")) { d.need = PH2Drawer.Need.Code; d.label = "Open the safe"; d.sound = "Baul_Abrir"; }
-                    else if (Under(a.transform, "Auto")) { d.need = PH2Drawer.Need.RustyKey; d.label = "Open the boot"; d.sound = "Baul_Abrir"; }
-                    else if (Under(a.transform, "Caja_De_Fusibles") || Under(a.transform, "Caja_De_Electricidad")) { d.label = "Open the box"; d.sound = "Baul_Abrir"; }
-                    else if (Under(a.transform, "Morza")) { d.label = "Loosen the vice"; d.sound = "Arrastrar_Mueble"; }
-                    else if (Under(a.transform, "Globo")) { d.label = "Look inside"; d.sound = "Seleccionar_2"; }
+                    rb.isKinematic = true;
+                    rb.interpolation = RigidbodyInterpolation.None;
                 }
-            }
+                // furniture gets colliders (the original used separate simplified colliders that the new layout dropped)
+                AddFurnitureColliders(casa);
+            });
 
-            // items
-            SetupItems(dyn);
-
-            // locks and the final door
-            Transform pf = PH2Find.Deep(casa, "Puerta_Final");
-            ItemKind[] needs = { ItemKind.Pliers, ItemKind.RedKey, ItemKind.BlueKey, ItemKind.Pincers, ItemKind.Blowtorch, ItemKind.Shotgun };
-            int[] order = { 2, 3, 4, 1, 5, 6 };
-            int active = PH2Settings.Locks;
-            if (pf != null)
+            Step("doors", () =>
             {
-                for (int i = 1; i <= 6; i++)
+                // doors
+                Transform doors = PH2Find.Deep(dyn, "PuertasComunes");
+                if (doors != null)
+                    foreach (Transform t in doors.GetComponentsInChildren<Transform>(false))
+                        if (t.name == "Puerta_Modelo") t.gameObject.AddComponent<PH2Door>();
+            });
+
+            Step("drawers", () =>
+            {
+                // drawers, cupboards, safe, car boot
+                foreach (string grp in new[] { "Muebles_Que_Guardan", "Extras" })
                 {
-                    Transform tr = null;
-                    foreach (Transform c in pf) if (c.name.StartsWith("Traba_" + i)) tr = c;
-                    if (tr == null) continue;
-                    PH2Lock l = tr.gameObject.AddComponent<PH2Lock>();
-                    l.id = i;
-                    l.needs = needs[i - 1];
-                    locks.Add(l);
-                    bool on = System.Array.IndexOf(order, i) < active;
-                    tr.gameObject.SetActive(on);
-                    foreach (Collider c in tr.GetComponentsInChildren<Collider>(true)) c.isTrigger = false;
-                    if (i == 1)
+                    Transform g = PH2Find.Deep(dyn, grp);
+                    if (g == null) continue;
+                    foreach (Animator a in g.GetComponentsInChildren<Animator>(false))
                     {
-                        Transform cut1 = PH2Find.Deep(tr, "Cable_Cortado_1"), cut2 = PH2Find.Deep(tr, "Cable_Cortado_2");
-                        if (cut1 != null) cut1.gameObject.SetActive(false);
-                        if (cut2 != null) cut2.gameObject.SetActive(false);
-                    }
-                    if (i == 5)
-                    {
-                        Transform broken = PH2Find.Deep(tr, "Caño_Roto_1");
-                        if (broken != null) broken.gameObject.SetActive(false);
+                        if (a.runtimeAnimatorController == null || !a.HasState(0, Animator.StringToHash("Abrir"))) continue;
+                        a.enabled = false;
+                        PH2Drawer d = a.gameObject.AddComponent<PH2Drawer>();
+                        if (Under(a.transform, "Caja_Fuerte")) { d.need = PH2Drawer.Need.Code; d.label = "Open the safe"; d.sound = "Baul_Abrir"; }
+                        else if (Under(a.transform, "Auto")) { d.need = PH2Drawer.Need.RustyKey; d.label = "Open the boot"; d.sound = "Baul_Abrir"; }
+                        else if (Under(a.transform, "Caja_De_Fusibles") || Under(a.transform, "Caja_De_Electricidad")) { d.label = "Open the box"; d.sound = "Baul_Abrir"; }
+                        else if (Under(a.transform, "Morza")) { d.label = "Loosen the vice"; d.sound = "Arrastrar_Mueble"; }
+                        else if (Under(a.transform, "Globo")) { d.label = "Look inside"; d.sound = "Seleccionar_2"; }
                     }
                 }
-                Transform leaf = PH2Find.Deep(pf, "Puerta");
-                if (leaf != null)
+            });
+
+            Step("items", () =>
+            {
+                // items
+                SetupItems(dyn);
+            });
+
+            Step("locks", () =>
+            {
+                // locks and the final door
+                Transform pf = PH2Find.Deep(casa, "Puerta_Final");
+                ItemKind[] needs = { ItemKind.Pliers, ItemKind.RedKey, ItemKind.BlueKey, ItemKind.Pincers, ItemKind.Blowtorch, ItemKind.Shotgun };
+                int[] order = { 2, 3, 4, 1, 5, 6 };
+                int active = PH2Settings.Locks;
+                if (pf != null)
                 {
-                    leaf.gameObject.AddComponent<PH2FinalDoor>();
-                    finalBlock = leaf.gameObject.AddComponent<NavMeshObstacle>();
-                    finalBlock.shape = NavMeshObstacleShape.Box;
-                    Bounds lb = PH2Interactable.LocalBounds(leaf);
-                    finalBlock.center = lb.center;
-                    finalBlock.size = Vector3.Max(lb.size, new Vector3(0.3f, 0.3f, 0.3f));
-                    finalBlock.carving = true;
+                    for (int i = 1; i <= 6; i++)
+                    {
+                        Transform tr = null;
+                        foreach (Transform c in pf) if (c.name.StartsWith("Traba_" + i)) tr = c;
+                        if (tr == null) continue;
+                        PH2Lock l = tr.gameObject.AddComponent<PH2Lock>();
+                        l.id = i;
+                        l.needs = needs[i - 1];
+                        locks.Add(l);
+                        bool on = System.Array.IndexOf(order, i) < active;
+                        tr.gameObject.SetActive(on);
+                        foreach (Collider c in tr.GetComponentsInChildren<Collider>(true)) c.isTrigger = false;
+                        if (i == 1)
+                        {
+                            Transform cut1 = PH2Find.Deep(tr, "Cable_Cortado_1"), cut2 = PH2Find.Deep(tr, "Cable_Cortado_2");
+                            if (cut1 != null) cut1.gameObject.SetActive(false);
+                            if (cut2 != null) cut2.gameObject.SetActive(false);
+                        }
+                        if (i == 5)
+                        {
+                            Transform broken = PH2Find.Deep(tr, "Caño_Roto_1");
+                            if (broken != null) broken.gameObject.SetActive(false);
+                        }
+                    }
+                    Transform leaf = PH2Find.Deep(pf, "Puerta");
+                    if (leaf != null)
+                    {
+                        leaf.gameObject.AddComponent<PH2FinalDoor>();
+                        finalBlock = leaf.gameObject.AddComponent<NavMeshObstacle>();
+                        finalBlock.shape = NavMeshObstacleShape.Box;
+                        Bounds lb = PH2Interactable.LocalBounds(leaf);
+                        finalBlock.center = lb.center;
+                        finalBlock.size = Vector3.Max(lb.size, new Vector3(0.3f, 0.3f, 0.3f));
+                        finalBlock.carving = true;
+                    }
                 }
-            }
+            });
 
-            // the girl
-            Transform mujer = PH2Find.Deep(casa, "Mujer");
-            if (mujer != null)
+            Step("girl", () =>
             {
-                MeshCollider mc = mujer.GetComponent<MeshCollider>();
-                if (mc != null) mc.enabled = false;
-                BoxCollider bc = mujer.gameObject.AddComponent<BoxCollider>();
-                Bounds b = PH2Interactable.LocalBounds(mujer);
-                bc.center = b.center;
-                bc.size = b.size + new Vector3(0.2f, 0.3f, 0.2f);
-                mujer.gameObject.AddComponent<PH2Girl>();
-            }
+                // the girl
+                Transform mujer = PH2Find.Deep(casa, "Mujer");
+                if (mujer != null)
+                {
+                    MeshCollider mc = mujer.GetComponent<MeshCollider>();
+                    if (mc != null) mc.enabled = false;
+                    BoxCollider bc = mujer.gameObject.AddComponent<BoxCollider>();
+                    Bounds b = PH2Interactable.LocalBounds(mujer);
+                    bc.center = b.center;
+                    bc.size = b.size + new Vector3(0.2f, 0.3f, 0.2f);
+                    mujer.gameObject.AddComponent<PH2Girl>();
+                }
+            });
 
-            // front door (the closed double door in the living room)
-            foreach (string n in new[] { "Puerta_Sala (2)", "Puerta_Sala (3)" })
+            Step("frontdoor", () =>
             {
-                Transform t = PH2Find.Deep(casa, n);
-                if (t != null) t.gameObject.AddComponent<PH2FrontDoor>();
-            }
-            Transform block = PH2Find.Deep(FindRoot("PH2_House"), "FrontDoor_Block");
-            if (block != null) block.gameObject.AddComponent<PH2FrontDoor>();
+                // front door (the closed double door in the living room)
+                foreach (string n in new[] { "Puerta_Sala (2)", "Puerta_Sala (3)" })
+                {
+                    Transform t = PH2Find.Deep(casa, n);
+                    if (t != null) t.gameObject.AddComponent<PH2FrontDoor>();
+                }
+                Transform block = PH2Find.Deep(FindRoot("PH2_House"), "FrontDoor_Block");
+                if (block != null) block.gameObject.AddComponent<PH2FrontDoor>();
+            });
 
-            // hiding spots
-            Transform hide = PH2Find.Deep(dyn, "Escondites");
-            if (hide != null)
-                foreach (Transform t in Kids(hide))
-                    if (t.gameObject.activeInHierarchy && t.name.StartsWith("Ropero")) t.gameObject.AddComponent<PH2HideSpot>();
+            Step("hide", () =>
+            {
+                // hiding spots
+                Transform hide = PH2Find.Deep(dyn, "Escondites");
+                if (hide != null)
+                    foreach (Transform t in Kids(hide))
+                        if (t.gameObject.activeInHierarchy && t.name.StartsWith("Ropero")) t.gameObject.AddComponent<PH2HideSpot>();
+            });
 
-            // creaky floors
-            Transform creak = PH2Find.Deep(dyn, "Piso_Crujiente");
-            if (creak != null)
-                foreach (Transform t in Kids(creak))
-                    if (t.gameObject.activeInHierarchy) t.gameObject.AddComponent<PH2Creak>();
+            Step("creak", () =>
+            {
+                // creaky floors
+                Transform creak = PH2Find.Deep(dyn, "Piso_Crujiente");
+                if (creak != null)
+                    foreach (Transform t in Kids(creak))
+                        if (t.gameObject.activeInHierarchy) t.gameObject.AddComponent<PH2Creak>();
+            });
 
-            // the painting can be smashed
-            Transform cuadro = PH2Find.Deep(dyn, "Cuadro");
-            if (cuadro != null) cuadro.gameObject.AddComponent<PH2Breakable>();
+            Step("painting", () =>
+            {
+                // the painting can be smashed
+                Transform cuadro = PH2Find.Deep(dyn, "Cuadro");
+                if (cuadro != null) cuadro.gameObject.AddComponent<PH2Breakable>();
+            });
 
-            // the original sound objects would autoplay: the new code drives the audio
-            GameObject sonidos = PH2Find.Root("Sonidos");
-            if (sonidos != null) foreach (AudioSource a in sonidos.GetComponentsInChildren<AudioSource>(true)) { a.Stop(); a.enabled = false; }
+            Step("sounds", () =>
+            {
+                // the original sound objects would autoplay: the new code drives the audio
+                GameObject sonidos = PH2Find.Root("Sonidos");
+                if (sonidos != null) foreach (AudioSource a in sonidos.GetComponentsInChildren<AudioSource>(true)) { a.Stop(); a.enabled = false; }
+            });
 
-            // music: low ambience, heartbeat when chased
-            music = gameObject.AddComponent<AudioSource>();
-            music.clip = PH2Assets.Clip("Musica_Ambiente_2");
-            music.loop = true;
-            music.volume = 0.22f;
-            music.Play();
-            heart = gameObject.AddComponent<AudioSource>();
-            heart.clip = PH2Assets.Clip("CorazonPalpitando");
-            heart.loop = true;
-            heart.volume = 0f;
-            heart.Play();
+            Step("music", () =>
+            {
+                // music: low ambience, heartbeat when chased
+                music = gameObject.AddComponent<AudioSource>();
+                music.clip = PH2Assets.Clip("Musica_Ambiente_2");
+                music.loop = true;
+                music.volume = 0.22f;
+                music.Play();
+                heart = gameObject.AddComponent<AudioSource>();
+                heart.clip = PH2Assets.Clip("CorazonPalpitando");
+                heart.loop = true;
+                heart.volume = 0f;
+                heart.Play();
+        
+            });
         }
 
         /// <summary>Children of a group, looking through the PH2_Place nodes the level builder inserted.</summary>
@@ -289,7 +335,8 @@ namespace PH2
                 Bounds b = r.bounds;
                 if (b.size.y < 0.06f && b.size.x < 0.6f && b.size.z < 0.6f) continue;
                 if (b.min.y > lay.floorY + 1.95f) continue;
-                if (mf.sharedMesh.vertexCount > 6000)
+                Vector3 ls = t.lossyScale;
+                if (mf.sharedMesh.vertexCount > 6000 || ls.x < 0 || ls.y < 0 || ls.z < 0)
                 {
                     BoxCollider bc = mf.gameObject.AddComponent<BoxCollider>();
                     bc.center = mf.sharedMesh.bounds.center;
