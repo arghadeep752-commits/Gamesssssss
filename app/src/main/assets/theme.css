@@ -58,13 +58,15 @@ main#app { padding-top: 12px; padding-bottom: 28px !important; }
 body > header { position: sticky; top: 0; z-index: 1030; display: flex; flex-wrap: wrap; gap: 8px;
   padding: 10px 12px; margin: 0 0 4px; background: rgba(14,16,20,.9);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--ad-border); }
+body > header > .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
 body > header .btn-group { margin: 0 !important; }
+body > header .btn-group > .btn-group, body > header .btn-group > .btn { margin-left: 0 !important; }
 body > header .btn.btn-dark {
   --bs-btn-bg: var(--ad-surface-2); --bs-btn-color: var(--ad-text); --bs-btn-border-color: var(--ad-border);
   --bs-btn-hover-bg: var(--ad-surface-3); --bs-btn-hover-color: #fff; --bs-btn-hover-border-color: var(--ad-border);
   --bs-btn-active-bg: var(--ad-surface-3); --bs-btn-active-color: #fff; --bs-btn-active-border-color: var(--ad-accent);
   border-radius: 999px !important; padding: .36rem .9rem; font-size: .86rem; font-weight: 600; }
-body > header .btn-group:has(a[href="/swagger"]) { display: none; }
+body > header .btn-group.dropdown:has(a[href="/swagger"]) { display: none; }
 
 .dropdown-menu {
   --bs-dropdown-bg: var(--ad-surface-2); --bs-dropdown-color: var(--ad-text); --bs-dropdown-border-color: var(--ad-border);
