@@ -1,0 +1,13 @@
+# Unity (the .meta files ARE committed: the scenes find every asset through them)
+/Library/
+/Temp/
+/Obj/
+/Build/
+/Builds/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+*.csproj
+*.sln
+/ci-keystore/
+__pycache__/

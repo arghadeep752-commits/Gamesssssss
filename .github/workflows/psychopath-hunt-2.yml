@@ -1,0 +1,278 @@
+# PSYCHOPATH HUNT 2: builds the Android APK in the cloud, no PC needed.
+#
+#   compile  - Unity 6 opens the project and compiles every script (fast check, report on the CI release)
+#   apk      - Unity 6 builds the phone APK (ARM64) and an emulator APK, publishes psychopath-hunt-2-v<n>
+#   emulator - the emulator APK plays through the game; its screenshots are attached to the release
+#
+# Needs the repository secrets UNITY_EMAIL and UNITY_PASSWORD (Unity account, two-step verification off).
+
+name: Psychopath Hunt 2 - Unity 6 APK
+
+on:
+  push:
+    branches: [psychopath-hunt-2]
+    paths-ignore: ["README.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: psychopath-hunt-2
+  cancel-in-progress: true
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  UNITY_VERSION: 6000.0.85f1
+  APK_NAME: PsychopathHunt2
+  CI_RELEASE: ph2-ci
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # --------------------------------------------------------------------------------------- the C# compiles (fast check)
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/share/swift || true
+      - uses: actions/checkout@v5
+      - name: CI release (logs and screenshots, not the game)
+        run: |
+          gh release view "$CI_RELEASE" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+          gh release create "$CI_RELEASE" -R "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+            --title "Psychopath Hunt 2 CI - logs (not the game)" --notes "Build logs for Psychopath Hunt 2." || true
+      - name: Check Unity login secrets
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error title=Unity login needed::Add repository secrets UNITY_EMAIL and UNITY_PASSWORD (Settings > Secrets and variables > Actions), then run this workflow again."
+            exit 1
+          fi
+      - name: Install Unity Hub
+        run: bash ci/install_unityhub.sh
+      - name: Install Unity ${{ env.UNITY_VERSION }} with Android support
+        uses: RageAgainstThePixel/unity-setup@v2
+        with:
+          unity-version: ${{ env.UNITY_VERSION }}
+          version-file: None
+          build-targets: Android
+          auto-update-hub: false
+          cache-installation: true
+      - name: Match package versions to the editor
+        run: |
+          python3 ci/match_packages.py "$UNITY_EDITOR_PATH" Packages/manifest.json
+          printf 'm_EditorVersion: %s\n' "$UNITY_VERSION" > ProjectSettings/ProjectVersion.txt
+      - name: Activate Unity Personal license
+        uses: RageAgainstThePixel/activate-unity-license@v2
+        with:
+          license: personal
+          username: ${{ secrets.UNITY_EMAIL }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+      - name: Compile the scripts
+        env:
+          PH2_ACCOUNT: ${{ secrets.UNITY_EMAIL }}
+        run: |
+          mkdir -p Logs
+          set +e
+          env -u UNITY_THISISABUILDMACHINE timeout 55m "$UNITY_EDITOR_PATH" -quit -batchmode -nographics -accept-apiupdate \
+            -projectPath "$GITHUB_WORKSPACE" -buildTarget Android -logFile "$GITHUB_WORKSPACE/Logs/compile.log"
+          echo "Unity exited with $?"
+          set -e
+          {
+            echo "errors: $(grep -c 'error CS' Logs/compile.log || true)   (run ${{ github.run_id }}, commit ${GITHUB_SHA::7})"
+            grep -E "error CS[0-9]+|Shader error|warning CS0(162|168|219|414)" Logs/compile.log | sort | uniq || true
+            echo "---------------- licence / compilation lines ----------------"
+            grep -E "[Ll]icen[cs]e|Compilation|compil|Exiting|batchmode|Refresh|Assembly-CSharp" Logs/compile.log | head -n 60 || true
+            echo "---------------- end of the log ----------------"
+            tail -n 80 Logs/compile.log || true
+          } > compile_report.txt
+          head -n 150 compile_report.txt
+          gh release upload "$CI_RELEASE" compile_report.txt -R "$GITHUB_REPOSITORY" --clobber || true
+          if [ -f Logs/compile.log ]; then
+            UNITY_EMAIL="$PH2_ACCOUNT" python3 ci/redact_log.py Logs/compile.log unity_compile_log.txt && gzip -9f unity_compile_log.txt && \
+              gh release upload "$CI_RELEASE" unity_compile_log.txt.gz -R "$GITHUB_REPOSITORY" --clobber || true
+          fi
+          ! grep -q "error CS" Logs/compile.log
+      - name: Upload the compile log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-log
+          path: Logs/
+          if-no-files-found: ignore
+          retention-days: 5
+
+  # --------------------------------------------------------------------------------------- Unity 6: the APK
+  apk:
+    needs: compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/share/powershell \
+            /usr/share/swift /usr/local/julia* || true
+          df -h /
+      - uses: actions/checkout@v5
+      - name: Check Unity login secrets
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error title=Unity login needed::Add repository secrets UNITY_EMAIL and UNITY_PASSWORD."
+            exit 1
+          fi
+      - name: Install Unity Hub
+        run: bash ci/install_unityhub.sh
+      - name: Install Unity ${{ env.UNITY_VERSION }} with Android support
+        uses: RageAgainstThePixel/unity-setup@v2
+        with:
+          unity-version: ${{ env.UNITY_VERSION }}
+          version-file: None
+          build-targets: Android
+          auto-update-hub: false
+          cache-installation: true
+      - name: Match package versions to the editor
+        run: |
+          python3 ci/match_packages.py "$UNITY_EDITOR_PATH" Packages/manifest.json
+          printf 'm_EditorVersion: %s\n' "$UNITY_VERSION" > ProjectSettings/ProjectVersion.txt
+      - name: Activate Unity Personal license
+        uses: RageAgainstThePixel/activate-unity-license@v2
+        with:
+          license: personal
+          username: ${{ secrets.UNITY_EMAIL }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+      - name: Restore the signing key (keeps updates installable over older builds)
+        id: keystore
+        uses: actions/cache@v4
+        with:
+          path: ci-keystore
+          key: psychopath-hunt-2-keystore-v1
+      - name: Create the signing key (first build only)
+        if: steps.keystore.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ci-keystore
+          keytool -genkeypair -noprompt -keystore ci-keystore/ph2.keystore -alias psychopathhunt2 \
+            -keyalg RSA -keysize 2048 -validity 10000 -storepass psychopathhunt2 -keypass psychopathhunt2 \
+            -dname "CN=Psychopath Hunt 2, O=PH2"
+      - name: Build the APK with Unity 6
+        env:
+          PH2_KEYSTORE: ${{ github.workspace }}/ci-keystore/ph2.keystore
+          PH2_KEYSTORE_PASS: psychopathhunt2
+          PH2_KEY_ALIAS: psychopathhunt2
+        run: |
+          mkdir -p Logs Build
+          set +e
+          # UNITY_THISISABUILDMACHINE would point Unity 6's Gradle build at Unity's private Maven mirrors
+          env -u UNITY_THISISABUILDMACHINE timeout 150m "$UNITY_EDITOR_PATH" -quit -batchmode -nographics -accept-apiupdate \
+            -projectPath "$GITHUB_WORKSPACE" -buildTarget Android \
+            -executeMethod PH2.EditorTools.PH2Build.BuildAndroid \
+            -buildNumber ${{ github.run_number }} \
+            -outputApk "Build/${APK_NAME}.apk" \
+            -testApk "Build/${APK_NAME}-emulator.apk" \
+            -logFile "$GITHUB_WORKSPACE/Logs/build.log"
+          status=$?
+          echo "Unity exited with code $status"
+          grep -E "\[PH2" Logs/build.log | tail -n 80 || true
+          echo "---------------- compile errors ----------------"
+          grep -E "error CS[0-9]+" Logs/build.log | sort | uniq -c | sort -rn | head -n 60 || true
+          if [ $status -ne 0 ]; then
+            echo "---------------- errors ----------------"
+            grep -nE "Shader error|BuildFailedException|CommandInvokationFailure|FAILURE:|What went wrong|Exception:|executeMethod" Logs/build.log | head -n 80 || true
+            echo "---------------- end of log ----------------"
+            tail -n 60 Logs/build.log || true
+          fi
+          exit $status
+      - name: Publish the Unity log on the CI release
+        if: always()
+        env:
+          PH2_ACCOUNT: ${{ secrets.UNITY_EMAIL }}
+        run: |
+          [ -f Logs/build.log ] && (grep -E "\[PH2|error CS|Shader error|Exception|BuildFailed|What went wrong" Logs/build.log | head -n 400 > unity_build_summary.txt; \
+            gh release upload "$CI_RELEASE" unity_build_summary.txt -R "$GITHUB_REPOSITORY" --clobber) || true
+          if [ -f Logs/build.log ]; then
+            UNITY_EMAIL="$PH2_ACCOUNT" python3 ci/redact_log.py Logs/build.log unity_build_log.txt && gzip -9f unity_build_log.txt && \
+              gh release upload "$CI_RELEASE" unity_build_log.txt.gz -R "$GITHUB_REPOSITORY" --clobber || true
+          fi
+      - name: Check the APK
+        run: |
+          ls -la Build
+          test -f "Build/${APK_NAME}.apk"
+          unzip -l "Build/${APK_NAME}.apk" | grep -E "lib/arm64|libil2cpp|data.unity3d" | head -n 10 || true
+      - name: Keep the emulator APK for the test job
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-apk
+          path: Build/${{ env.APK_NAME }}-emulator.apk
+          if-no-files-found: ignore
+          retention-days: 3
+          compression-level: 0
+      - name: Publish the APK as a GitHub release
+        id: publish
+        run: |
+          TAG="psychopath-hunt-2-v${{ github.run_number }}"
+          APK="Psychopath-Hunt-2-${{ github.run_number }}.apk"
+          cp "Build/${APK_NAME}.apk" "$APK"
+          printf "PSYCHOPATH HUNT 2 - build %s (Unity %s, commit %s).\n\nA new house, the same madman. Find the tools, break the locks on the locked room, carry the girl out of the front door.\n\nOpen this page on your Android phone, download **%s** and tap it to install (Android 6 or newer, 64-bit). If Android says the app is already installed, uninstall the older Psychopath Hunt 2 first.\n\nThe screenshots below come from an automatic play-through on an Android emulator (software graphics, so they look rougher than on a phone).\n" \
+            "${{ github.run_number }}" "$UNITY_VERSION" "${GITHUB_SHA::7}" "$APK" > notes.md
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --latest=false \
+            --title "PSYCHOPATH HUNT 2 (Unity 6) build ${{ github.run_number }}" --notes-file notes.md
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "### APK: https://github.com/${{ github.repository }}/releases/download/$TAG/$APK" >> "$GITHUB_STEP_SUMMARY"
+
+  # --------------------------------------------------------------------------------------- play it in an emulator
+  emulator:
+    needs: apk
+    if: always() && needs.apk.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      TAG: ${{ needs.apk.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: ci
+      - name: Download the emulator APK
+        uses: actions/download-artifact@v4
+        with:
+          name: emulator-apk
+          path: smoke
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the game in the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_3a
+          ram-size: 4096M
+          heap-size: 512M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash ci/smoke_test.sh smoke
+      - name: Attach screenshots and the log to the release
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(smoke/out/*.png smoke/out/*.mp4 smoke/out/test-result.txt smoke/out/logcat-unity.txt)
+          ls -la smoke/out 2>/dev/null || true
+          if [ ${#files[@]} -gt 0 ] && [ -n "$TAG" ]; then
+            gh release upload "$TAG" "${files[@]}" --clobber -R "$GITHUB_REPOSITORY"
+          fi
