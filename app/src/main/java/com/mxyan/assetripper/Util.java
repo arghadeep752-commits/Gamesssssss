@@ -178,6 +178,19 @@ final class Util {
         }
     }
 
+    /** Copies one file to {@code dst}; returns true on success. Never throws. */
+    static boolean copyFile(File src, File dst) {
+        if (src == null || !src.isFile()) {
+            return false;
+        }
+        try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(dst)) {
+            copy(in, out, null);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     /** Last {@code maxBytes} of a text file. */
     static String readTail(File f, int maxBytes) {
         if (f == null || !f.isFile()) {

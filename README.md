@@ -17,6 +17,13 @@ Asset Digger is an Android app that runs the **AssetRipper** engine (the Linux A
    (a README inside names the game's Unity version), or export a folder / assets only.
    Everything goes to *Internal storage/AssetDigger/Exports*.
 
+The Export sheet shows whether the game is a **Mono** build (real C# source can be
+decompiled) or an **IL2CPP** build (C# was compiled to machine code, so the scripts come
+out as empty outlines — no tool can recover IL2CPP source). Before exporting an IL2CPP
+Unity project it warns you, so you're not surprised by empty scripts. For an IL2CPP game
+you can also tick **include the game's original binaries** to bundle its `libil2cpp.so` and
+`global-metadata.dat` (the same files already in the APK) into the ZIP.
+
 Keep the app open during big loads and exports; the terminal icon (top right) shows the live engine log.
 
 ## How it works

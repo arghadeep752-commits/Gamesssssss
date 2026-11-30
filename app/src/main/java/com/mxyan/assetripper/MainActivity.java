@@ -33,6 +33,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -666,18 +667,34 @@ public class MainActivity extends Activity implements ServerController.Listener 
             if (isFinishing()) {
                 return;
             }
+            final GameFormat.Result fmt = loaded ? detectFormat() : new GameFormat.Result(GameFormat.Kind.UNKNOWN, null, null);
+            final boolean il2cpp = fmt.kind == GameFormat.Kind.IL2CPP;
+            // Checkbox state for "include original binaries"; read when an export action runs.
+            final boolean[] includeBin = {false};
             String sub = loaded ? "Export \"" + gameName() + "\"" : "Open a game first, then export it here.";
             Sheet s = new Sheet(this, "Export", sub);
+            if (loaded && fmt.kind == GameFormat.Kind.MONO) {
+                s.note("Mono game — the export includes the real decompiled C# source.");
+            } else if (il2cpp) {
+                s.note("IL2CPP game — its C# was compiled to machine code when the game was built, so the "
+                        + "script files export as empty outlines (names only, no code). Assets still export fully. "
+                        + "No tool can rebuild IL2CPP source.");
+            }
             s.section("For Unity");
             s.action(R.drawable.ic_zip, Ui.ACCENT, "Unity project as ZIP",
-                    "Recommended. One ZIP: unzip it and open the folder in Unity Hub", loaded, () -> exportZip("UnityProject"));
+                    "Recommended. One ZIP: unzip it and open the folder in Unity Hub", loaded,
+                    () -> exportZip("UnityProject", includeBin[0]));
             s.action(R.drawable.ic_cube, Ui.ACCENT, "Unity project as folder", "Saved to AssetDigger/Exports", loaded,
                     () -> exportGame("UnityProject", Util.defaultExportFolder().getAbsolutePath(), true));
             s.section("Assets only");
             s.action(R.drawable.ic_zip, Ui.TEAL, "Assets as ZIP", "Images, audio, models and text in one ZIP", loaded,
-                    () -> exportZip("PrimaryContent"));
+                    () -> exportZip("PrimaryContent", includeBin[0]));
             s.action(R.drawable.ic_image, Ui.TEAL, "Assets as folder", "Saved to AssetDigger/Exports", loaded,
                     () -> exportGame("PrimaryContent", Util.defaultExportFolder().getAbsolutePath(), true));
+            if (il2cpp && fmt.hasOriginalBinaries()) {
+                s.section("Original files");
+                s.view(binariesCheckbox(includeBin));
+            }
             s.section("More");
             s.action(R.drawable.ic_tune, Ui.TEXT2, "Advanced export", "Choose any folder and options", true,
                     () -> openPage("Commands"));
@@ -686,6 +703,19 @@ public class MainActivity extends Activity implements ServerController.Listener 
             }
             s.show();
         });
+    }
+
+    /** Checkbox for "include the game's original binaries" in an IL2CPP export. */
+    private CheckBox binariesCheckbox(boolean[] holder) {
+        CheckBox cb = new CheckBox(this);
+        cb.setText("Also include the game's original binaries (libil2cpp.so, global-metadata.dat)");
+        cb.setTextColor(Ui.TEXT2);
+        cb.setTextSize(13f);
+        cb.setButtonTintList(ColorStateList.valueOf(Ui.ACCENT));
+        cb.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
+        cb.setChecked(holder[0]);
+        cb.setOnCheckedChangeListener((v, checked) -> holder[0] = checked);
+        return cb;
     }
 
     private void showMoreSheet() {
@@ -833,6 +863,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
         }
         runServerAction("LoadFolder", "Path=" + formValue(p), "Opening " + name, () -> {
             setGameName(name);
+            setGamePath(p);
             addRecent(p, name);
             if (server.isRunning()) {
                 web.loadUrl(server.baseUrl());
@@ -872,6 +903,22 @@ public class MainActivity extends Activity implements ServerController.Listener 
 
     private void setGameName(String name) {
         prefs().edit().putString("game", name).apply();
+    }
+
+    /** Absolute path of the currently loaded game's input folder (the unpacked APK), or null. */
+    private String gamePath() {
+        String p = prefs().getString("gamePath", null);
+        return p == null || p.isEmpty() || !new File(p).exists() ? null : p;
+    }
+
+    private void setGamePath(String path) {
+        prefs().edit().putString("gamePath", path == null ? "" : path).apply();
+    }
+
+    /** Detects the loaded game's engine format (Mono / IL2CPP), or UNKNOWN if not determinable. */
+    private GameFormat.Result detectFormat() {
+        String p = gamePath();
+        return p == null ? GameFormat.detect(null) : GameFormat.detect(new File(p));
     }
 
     private List<String[]> recents() {
@@ -936,8 +983,12 @@ public class MainActivity extends Activity implements ServerController.Listener 
         });
     }
 
-    /** Exports to a private folder, then packs everything into one ZIP in AssetDigger/Exports. */
     void exportZip(String kind) {
+        exportZip(kind, false);
+    }
+
+    /** Exports to a private folder, then packs everything into one ZIP in AssetDigger/Exports. */
+    void exportZip(String kind, boolean includeBinaries) {
         if (!"UnityProject".equals(kind) && !"PrimaryContent".equals(kind)) {
             return;
         }
@@ -951,6 +1002,26 @@ public class MainActivity extends Activity implements ServerController.Listener 
             return;
         }
         final boolean project = "UnityProject".equals(kind);
+        final GameFormat.Result fmt = detectFormat();
+        // Before a Unity-project export of an IL2CPP game, make sure the user knows the scripts
+        // will be empty — so they aren't surprised after waiting for a long export.
+        if (project && fmt.kind == GameFormat.Kind.IL2CPP) {
+            new AlertDialog.Builder(this)
+                    .setTitle("IL2CPP game — scripts will be empty")
+                    .setMessage("This game was built with IL2CPP, so Unity turned its C# into machine code when "
+                            + "the game was built. The exported scripts will be empty outlines (class and field "
+                            + "names, no code inside), and the project won't play in Unity as-is. This is true of "
+                            + "every IL2CPP game and every tool — the original C# source can't be recovered.\n\n"
+                            + "You'll still get every asset: images, audio, models, scenes and prefabs.\n\nExport anyway?")
+                    .setPositiveButton("Export", (d, w) -> runZipExport(kind, project, includeBinaries, fmt))
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            return;
+        }
+        runZipExport(kind, project, includeBinaries, fmt);
+    }
+
+    private void runZipExport(String kind, boolean project, boolean includeBinaries, GameFormat.Result fmt) {
         final String name = zipSafe(gameName());
         final File work = new File(getFilesDir(), "zip_work");
         Util.deleteRecursive(work);
@@ -959,7 +1030,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
         final File exportDir = new File(work, "export");
         String body = "Path=" + formValue(exportDir.getAbsolutePath()) + "&CreateSubfolder=false";
         runServerAction("Export/" + kind, body, project ? "Exporting Unity project" : "Exporting assets",
-                () -> packZip(project, name, work, exportDir));
+                () -> packZip(project, name, work, exportDir, includeBinaries, fmt));
     }
 
     private static String zipSafe(String s) {
@@ -967,7 +1038,8 @@ public class MainActivity extends Activity implements ServerController.Listener 
         return n.isEmpty() ? "Game" : n;
     }
 
-    private void packZip(boolean project, String name, File work, File exportDir) {
+    private void packZip(boolean project, String name, File work, File exportDir, boolean includeBinaries,
+            GameFormat.Result fmt) {
         final File projectDir = new File(exportDir, "ExportedProject");
         final List<ZipExporter.Part> parts = new ArrayList<>();
         final String rootName;
@@ -996,7 +1068,27 @@ public class MainActivity extends Activity implements ServerController.Listener 
             int files = 0;
             String ver = "";
             int scripts = 0;
+            boolean binIncluded = false;
             try {
+                // Optionally bundle the game's own original binaries (files the user already has in
+                // the APK) into the ZIP, neatly labelled, so everything is in one place.
+                if (includeBinaries && fmt != null && fmt.kind == GameFormat.Kind.IL2CPP && fmt.hasOriginalBinaries()) {
+                    File binDir = new File(work, "orig_bin");
+                    if (binDir.mkdirs() || binDir.isDirectory()) {
+                        int copied = 0;
+                        if (Util.copyFile(fmt.il2cppLib, new File(binDir, "libil2cpp.so"))) {
+                            copied++;
+                        }
+                        if (Util.copyFile(fmt.globalMetadata, new File(binDir, "global-metadata.dat"))) {
+                            copied++;
+                        }
+                        if (copied > 0) {
+                            Util.writeText(new File(binDir, "README.txt"), binariesReadme());
+                            parts.add(new ZipExporter.Part(binDir, rootName + "/_OriginalBinaries"));
+                            binIncluded = true;
+                        }
+                    }
+                }
                 long total = ZipExporter.totalSize(parts);
                 if (total == 0) {
                     throw new IOException("The engine did not export any files. Open \"Engine log\" to see why.");
@@ -1015,7 +1107,8 @@ public class MainActivity extends Activity implements ServerController.Listener 
                     scripts = ZipExporter.countByExtension(projectDir, "cs");
                 }
                 List<String[]> extras = new ArrayList<>();
-                extras.add(new String[]{rootName + "/README_ASSET_DIGGER.txt", readme(project, rootName, ver, scripts)});
+                extras.add(new String[]{rootName + "/README_ASSET_DIGGER.txt",
+                        readme(project, rootName, ver, scripts, fmt, binIncluded)});
                 files = ZipExporter.zip(parts, extras, out, (fd, ft, bd, bt) -> runOnUiThread(() -> {
                     if (bt > 0) {
                         setBusyProgress((int) (bd * 1000 / bt));
@@ -1049,18 +1142,28 @@ public class MainActivity extends Activity implements ServerController.Listener 
                             .setNegativeButton("Close", null)
                             .show();
                 } else {
-                    showZipResult(out, ff, fv, fs, project, rootName);
+                    showZipResult(out, ff, fv, fs, project, rootName, fmt);
                 }
             });
         }, "zip-export").start();
     }
 
-    private String readme(boolean project, String rootName, String unityVersion, int scripts) {
+    private String readme(boolean project, String rootName, String unityVersion, int scripts,
+            GameFormat.Result fmt, boolean binIncluded) {
         String date = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
+        GameFormat.Kind kind = fmt != null ? fmt.kind : GameFormat.Kind.UNKNOWN;
         StringBuilder b = new StringBuilder();
         b.append("Asset Digger export\n===================\n\n");
         b.append("Game: ").append(gameName()).append('\n');
         b.append("Exported: ").append(date).append('\n');
+        b.append("Scripting backend: ").append(GameFormat.label(kind));
+        if (kind == GameFormat.Kind.MONO) {
+            b.append("  (real C# source can be decompiled)\n");
+        } else if (kind == GameFormat.Kind.IL2CPP) {
+            b.append("  (C# compiled to machine code - scripts are empty outlines)\n");
+        } else {
+            b.append('\n');
+        }
         if (project) {
             b.append("Unity version of the game: ").append(unityVersion.isEmpty() ? "unknown" : unityVersion).append('\n');
             b.append("C# script files: ").append(scripts).append("\n\n");
@@ -1069,21 +1172,50 @@ public class MainActivity extends Activity implements ServerController.Listener 
             b.append("2. Unity Hub -> Add -> Add project from disk -> choose the \"").append(rootName).append("\" folder.\n");
             b.append("3. Open it with Unity ").append(unityVersion.isEmpty() ? "(the game's version)" : unityVersion)
                     .append(" - the same version avoids upgrade problems.\n\n");
-            b.append("Good to know\n------------\n");
-            b.append("- Games built with Mono include decompiled C# source in Assets/Scripts.\n");
-            b.append("- Games built with IL2CPP only include script stubs (classes and fields, empty methods),\n");
-            b.append("  so their gameplay code has to be rewritten.\n");
+            b.append("About the scripts\n-----------------\n");
+            if (kind == GameFormat.Kind.MONO) {
+                b.append("- This is a Mono game, so the decompiled C# source is in Assets/Scripts and should build.\n");
+            } else if (kind == GameFormat.Kind.IL2CPP) {
+                b.append("- This is an IL2CPP game. The script files are empty outlines (class and field names,\n");
+                b.append("  no method bodies), because the C# was compiled to machine code when the game was built.\n");
+                b.append("  The original source cannot be recovered by any tool - the gameplay code has to be rewritten.\n");
+            } else {
+                b.append("- Mono games include decompiled C# source; IL2CPP games include only empty script stubs.\n");
+            }
             b.append("- Some shaders cannot be recovered; materials using them may look pink until replaced.\n");
             b.append("- AuxiliaryFiles/ holds extra data from the export; Unity ignores it.\n\n");
         } else {
             b.append("\nThis ZIP holds the game's assets as normal files (images, audio, models, text).\n\n");
+        }
+        if (binIncluded) {
+            b.append("Original binaries\n-----------------\n");
+            b.append("_OriginalBinaries/ holds copies of the game's own libil2cpp.so and global-metadata.dat\n");
+            b.append("(the same files already inside the game's APK). They are not C# source and Unity does not\n");
+            b.append("use them; see _OriginalBinaries/README.txt.\n\n");
         }
         b.append("Exported with Asset Digger (powered by AssetRipper, GPL-3.0). Only use assets from games you own\n");
         b.append("or have permission to use.\n");
         return b.toString();
     }
 
-    private void showZipResult(File zip, int files, String unityVersion, int scripts, boolean project, String rootName) {
+    /** README placed alongside the bundled original binaries. */
+    private String binariesReadme() {
+        StringBuilder b = new StringBuilder();
+        b.append("Original game binaries\n======================\n\n");
+        b.append("These are copies of files that are already inside the game's own APK:\n\n");
+        b.append("  libil2cpp.so        - the game's code, compiled to native ARM machine code\n");
+        b.append("  global-metadata.dat - names and layout of the game's types and methods\n\n");
+        b.append("They are kept here only so everything from this game is in one place. They are NOT C# source\n");
+        b.append("code: an IL2CPP build has no recoverable C# source, so the script files in the Unity project\n");
+        b.append("are empty outlines. Reading these native files is a separate job that needs desktop\n");
+        b.append("reverse-engineering tools on a computer; Asset Digger does not do that.\n\n");
+        b.append("Only use files from games you own or have permission to use.\n");
+        return b.toString();
+    }
+
+    private void showZipResult(File zip, int files, String unityVersion, int scripts, boolean project, String rootName,
+            GameFormat.Result fmt) {
+        GameFormat.Kind kind = fmt != null ? fmt.kind : GameFormat.Kind.UNKNOWN;
         Sheet s = new Sheet(this, "ZIP ready", zip.getName());
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
@@ -1093,10 +1225,19 @@ public class MainActivity extends Activity implements ServerController.Listener 
         info.addView(infoLine("Size", Util.formatSize(zip.length()) + "  ·  " + String.format(Locale.US, "%,d", files) + " files"));
         if (project) {
             info.addView(infoLine("Unity version", unityVersion.isEmpty() ? "unknown" : unityVersion));
-            info.addView(infoLine("C# scripts", String.format(Locale.US, "%,d", scripts)));
+            if (kind != GameFormat.Kind.UNKNOWN) {
+                info.addView(infoLine("Scripting", GameFormat.label(kind)));
+            }
+            String scriptsVal = String.format(Locale.US, "%,d", scripts)
+                    + (kind == GameFormat.Kind.IL2CPP ? "  (empty stubs)" : "");
+            info.addView(infoLine("C# scripts", scriptsVal));
         }
         info.addView(infoLine("Saved in", Util.displayPath(zip.getParent())));
         s.view(info);
+        if (project && kind == GameFormat.Kind.IL2CPP) {
+            s.note("Heads up: this is an IL2CPP game, so the script files are empty outlines — the real C# "
+                    + "source isn't in there (no tool can recover it). All the assets are fine.");
+        }
         s.view(Ui.space(this, 6));
         s.action(R.drawable.ic_share, "Share ZIP", "Send it to Drive, Telegram or a computer", () -> shareFile(zip));
         s.action(R.drawable.ic_folder_open, "Open file manager", null, this::openFileManager);
