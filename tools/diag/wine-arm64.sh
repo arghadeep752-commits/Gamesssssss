@@ -7,8 +7,8 @@ mkdir -p "$OUT"
 log() { echo "$*" | tee -a "$OUT/report.txt"; }
 
 log "runner page size: $(getconf PAGESIZE)  kernel: $(uname -r)"
-url="https://github.com/arghadeep752-commits/Gamesssssss/releases/download/cloud-pc-system-v1/manifest-arm64.json"
-file=$(curl -fsSL "$url" | python3 -c 'import sys, json; print(json.load(sys.stdin)["file"])')
+# Newest arm64 archive straight from the API (release downloads can be cached for minutes).
+file=$(gh api "repos/$REPO/releases/tags/cloud-pc-system-v1" --jq '[.assets[] | select(.name | test("^cloudpc-system-arm64-[0-9a-f]+\\.tar\\.zst$"))] | sort_by(.created_at) | last | .name')
 log "system archive: $file"
 curl -fsSL "https://github.com/arghadeep752-commits/Gamesssssss/releases/download/cloud-pc-system-v1/$file" -o sys.tar.zst
 zstd -dc sys.tar.zst | docker import - cloudpc:arm64 > /dev/null
@@ -41,11 +41,8 @@ try() { # version variant [extra env]
 
 latest=$(curl -fsSL https://api.github.com/repos/Kron4ek/Wine-Builds/releases/latest | python3 -c 'import sys, json; print(json.load(sys.stdin)["tag_name"])' 2>/dev/null || echo 11.23)
 log "latest Wine build: $latest"
-try "$latest" amd64
-try "$latest" amd64-wow64 "BOX64_MMAP32=0"
-try 10.0 amd64-wow64
 try 10.0 amd64
-try 9.22 amd64
-try 9.0 amd64
-try 9.0 amd64-wow64
+try "$latest" amd64
+try "$latest" amd64-wow64
+try 10.0 amd64-wow64
 log "done"
