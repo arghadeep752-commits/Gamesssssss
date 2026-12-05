@@ -1,0 +1,58 @@
+# One-off diagnostics for proot on the Android emulator (runs when diag.sh changes).
+name: Cloud PC Diagnostics
+
+on:
+  push:
+    branches: [cloud-pc]
+    paths:
+      - 'app/tool/ci/diag.sh'
+      - '.github/workflows/cloud-pc-diag.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Get the latest tested APK
+        run: |
+          mkdir -p apks
+          gh release download --repo "$REPO" --pattern 'Cloud-PC-*-x86_64.apk' --dir apks \
+            "$(gh api "repos/$REPO/releases?per_page=50" -q '[.[] | select(.name=="cloud-pc-qa-e2e")][0].tag_name')"
+          ls -la apks
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Diagnose on Android 12
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          disable-animations: true
+          script: bash app/tool/ci/diag.sh "$(ls apks/*.apk | head -1)" diag
+
+      - name: Upload
+        if: always()
+        run: |
+          cat diag/diag.txt || true
+          NAME=cloud-pc-qa-diag
+          for id in $(gh api "repos/$REPO/releases?per_page=100" -q ".[] | select(.name==\"$NAME\") | .id"); do
+            gh api -X DELETE "repos/$REPO/releases/$id" || true
+          done
+          gh release create "$NAME-${{ github.run_number }}" --repo "$REPO" --draft --title "$NAME" --notes "diagnostics" diag/diag.txt || true
