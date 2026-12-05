@@ -7,7 +7,7 @@ String formatBytes(num bytes) {
     v /= 1024;
     i++;
   }
-  final digits = v >= 100 || i == 0 ? 0 : 1;
+  final digits = v >= 100 ? 0 : 1;
   return '${v.toStringAsFixed(digits)} ${units[i]}';
 }
 
