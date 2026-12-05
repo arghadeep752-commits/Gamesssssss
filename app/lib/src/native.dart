@@ -19,11 +19,24 @@ class DeviceInfo {
   int get screenH => (raw['screenH'] as num?)?.toInt() ?? 0;
   bool get prootPresent => raw['prootPresent'] == true;
 
-  /// The PC system flavour for this phone, or null when unsupported.
+  /// ABI of the app's own native code (the bundled proot): arm64 or x86_64.
+  String get appAbi => raw['appAbi'] as String? ?? '';
+
+  /// The PC system flavour that matches the bundled proot, or null when
+  /// unsupported. Emulators often list arm64 too (through translation), so
+  /// the APK's own ABI decides, not the list of ABIs the phone accepts.
   String? get systemArch {
-    final abis = (raw['abis'] as List?)?.cast<String>() ?? [abi];
-    if (abis.contains('arm64-v8a')) return 'arm64';
-    if (abis.contains('x86_64')) return 'amd64';
+    switch (appAbi) {
+      case 'arm64':
+      case 'arm64-v8a':
+      case 'aarch64':
+        return 'arm64';
+      case 'x86_64':
+        return 'amd64';
+    }
+    final primary = (raw['abis'] as List?)?.cast<String>().firstOrNull ?? abi;
+    if (primary == 'arm64-v8a') return 'arm64';
+    if (primary == 'x86_64') return 'amd64';
     return null;
   }
 }

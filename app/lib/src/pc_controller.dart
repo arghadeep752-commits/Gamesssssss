@@ -63,6 +63,12 @@ class PcController extends ChangeNotifier {
   Future<void> init() async {
     device = await Native.info();
     installed = await File('$rootfs/.cloudpc-installed').exists();
+    if (installed) {
+      // A system for another processor (e.g. copied from an emulator) is reinstalled.
+      final archFile = File('$rootfs/.cloudpc-arch');
+      final arch = await archFile.exists() ? (await archFile.readAsString()).trim() : null;
+      if (arch != null && arch != device!.systemArch) installed = false;
+    }
     _events = Native.events.listen(_onEvent);
     final state = await Native.pcState();
     _serviceState = state['state'] as String? ?? 'stopped';
@@ -215,6 +221,7 @@ class PcController extends ChangeNotifier {
     _set(PcPhase.installing, 'Installing the PC system…', value: 0);
     try {
       await Native.install(archive.path, rootfs);
+      await File('$rootfs/.cloudpc-arch').writeAsString(arch);
     } catch (e) {
       if ('$e'.contains('cancelled')) throw _Cancelled();
       rethrow;

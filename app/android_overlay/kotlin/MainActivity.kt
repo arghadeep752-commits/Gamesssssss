@@ -105,6 +105,8 @@ class MainActivity : FlutterActivity() {
             "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
             "filesDir" to filesDir.absolutePath,
             "nativeLibDir" to applicationInfo.nativeLibraryDir,
+            // ABI of this APK's native code (and of the bundled proot): lib/arm64 or lib/x86_64.
+            "appAbi" to File(applicationInfo.nativeLibraryDir).name,
             "totalRam" to mem.totalMem,
             "availRam" to mem.availMem,
             "freeBytes" to stat.availableBytes,
