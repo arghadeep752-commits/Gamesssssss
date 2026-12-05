@@ -39,6 +39,8 @@ export DESKTOP_SESSION=xfce
 export NO_AT_BRIDGE=1
 export GTK_USE_PORTAL=0
 export LIBGL_ALWAYS_SOFTWARE=1
+# glibc rseq registration is blocked by the syscall filter Android puts on apps.
+export GLIBC_TUNABLES="${GLIBC_TUNABLES:-glibc.pthread.rseq=0}"
 # Firefox: its sandboxes clash with proot's syscall tracing on Android.
 export MOZ_DISABLE_CONTENT_SANDBOX=1
 export MOZ_DISABLE_GMP_SANDBOX=1

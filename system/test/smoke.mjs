@@ -160,6 +160,25 @@ try {
   await page.screenshot({ path: `${OUT}/07-start-menu.png` });
   await page.keyboard.press('Escape');
 
+  // Windows programs through Wine (Box64 on arm64). Not critical for the release.
+  const t0 = Date.now();
+  const install = sh('/opt/cloudpc/bin/cloudpc-windows --install --yes > /tmp/cloudpc/win-install.log 2>&1; echo "exit=$?"', 900000);
+  record('windows support installs', install.includes('exit=0'), `${Math.round((Date.now() - t0) / 1000)} s | ${sh('tail -n 4 /tmp/cloudpc/win-install.log').replace(/\n/g, ' | ')}`);
+  record('windows support status', true, sh('/opt/cloudpc/bin/cloudpc-windows --status').replace(/\n/g, ' | '));
+  if (install.includes('exit=0')) {
+    sh('setsid /opt/cloudpc/bin/cloudpc-windows --run notepad > /tmp/cloudpc/notepad64.log 2>&1 < /dev/null &');
+    const np64 = await waitFor(() => /^\d+/.test(sh("xdotool search --onlyvisible --name 'Notepad' | head -1")), 180000, 3000);
+    record('64-bit Windows program runs (notepad)', np64 >= 0, `${np64} ms ${sh('tail -n 3 /tmp/cloudpc/notepad64.log').replace(/\n/g, ' | ')}`);
+    await sleep(4000);
+    await page.screenshot({ path: `${OUT}/10-windows-notepad.png` });
+    sh('setsid /opt/cloudpc/bin/cloudpc-windows --run "C:\\\\windows\\\\syswow64\\\\winver.exe" > /tmp/cloudpc/winver32.log 2>&1 < /dev/null &');
+    const wv32 = await waitFor(() => /^\d+/.test(sh("xdotool search --onlyvisible --name 'About Wine' | head -1")), 180000, 3000);
+    record('32-bit Windows program runs (winver)', wv32 >= 0, `${wv32} ms ${sh('tail -n 3 /tmp/cloudpc/winver32.log').replace(/\n/g, ' | ')}`);
+    await sleep(3000);
+    await page.screenshot({ path: `${OUT}/11-windows-32bit.png` });
+    sh('pkill -f wineserver; pkill -f "wine"; true');
+  }
+
   record('process count (desktop idle)', true, sh('ps -e --no-headers | wc -l'));
   record('process list', true, sh('ps -eo comm --no-headers | sort | uniq -c | sort -rn | head -40').replace(/\n/g, ' | '));
   record('memory used', true, sh("free -m | awk '/Mem:/{print $3\" MB used of \"$2}'"));

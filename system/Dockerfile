@@ -34,6 +34,25 @@ RUN set -eux; \
     test -f core/rfb.js; \
     test -f core/input/keysymdef.js
 
+# Box64 lets ARM phones run x86-64 Linux programs, which is how Wine runs
+# Windows programs there. Built from the latest release unless Debian has it.
+RUN set -eux; \
+    if [ "$(dpkg --print-architecture)" = "arm64" ] && ! command -v box64 > /dev/null; then \
+      apt-get update; \
+      apt-get install -y cmake make gcc g++; \
+      tag="$(curl -fsSL https://api.github.com/repos/ptitSeb/box64/releases/latest | grep -o '"tag_name": *"[^"]*"' | cut -d'"' -f4 || true)"; \
+      git clone --depth 1 ${tag:+--branch "$tag"} https://github.com/ptitSeb/box64 /tmp/box64; \
+      cmake -S /tmp/box64 -B /tmp/box64/build -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo; \
+      make -C /tmp/box64/build -j"$(nproc)"; \
+      make -C /tmp/box64/build install; \
+      rm -rf /tmp/box64; \
+      apt-get purge -y cmake make gcc g++; \
+      apt-get autoremove -y --purge; \
+      apt-get clean; \
+      rm -rf /var/lib/apt/lists/*; \
+    fi; \
+    if command -v box64 > /dev/null; then box64 --version; fi
+
 COPY rootfs/ /
 
 RUN set -eux; \

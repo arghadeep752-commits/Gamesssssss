@@ -1,0 +1,108 @@
+#!/bin/bash
+# Windows program support for Cloud PC (Wine; on ARM phones through Box64).
+#   cloudpc-windows                 open Windows Explorer (installs Wine first if needed)
+#   cloudpc-windows FILE.exe        run a Windows program
+#   cloudpc-windows --install       install Wine only (add --yes to skip the pause)
+#   cloudpc-windows --run PROGRAM   run a program inside Wine (e.g. notepad)
+#   cloudpc-windows --status        print what is installed
+set -u
+
+WINE_DIR=/opt/wine
+STAMP="$WINE_DIR/.cloudpc-wine"
+export WINEPREFIX="${WINEPREFIX:-$HOME/.wine}"
+export WINEDEBUG="${WINEDEBUG:--all}"
+export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-mscoree,mshtml=}"
+ARCH="$(uname -m)"
+
+say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
+fail() { printf '\033[1;31mError:\033[0m %s\n' "$*"; [ -t 0 ] && [ "${YES:-0}" != 1 ] && read -r -p "Press Enter to close." _; exit 1; }
+
+wine_cmd() {
+  if [ "$ARCH" = "aarch64" ]; then
+    command -v box64 >/dev/null || fail "Box64 is missing from this PC system."
+    BOX64_LOG=0 BOX64_NOBANNER=1 exec box64 "$WINE_DIR/bin/wine" "$@"
+  fi
+  exec "$WINE_DIR/bin/wine" "$@"
+}
+
+latest_wine_url() {
+  # Kron4ek's portable Wine builds; the WoW64 build runs 32- and 64-bit programs
+  # without 32-bit Linux libraries.
+  local api="https://api.github.com/repos/Kron4ek/Wine-Builds/releases/latest" urls
+  urls="$(curl -fsSL --retry 3 "$api" 2>/dev/null | grep -o '"browser_download_url": *"[^"]*"' | cut -d'"' -f4)"
+  for pattern in '/wine-[0-9.]*-amd64-wow64\.tar\.xz$' '/wine-[0-9.]*-amd64\.tar\.xz$'; do
+    local u
+    u="$(printf '%s\n' "$urls" | grep -E "$pattern" | head -n 1)"
+    if [ -n "$u" ]; then echo "$u"; return 0; fi
+  done
+  echo "https://github.com/Kron4ek/Wine-Builds/releases/download/10.0/wine-10.0-amd64-wow64.tar.xz"
+}
+
+install_wine() {
+  if [ -f "$STAMP" ]; then return 0; fi
+  say "Installing Windows program support (Wine). This happens only once."
+  if [ "$ARCH" = "aarch64" ]; then
+    say "Your phone uses an ARM processor, so Box64 translates the Windows programs. They run slower than on a PC."
+  fi
+  local url tmp
+  url="${CPC_WINE_URL:-$(latest_wine_url)}"
+  tmp="$(mktemp -d)"
+  say "Downloading $(basename "$url") (about 100 MB)…"
+  curl -fL --retry 5 --progress-bar "$url" -o "$tmp/wine.tar.xz" || fail "Download failed. Check the internet connection and try again."
+  say "Unpacking…"
+  rm -rf "$WINE_DIR.new"
+  mkdir -p "$WINE_DIR.new"
+  tar -xJf "$tmp/wine.tar.xz" -C "$WINE_DIR.new" --strip-components=1 || fail "Could not unpack Wine."
+  rm -rf "$tmp" "$WINE_DIR"
+  mv "$WINE_DIR.new" "$WINE_DIR"
+  basename "$url" > "$STAMP"
+
+  say "Preparing the Windows folder (C: drive). The first time can take a few minutes…"
+  if [ "$ARCH" = "aarch64" ]; then
+    BOX64_LOG=0 BOX64_NOBANNER=1 box64 "$WINE_DIR/bin/wine" wineboot --init >/tmp/cloudpc/wineboot.log 2>&1
+  else
+    "$WINE_DIR/bin/wine" wineboot --init >/tmp/cloudpc/wineboot.log 2>&1
+  fi
+  mkdir -p "$HOME/Desktop"
+  if [ -d "$WINEPREFIX/drive_c" ] && [ ! -e "$HOME/Desktop/Windows C drive" ]; then
+    ln -s "$WINEPREFIX/drive_c" "$HOME/Desktop/Windows C drive" 2>/dev/null
+  fi
+  say "Windows program support is ready. Open any .exe file to run it."
+}
+
+case "${1:-}" in
+  --status)
+    if [ -f "$STAMP" ]; then echo "wine: $(cat "$STAMP")"; else echo "wine: not installed"; fi
+    command -v box64 >/dev/null && echo "box64: $(box64 --version 2>/dev/null | head -n 1)"
+    exit 0
+    ;;
+  --install)
+    [ "${2:-}" = "--yes" ] && YES=1
+    mkdir -p /tmp/cloudpc
+    install_wine
+    exit 0
+    ;;
+  --run)
+    shift
+    YES=1
+    mkdir -p /tmp/cloudpc
+    install_wine
+    wine_cmd "$@"
+    ;;
+esac
+
+mkdir -p /tmp/cloudpc
+if [ ! -f "$STAMP" ]; then
+  if [ -t 1 ]; then
+    install_wine
+  else
+    # Started from the desktop: show the installer in a terminal window.
+    exec xfce4-terminal --title "Windows program support" --hold -x /opt/cloudpc/bin/cloudpc-windows "$@"
+  fi
+fi
+
+if [ $# -eq 0 ]; then
+  wine_cmd explorer
+else
+  wine_cmd start /unix "$@"
+fi
