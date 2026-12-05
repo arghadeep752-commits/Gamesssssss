@@ -104,8 +104,46 @@ jobs:
           echo "https://github.com/$REPO/releases/tag/gml-cloud-v$VER" | tee logs/release-url.txt
 
       - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: apk-logs
           path: logs/
           retention-days: 14
+
+  # Optional: a commit message containing [check] also runs the app on an Android 12 emulator
+  # with a 720x1600 screen, goes through every screen and prints screenshots to the log.
+  emulator-check:
+    name: Walk through the app on an emulator
+    needs: apk
+    if: ${{ contains(github.event.head_commit.message, '[check]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Emulator walkthrough
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          arch: x86_64
+          target: default
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          disable-animations: false
+          script: bash ci/emulator_check.sh apk/app-release.apk
