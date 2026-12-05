@@ -99,6 +99,15 @@ if [ "$result" = connected ]; then
   adb shell input keyevent 4
   sleep 70
   shot 09-firefox
+
+  # Close Firefox (window close button, top right), then run a Windows
+  # program from the terminal: installs Wine on first use, like the icon.
+  adb shell input tap $((W - 42)) 42
+  sleep 6
+  adb shell input text "/opt/cloudpc/bin/cloudpc-windows%s--run%snotepad"
+  adb shell input keyevent 66
+  sleep 240
+  shot 10-windows-notepad
 fi
 
 log "collecting logs"
