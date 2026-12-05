@@ -26,6 +26,7 @@ fonts-noto-ui-core
 fonts-liberation2
 fonts-lohit-beng-bengali
 fonts-lohit-deva
+fonts-wqy-microhei
 
 # archives
 7zip

@@ -1,0 +1,10 @@
+.dart_tool/
+build/
+android/
+android_overlay/jniLibs/
+assets/desktop/desktop.html
+.flutter-plugins*
+.metadata
+pubspec.lock
+logs/
+signing/

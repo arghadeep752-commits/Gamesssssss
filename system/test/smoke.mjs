@@ -89,6 +89,40 @@ try {
   const clipBack = await waitFor(() => msgs.some((m) => m.type === 'clipboard' && m.text === 'from-pc-456'), 8000);
   record('clipboard PC -> phone', clipBack >= 0, `${clipBack} ms`);
 
+  // In-page controls: menu button, menu, special keys bar.
+  const fabBox = await page.locator('#fab').boundingBox();
+  record('menu button visible', !!fabBox, JSON.stringify(fabBox), true);
+  if (fabBox) {
+    await page.mouse.click(fabBox.x + fabBox.width / 2, fabBox.y + fabBox.height / 2);
+    await sleep(800);
+    record('menu opens', await page.evaluate(() => document.getElementById('menu').classList.contains('show')), '', true);
+    await page.screenshot({ path: `${OUT}/08-menu.png` });
+    await page.click('[data-act="keys"]');
+    await sleep(400);
+    record('special keys bar shows', await page.evaluate(() => document.getElementById('keys').classList.contains('show')), '', true);
+    await page.click('[data-act="close"]');
+    await sleep(500);
+  }
+
+  // Phone keyboard path: text typed into the hidden field, Enter from the keys bar.
+  await page.evaluate(() => window.cpc.showKeyboard());
+  await sleep(300);
+  await page.keyboard.type('echo KBD_PATH_OK > /tmp/kbd.txt');
+  await page.locator('#keys .key', { hasText: 'Enter' }).click();
+  await sleep(2000);
+  const kbdText = sh('cat /tmp/kbd.txt 2>/dev/null');
+  record('phone keyboard path reaches apps', kbdText.includes('KBD_PATH_OK'), kbdText, true);
+  await page.keyboard.type('echo backspace-test-ok-X');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type(' > /tmp/bs.txt');
+  await page.keyboard.press('Enter');
+  await sleep(2000);
+  const bsText = sh('cat /tmp/bs.txt 2>/dev/null');
+  record('backspace from phone keyboard', bsText.trim() === 'backspace-test-ok', bsText);
+  await page.screenshot({ path: `${OUT}/09-keys-bar.png` });
+  await page.evaluate(() => { window.cpc.hideKeyboard(); window.cpc.showKeys(false); });
+
   // Screen size change.
   await page.evaluate(() => window.cpc.setResolution(1600, 900));
   const resized = await waitFor(() => sh("xdpyinfo | awk '/dimensions/{print $2}'") === '1600x900', 10000, 500);

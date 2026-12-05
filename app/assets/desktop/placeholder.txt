@@ -1,0 +1,1 @@
+desktop.html is generated here by tool/ci/build_desktop_page.sh during CI builds.

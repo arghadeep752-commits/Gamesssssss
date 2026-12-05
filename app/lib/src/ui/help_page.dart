@@ -1,0 +1,141 @@
+import 'package:flutter/material.dart';
+
+import 'theme.dart';
+import 'widgets.dart';
+
+class HelpPage extends StatelessWidget {
+  const HelpPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('How to use Cloud PC')),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: const [
+            _Block(
+              icon: Icons.desktop_windows_rounded,
+              title: 'What it is',
+              lines: [
+                'A real Linux PC (Debian 13 with the XFCE desktop) running inside your phone. '
+                    'It has a Start menu, taskbar, windows, files and PC programs - no account or internet needed after setup.',
+              ],
+            ),
+            _Block(
+              icon: Icons.touch_app_rounded,
+              title: 'Touch controls',
+              rows: [
+                ['Tap', 'Left click'],
+                ['Long press', 'Right click'],
+                ['Two-finger tap', 'Right click'],
+                ['Drag', 'Select, move windows, drag files'],
+                ['Two-finger drag', 'Scroll'],
+                ['Pinch', 'Zoom (in programs that support it)'],
+              ],
+            ),
+            _Block(
+              icon: Icons.keyboard_rounded,
+              title: 'Keyboard and special keys',
+              lines: [
+                'Tap the round button on the desktop, then Keyboard. A bar with Esc, Tab, Ctrl, Alt, Shift, Win, '
+                    'arrows and F1-F12 appears above it.',
+                'Tap Ctrl (or Alt, Shift, Win) once for the next key only; tap twice to keep it held; a third tap releases it. '
+                    'Example: Ctrl, then C copies.',
+                'A Bluetooth or USB keyboard and mouse also work.',
+              ],
+            ),
+            _Block(
+              icon: Icons.content_paste_rounded,
+              title: 'Copy and paste',
+              lines: [
+                'Copy text in the PC and it is on your phone\'s clipboard too.',
+                'To paste phone text into the PC: round button > Paste from phone.',
+              ],
+            ),
+            _Block(
+              icon: Icons.storefront_rounded,
+              title: 'Install more PC software',
+              lines: [
+                'Open "App Store" on the desktop, search, tick the program and press Apply.',
+                'Or open Terminal and type:  apt update  then  apt install vlc gimp inkscape  (any Debian program).',
+              ],
+            ),
+            _Block(
+              icon: Icons.folder_shared_rounded,
+              title: 'Your phone\'s files',
+              lines: [
+                'Open "Phone Storage" on the desktop. Files saved there show up in your phone\'s gallery and file manager. '
+                    'Allow storage access when the app asks.',
+              ],
+            ),
+            _Block(
+              icon: Icons.bolt_rounded,
+              title: 'Tips for speed',
+              lines: [
+                'Close other phone apps while using the PC.',
+                'Open one big program (Firefox, Writer) at a time.',
+                'Settings > Screen size "Big" makes everything larger and lighter to draw.',
+                'Picture "Fast" helps if the screen feels slow.',
+              ],
+            ),
+            _Block(
+              icon: Icons.build_circle_rounded,
+              title: 'If something goes wrong',
+              lines: [
+                'If the PC stops by itself, Android probably closed it to free memory - start it again.',
+                'On Android 12 and newer, Android limits background processes. If the PC keeps stopping, '
+                    'turn on Developer options > "Disable child process restrictions" (where your phone has it).',
+                'If the PC does not start at all, try Settings > Compatibility mode.',
+                'Settings > Reset the PC gives you a fresh PC (files inside the PC are deleted).',
+              ],
+            ),
+          ],
+        ),
+      );
+}
+
+class _Block extends StatelessWidget {
+  const _Block({required this.icon, required this.title, this.lines = const [], this.rows = const []});
+
+  final IconData icon;
+  final String title;
+  final List<String> lines;
+  final List<List<String>> rows;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, color: CpcColors.accent),
+                  const SizedBox(width: 10),
+                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              for (final line in lines)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(line, style: const TextStyle(color: Color(0xFFC9D5EE), height: 1.45, fontSize: 14)),
+                ),
+              for (final r in rows)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 130,
+                        child: Text(r[0], style: const TextStyle(color: Color(0xFF93C5FD), fontWeight: FontWeight.w600)),
+                      ),
+                      Expanded(child: Text(r[1], style: const TextStyle(color: Color(0xFFC9D5EE)))),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+}

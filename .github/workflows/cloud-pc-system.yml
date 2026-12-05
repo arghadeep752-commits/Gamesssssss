@@ -95,7 +95,6 @@ jobs:
           set -euo pipefail
           docker create --name export cloudpc-system:$ARCH > /dev/null
           docker export export -o rootfs.tar
-          tar --delete -f rootfs.tar .dockerenv 2>/dev/null || true
           ENTRIES=$(tar -tf rootfs.tar | wc -l)
           UNPACKED=$(tar -tvf rootfs.tar | awk '{s += $3} END {printf "%d", s}')
           FILE=cloudpc-system-$ARCH.tar.zst

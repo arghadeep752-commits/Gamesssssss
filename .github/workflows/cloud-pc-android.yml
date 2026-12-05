@@ -1,0 +1,237 @@
+# Builds the Cloud PC Android app, tests it end to end on an Android
+# emulator (the app downloads, installs and boots the real PC system), and
+# publishes the APKs on the Releases page when the test passes.
+name: Cloud PC Android
+
+on:
+  push:
+    branches: [cloud-pc]
+    paths:
+      - 'app/**'
+      - 'system/rootfs/opt/novnc-cloudpc/**'
+      - '.github/workflows/cloud-pc-android.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cloud-pc-android
+  cancel-in-progress: true
+
+env:
+  REPO: ${{ github.repository }}
+  BUILD: ${{ github.run_number }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq patchelf file > /dev/null
+
+      - name: proot binaries from Termux
+        run: bash tool/ci/fetch_proot.sh android_overlay/jniLibs
+
+      - name: Desktop page
+        run: bash tool/ci/build_desktop_page.sh
+
+      - name: Generate and patch the Android project
+        run: |
+          set -o pipefail
+          mkdir -p logs
+          flutter --version | tee logs/flutter-version.txt
+          flutter create --platforms=android --org app --project-name cloudpc --no-pub . 2>&1 | tee logs/create.txt
+          rm -f test/widget_test.dart
+          python3 tool/ci/patch_android.py 2>&1 | tee logs/patch.txt
+          cat android/app/build.gradle.kts
+
+      - name: Resolve packages
+        run: flutter pub get 2>&1 | tee logs/pub-get.txt
+
+      - name: Analyze
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings > logs/analyze.txt 2>&1
+          code=$?
+          tail -n 200 logs/analyze.txt
+          exit $code
+
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          flutter test --reporter expanded 2>&1 | tee logs/test.txt
+
+      - name: Release signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p signing
+          if gh release download cloud-pc-signing --repo "$REPO" --pattern 'cloudpc-release.jks' --pattern 'signing.env' --dir signing 2>/dev/null; then
+            echo "Using the existing Cloud PC signing key"
+          else
+            echo "Creating a new Cloud PC signing key"
+            PASS=$(openssl rand -hex 24)
+            keytool -genkeypair -keystore signing/cloudpc-release.jks -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 \
+              -alias cloudpc -storepass "$PASS" -keypass "$PASS" -dname "CN=Cloud PC, O=Cloud PC, C=IN"
+            echo "CLOUDPC_STORE_PASS=$PASS" > signing/signing.env
+            gh release create cloud-pc-signing --repo "$REPO" --draft --title "cloud-pc-signing (private, do not publish)" \
+              --notes "Release signing key for Cloud PC APKs. Keep this release as a draft." \
+              signing/cloudpc-release.jks signing/signing.env
+          fi
+          source signing/signing.env
+          echo "::add-mask::$CLOUDPC_STORE_PASS"
+          cp signing/cloudpc-release.jks android/app/cloudpc-release.jks
+          printf 'storeFile=cloudpc-release.jks\nstorePassword=%s\nkeyAlias=cloudpc\nkeyPassword=%s\n' "$CLOUDPC_STORE_PASS" "$CLOUDPC_STORE_PASS" > android/key.properties
+
+      - name: Build APKs
+        run: |
+          set -o pipefail
+          flutter build apk --release --split-per-abi --target-platform android-arm64,android-x64 \
+            --build-number "$BUILD" --build-name "1.0.$BUILD" 2>&1 | tee logs/build.txt
+
+      - name: Check the APKs
+        run: |
+          set -euo pipefail
+          cd build/app/outputs/flutter-apk
+          mv app-arm64-v8a-release.apk "Cloud-PC-1.0.$BUILD-arm64-v8a.apk"
+          mv app-x86_64-release.apk "Cloud-PC-1.0.$BUILD-x86_64.apk"
+          for apk in Cloud-PC-*.apk; do
+            echo "== $apk ($(du -h "$apk" | cut -f1))"
+            unzip -l "$apk" | grep -E 'lib/.*/lib(proot|talloc|zstd|flutter|app)' | awk '{print $1, $4}'
+            unzip -l "$apk" | grep -q 'assets/flutter_assets/assets/desktop/desktop.html'
+          done
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$AAPT" ]; then
+            "$AAPT" dump badging "Cloud-PC-1.0.$BUILD-arm64-v8a.apk" | grep -E "package:|targetSdk|sdkVersion|native-code" || true
+            "$AAPT" dump xmltree "Cloud-PC-1.0.$BUILD-arm64-v8a.apk" AndroidManifest.xml | grep -iE "extractNativeLibs|usesCleartext" || true
+          fi
+          sha256sum Cloud-PC-*.apk > SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: |
+            app/build/app/outputs/flutter-apk/Cloud-PC-*.apk
+            app/build/app/outputs/flutter-apk/SHA256SUMS.txt
+          retention-days: 14
+
+      - name: Publish logs on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/$REPO/releases?per_page=100" -q '.[] | select(.name=="cloud-pc-ci-logs") | .id'); do
+            gh api -X DELETE "repos/$REPO/releases/$id" || true
+          done
+          gh release create "cloud-pc-ci-logs-$BUILD" --repo "$REPO" --draft --title cloud-pc-ci-logs \
+            --notes "Logs of failed build $BUILD" logs/*.txt || true
+
+  e2e:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+
+      - name: Wait for the PC system release
+        run: |
+          url="https://github.com/$REPO/releases/download/cloud-pc-system-v1/manifest-amd64.json"
+          for i in $(seq 1 90); do
+            if curl -sfL "$url" -o manifest.json; then cat manifest.json; exit 0; fi
+            echo "system not published yet ($i)"; sleep 30
+          done
+          echo "the PC system release never appeared"; exit 1
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run on an Android 12 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          heap-size: 512M
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          disable-animations: true
+          script: bash app/tool/ci/e2e.sh "$(ls apks/Cloud-PC-*-x86_64.apk | head -1)" e2e
+
+      - name: Upload test report
+        if: always()
+        run: |
+          cd e2e 2>/dev/null && zip -qr ../e2e-report.zip . && cd ..
+          NAME="cloud-pc-qa-e2e"
+          for id in $(gh api "repos/$REPO/releases?per_page=100" -q ".[] | select(.name==\"$NAME\") | .id"); do
+            gh api -X DELETE "repos/$REPO/releases/$id" || true
+          done
+          gh release create "$NAME-$BUILD" --repo "$REPO" --draft --title "$NAME" \
+            --notes "Android emulator end-to-end test of build $BUILD (${GITHUB_SHA::7})" \
+            e2e-report.zip apks/Cloud-PC-*.apk || true
+
+  publish:
+    needs: [build, e2e]
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+
+      - name: Publish release
+        run: |
+          set -euo pipefail
+          cd apks
+          cat > notes.md <<EOF
+          **Cloud PC 1.0 (build $BUILD)** - a full PC desktop inside your phone.
+
+          Download **Cloud-PC-1.0.$BUILD-arm64-v8a.apk** and install it (allow "Install unknown apps" if Android asks).
+          Open it and tap **Set up & start** - it downloads the PC system (about 400 MB) once, installs it and opens the desktop.
+
+          - **Cloud-PC-1.0.$BUILD-arm64-v8a.apk** - phones (Samsung Galaxy A21s and almost every phone from 2017 on)
+          - **Cloud-PC-1.0.$BUILD-x86_64.apk** - emulators and Chromebooks
+
+          Tested on an Android 12 emulator: setup, desktop, terminal, typing and Firefox.
+          EOF
+          gh release create "cloud-pc-v1.0.$BUILD" --repo "$REPO" --target "$GITHUB_SHA" --latest \
+            --title "Cloud PC 1.0 (build $BUILD) - Android APK" --notes-file notes.md Cloud-PC-*.apk SHA256SUMS.txt
