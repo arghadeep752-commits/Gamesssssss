@@ -1,0 +1,148 @@
+./AuxiliaryFiles/GameAssemblies/Assembly-CSharp.dll
+./AuxiliaryFiles/GameAssemblies/Mono.Security.dll
+./AuxiliaryFiles/GameAssemblies/System.Configuration.dll
+./AuxiliaryFiles/GameAssemblies/System.Core.dll
+./AuxiliaryFiles/GameAssemblies/System.Runtime.CompilerServices.Unsafe.dll
+./AuxiliaryFiles/GameAssemblies/System.Runtime.InteropServices.dll
+./AuxiliaryFiles/GameAssemblies/System.Xml.dll
+./AuxiliaryFiles/GameAssemblies/System.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.AIModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.AndroidJNIModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.AnimationModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.AudioModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.CoreModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.HierarchyCoreModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.IMGUIModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.InputForUIModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.InputLegacyModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.PhysicsModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.PropertiesModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.SharedInternalsModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.TextCoreFontEngineModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.TextCoreTextEngineModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.TextRenderingModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.UI.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.UIElementsModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.UIModule.dll
+./AuxiliaryFiles/GameAssemblies/UnityEngine.dll
+./AuxiliaryFiles/GameAssemblies/__Generated.dll
+./AuxiliaryFiles/GameAssemblies/mscorlib.dll
+./AuxiliaryFiles/path_id_map.json
+./ExportedProject/Assets/Material/Blue.mat
+./ExportedProject/Assets/Material/Blue.mat.meta
+./ExportedProject/Assets/Material/ContactShadow.mat
+./ExportedProject/Assets/Material/ContactShadow.mat.meta
+./ExportedProject/Assets/Material/Dark.mat
+./ExportedProject/Assets/Material/Dark.mat.meta
+./ExportedProject/Assets/Material/Door.mat
+./ExportedProject/Assets/Material/Door.mat.meta
+./ExportedProject/Assets/Material/Gray.mat
+./ExportedProject/Assets/Material/Gray.mat.meta
+./ExportedProject/Assets/Material/Ground.mat
+./ExportedProject/Assets/Material/Ground.mat.meta
+./ExportedProject/Assets/Material/Lamp.mat
+./ExportedProject/Assets/Material/Lamp.mat.meta
+./ExportedProject/Assets/Material/LightGray.mat
+./ExportedProject/Assets/Material/LightGray.mat.meta
+./ExportedProject/Assets/Material/Metal.mat
+./ExportedProject/Assets/Material/Metal.mat.meta
+./ExportedProject/Assets/Material/Orange.mat
+./ExportedProject/Assets/Material/Orange.mat.meta
+./ExportedProject/Assets/Material/Sky.mat
+./ExportedProject/Assets/Material/Sky.mat.meta
+./ExportedProject/Assets/Material/Trim.mat
+./ExportedProject/Assets/Material/Trim.mat.meta
+./ExportedProject/Assets/Material/White.mat
+./ExportedProject/Assets/Material/White.mat.meta
+./ExportedProject/Assets/Mesh/020_door_panel.asset
+./ExportedProject/Assets/Mesh/020_door_panel.asset.meta
+./ExportedProject/Assets/Mesh/021_Handle Rose.asset
+./ExportedProject/Assets/Mesh/021_Handle Rose.asset.meta
+./ExportedProject/Assets/Mesh/022_Handle Neck.asset
+./ExportedProject/Assets/Mesh/022_Handle Neck.asset.meta
+./ExportedProject/Assets/Mesh/023_Handle Lever.asset
+./ExportedProject/Assets/Mesh/023_Handle Lever.asset.meta
+./ExportedProject/Assets/Mesh/024_Handle Rose.asset
+./ExportedProject/Assets/Mesh/024_Handle Rose.asset.meta
+./ExportedProject/Assets/Mesh/025_Handle Neck.asset
+./ExportedProject/Assets/Mesh/025_Handle Neck.asset.meta
+./ExportedProject/Assets/Mesh/026_Handle Lever.asset
+./ExportedProject/Assets/Mesh/026_Handle Lever.asset.meta
+./ExportedProject/Assets/Mesh/031_Lamp Fixture.asset
+./ExportedProject/Assets/Mesh/031_Lamp Fixture.asset.meta
+./ExportedProject/Assets/Mesh/066_physics_cube.asset
+./ExportedProject/Assets/Mesh/066_physics_cube.asset.meta
+./ExportedProject/Assets/Mesh/067_contact_shadows.asset
+./ExportedProject/Assets/Mesh/067_contact_shadows.asset.meta
+./ExportedProject/Assets/Mesh/Combined Mesh (root_ scene) 2.asset
+./ExportedProject/Assets/Mesh/Combined Mesh (root_ scene) 2.asset.meta
+./ExportedProject/Assets/Mesh/Combined Mesh (root_ scene).asset
+./ExportedProject/Assets/Mesh/Combined Mesh (root_ scene).asset.meta
+./ExportedProject/Assets/Plugins/System.Runtime.CompilerServices.Unsafe.dll
+./ExportedProject/Assets/Plugins/System.Runtime.CompilerServices.Unsafe.dll.meta
+./ExportedProject/Assets/Plugins/UnityEngine.UI.dll
+./ExportedProject/Assets/Plugins/UnityEngine.UI.dll.meta
+./ExportedProject/Assets/Plugins/__Generated.dll
+./ExportedProject/Assets/Plugins/__Generated.dll.meta
+./ExportedProject/Assets/Scenes/Prototype.unity
+./ExportedProject/Assets/Scenes/Prototype.unity.meta
+./ExportedProject/Assets/Scenes/Prototype/Lighting.lighting
+./ExportedProject/Assets/Scenes/Prototype/Lighting.lighting.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/Door.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/Door.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/FloatingJoystick.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/FloatingJoystick.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/GameRoot.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/GameRoot.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/GameSettings.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/GameSettings.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/Hud.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/Hud.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/Interactable.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/Interactable.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/PlayerController.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/PlayerController.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/PlayerInteractor.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/PlayerInteractor.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/ProtoAudio.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/ProtoAudio.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/RaycastArea.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/RaycastArea.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/SafeArea.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/SafeArea.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/TouchButton.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/TouchButton.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/TouchLookArea.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/TouchLookArea.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/TouchState.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/TouchState.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/UISprites.cs
+./ExportedProject/Assets/Scripts/Assembly-CSharp/GridProto/UISprites.cs.meta
+./ExportedProject/Assets/Scripts/Assembly-CSharp/Properties/AssemblyInfo.cs
+./ExportedProject/Assets/Shader/GridProto_ContactShadow.shader
+./ExportedProject/Assets/Shader/GridProto_ContactShadow.shader.meta
+./ExportedProject/Assets/Texture2D/contact_shadow.png
+./ExportedProject/Assets/Texture2D/contact_shadow.png.meta
+./ExportedProject/Assets/Texture2D/grid_albedo.png
+./ExportedProject/Assets/Texture2D/grid_albedo.png.meta
+./ExportedProject/Assets/Texture2D/grid_normal.png
+./ExportedProject/Assets/Texture2D/grid_normal.png.meta
+./ExportedProject/Packages/manifest.json
+./ExportedProject/ProjectSettings/AudioManager.asset
+./ExportedProject/ProjectSettings/DelayedCallManager.asset
+./ExportedProject/ProjectSettings/DynamicsManager.asset
+./ExportedProject/ProjectSettings/EditorBuildSettings.asset
+./ExportedProject/ProjectSettings/EditorSettings.asset
+./ExportedProject/ProjectSettings/GraphicsSettings.asset
+./ExportedProject/ProjectSettings/InputManager.asset
+./ExportedProject/ProjectSettings/MultiplayerManager.asset
+./ExportedProject/ProjectSettings/NavMeshAreas.asset
+./ExportedProject/ProjectSettings/Physics2DSettings.asset
+./ExportedProject/ProjectSettings/ProjectSettings.asset
+./ExportedProject/ProjectSettings/ProjectVersion.txt
+./ExportedProject/ProjectSettings/QualitySettings.asset
+./ExportedProject/ProjectSettings/RuntimeInitializeOnLoadManager.asset
+./ExportedProject/ProjectSettings/StreamingManager.asset
+./ExportedProject/ProjectSettings/TagManager.asset
+./ExportedProject/ProjectSettings/TimeManager.asset
+./ExportedProject/ProjectSettings/VFXManager.asset

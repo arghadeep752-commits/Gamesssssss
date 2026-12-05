@@ -1,0 +1,26 @@
+2808 ./Assets/Mesh/020_door_panel.glb
+2820 ./Assets/Mesh/021_Handle Rose.glb
+2820 ./Assets/Mesh/022_Handle Neck.glb
+2820 ./Assets/Mesh/023_Handle Lever.glb
+2820 ./Assets/Mesh/024_Handle Rose.glb
+2820 ./Assets/Mesh/025_Handle Neck.glb
+2820 ./Assets/Mesh/026_Handle Lever.glb
+2816 ./Assets/Mesh/031_Lamp Fixture.glb
+2808 ./Assets/Mesh/066_physics_cube.glb
+20728 ./Assets/Mesh/067_contact_shadows.glb
+37364 ./Assets/Mesh/Capsule.glb
+5084 ./Assets/Mesh/Combined Mesh (root_ scene) 2.glb
+231756 ./Assets/Mesh/Combined Mesh (root_ scene).glb
+2816 ./Assets/Mesh/Cube.glb
+6932 ./Assets/Mesh/Cylinder.glb
+2496 ./Assets/Mesh/Icosphere.glb
+8232 ./Assets/Mesh/Plane.glb
+1424 ./Assets/Mesh/Quad.glb
+35004 ./Assets/Mesh/Sphere.glb
+1412 ./Assets/Mesh/icosahedron.glb
+7708 ./Assets/Mesh/pCylinder1.glb
+8244 ./Assets/Mesh/pPlane1.glb
+26936 ./Assets/Mesh/pSphere1.glb
+25104 ./Assets/Mesh/polySurface2.glb
+1052 ./Assets/Mesh/pyramid.glb
+1172328 ./Assets/SceneHierarchyObject/Prototype.glb

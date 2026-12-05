@@ -1,0 +1,31 @@
+                       _   _____  _                       
+    /\                | | |  __ \(_)                      
+   /  \   ___ ___  ___| |_| |__) |_ _ __  _ __   ___ _ __ 
+  / /\ \ / __/ __|/ _ \ __|  _  /| | '_ \| '_ \ / _ \ '__|
+ / ____ \\__ \__ \  __/ |_| | \ \| | |_) | |_) |  __/ |   
+/_/    \_\___/___/\___|\__|_|  \_\_| .__/| .__/ \___|_|   
+                                   | |   | |              
+                                   |_|   |_|              
+
+In a moment, a line will appear: "Now listening on:" followed by a url.
+Open that url in any web browser to access the AssetRipper user interface.
+
+warn: Microsoft.AspNetCore.Server.Kestrel[0]
+      Overriding address(es) 'http://127.0.0.1:47811'. Binding to endpoints defined via IConfiguration and/or UseKestrel() instead.
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://unix:/tmp/tmp.Lf6nWV0QmC/engine.sock
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Production
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: /home/runner/work/Gamesssssss/Gamesssssss/work/runtime-test
+Failed to launch web browser for: http://unix:/tmp/tmp.Lf6nWV0QmC/engine.sock
+System.ComponentModel.Win32Exception (2): An error occurred trying to start process 'xdg-open' with working directory '/home/runner/work/Gamesssssss/Gamesssssss/work/runtime-test'. No such file or directory
+   at System.Diagnostics.Process.ForkAndExecProcess(ProcessStartInfo, String, String[], String[], String, Boolean, UInt32, UInt32, UInt32[], Int32&, Int32&, Int32&, Boolean, Boolean) + 0x358
+   at System.Diagnostics.Process.StartCore(ProcessStartInfo) + 0x2b8
+   at System.Diagnostics.Process.Start(ProcessStartInfo) + 0x3c
+   at AssetRipper.GUI.Web.WebApplicationLauncher.OpenUrl(String) + 0x38
+
+info: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...
