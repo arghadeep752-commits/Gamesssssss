@@ -1,0 +1,31 @@
+# Nice-to-have apps. A package missing from Debian is skipped with a warning
+# instead of failing the build.
+
+# office
+libreoffice-writer
+libreoffice-calc
+libreoffice-impress
+libreoffice-gtk3
+
+# everyday apps
+xfce4-taskmanager
+xfce4-screenshooter
+thunar-archive-plugin
+xarchiver
+galculator
+geany
+mtpaint
+synaptic
+
+# looks
+greybird-gtk-theme
+elementary-xfce-icon-theme
+
+# more fonts: Hindi, Bengali and other Indian scripts, office-compatible fonts
+fonts-noto-ui-core
+fonts-liberation2
+fonts-lohit-beng-bengali
+fonts-lohit-deva
+
+# archives
+7zip

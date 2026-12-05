@@ -1,0 +1,40 @@
+WELCOME TO CLOUD PC
+===================
+
+This is a real Linux PC (Debian 13 with the XFCE desktop) running inside
+your phone. Everything is already set up.
+
+TOUCH CONTROLS
+  Tap ......................... left click
+  Long press .................. right click
+  Two-finger tap .............. right click
+  Drag with one finger ........ move / select / drag windows
+  Two-finger drag ............. scroll
+  Pinch ....................... zoom (Ctrl + scroll)
+
+  The round button on the screen opens the Cloud PC menu: keyboard,
+  special keys (Esc, Tab, Ctrl, Alt, arrows, F-keys), copy & paste
+  between phone and PC, screen size, and shut down.
+
+APPS THAT COME WITH IT
+  Firefox (web browser), Files, Terminal, Writer / Calc / Impress
+  (LibreOffice office suite), Text Editor, Code Editor, Paint,
+  Calculator, App Store.
+  Open them from the desktop icons or the Start button.
+
+INSTALL MORE PC SOFTWARE
+  Open "App Store", search for a program, mark it and press Apply.
+  Or open Terminal and type:
+      apt update
+      apt install vlc gimp inkscape blender
+  Thousands of Linux programs are available this way.
+
+YOUR PHONE'S FILES
+  Open "Phone Storage" on the desktop (or /sdcard in Files).
+  Files you save there are visible in your phone's gallery and
+  file manager. (Allow storage access when the app asks.)
+
+TIPS
+  * Close apps you are not using - your phone's memory is shared.
+  * Settings -> Screen size in the app changes how big things look.
+  * Your files and installed apps are kept when you shut the PC down.

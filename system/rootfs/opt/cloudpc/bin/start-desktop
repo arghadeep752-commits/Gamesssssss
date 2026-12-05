@@ -1,0 +1,143 @@
+#!/bin/bash
+# Starts the Cloud PC desktop: TigerVNC X server, the XFCE session and the
+# noVNC web client. The Android app runs this inside proot; CI runs it in
+# Docker. Settings come from environment variables:
+#   CPC_WIDTH, CPC_HEIGHT  desktop size in pixels          (default 1280x720)
+#   CPC_PASSWORD           VNC password, max 8 characters  (empty = none)
+#   CPC_TZ                 timezone, e.g. Asia/Kolkata
+#   CPC_DPI                font DPI                        (default 96)
+#   CPC_WEB_PORT           noVNC web port                  (default 6080)
+#   CPC_VNC_PORT           VNC port                        (default 5901)
+#   CPC_BIND               address for the web client      (default 127.0.0.1)
+set -u
+
+W="${CPC_WIDTH:-1280}"
+H="${CPC_HEIGHT:-720}"
+DPI="${CPC_DPI:-96}"
+WEB_PORT="${CPC_WEB_PORT:-6080}"
+VNC_PORT="${CPC_VNC_PORT:-5901}"
+BIND="${CPC_BIND:-127.0.0.1}"
+LOGDIR=/tmp/cloudpc
+
+log() { echo "[cloudpc] $(date '+%H:%M:%S') $*"; }
+
+export HOME="${HOME:-/root}"
+export USER="${USER:-root}"
+export LOGNAME="$USER"
+export SHELL=/bin/bash
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export LANG="${LANG:-C.UTF-8}"
+export DISPLAY=:1
+export XDG_RUNTIME_DIR="/tmp/runtime-$USER"
+export XDG_CONFIG_DIRS=/etc/xdg
+export XDG_DATA_DIRS=/usr/local/share:/usr/share
+export XDG_SESSION_TYPE=x11
+export XDG_CURRENT_DESKTOP=XFCE
+export XDG_SESSION_DESKTOP=xfce
+export DESKTOP_SESSION=xfce
+# Accessibility bus, portals and GPU paths are not available inside proot.
+export NO_AT_BRIDGE=1
+export GTK_USE_PORTAL=0
+export LIBGL_ALWAYS_SOFTWARE=1
+# Firefox: its sandboxes clash with proot's syscall tracing on Android.
+export MOZ_DISABLE_CONTENT_SANDBOX=1
+export MOZ_DISABLE_GMP_SANDBOX=1
+export MOZ_DISABLE_RDD_SANDBOX=1
+export MOZ_DISABLE_SOCKET_PROCESS_SANDBOX=1
+export MOZ_DISABLE_UTILITY_SANDBOX=1
+export MOZ_DISABLE_GPU_SANDBOX=1
+export MOZ_DISABLE_VR_SANDBOX=1
+export MOZ_ENABLE_WAYLAND=0
+# LibreOffice: no Java, plain X11 rendering.
+export SAL_USE_VCLPLUGIN=gtk3
+
+mkdir -p "$LOGDIR" "$XDG_RUNTIME_DIR"
+chmod 700 "$XDG_RUNTIME_DIR"
+chmod 1777 /tmp 2>/dev/null
+
+# Timezone of the phone.
+if [ -n "${CPC_TZ:-}" ] && [ -f "/usr/share/zoneinfo/$CPC_TZ" ]; then
+  ln -sf "/usr/share/zoneinfo/$CPC_TZ" /etc/localtime 2>/dev/null
+  echo "$CPC_TZ" > /etc/timezone 2>/dev/null
+  export TZ="$CPC_TZ"
+fi
+
+# D-Bus needs a machine id.
+if [ ! -s /etc/machine-id ]; then
+  dbus-uuidgen > /etc/machine-id 2>/dev/null || cat /proc/sys/kernel/random/uuid | tr -d '-' > /etc/machine-id
+fi
+mkdir -p /var/lib/dbus
+[ -e /var/lib/dbus/machine-id ] || ln -sf /etc/machine-id /var/lib/dbus/machine-id 2>/dev/null
+
+# Leftovers from a previous run.
+pkill -x Xvnc 2>/dev/null
+pkill -f "websockify.*$WEB_PORT" 2>/dev/null
+rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
+mkdir -p /tmp/.X11-unix /tmp/.ICE-unix
+chmod 1777 /tmp/.X11-unix /tmp/.ICE-unix 2>/dev/null
+
+SECURITY=(-SecurityTypes None)
+if [ -n "${CPC_PASSWORD:-}" ]; then
+  mkdir -p "$HOME/.vnc"
+  printf '%s\n' "$CPC_PASSWORD" | vncpasswd -f > "$HOME/.vnc/passwd"
+  chmod 600 "$HOME/.vnc/passwd"
+  SECURITY=(-SecurityTypes VncAuth -rfbauth "$HOME/.vnc/passwd")
+fi
+
+PIDS=()
+cleanup() {
+  log "stopping"
+  for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null; done
+  pkill -P $$ 2>/dev/null
+  exit 0
+}
+trap cleanup TERM INT HUP
+
+log "starting X server ${W}x${H}"
+Xvnc :1 -geometry "${W}x${H}" -depth 24 -dpi "$DPI" "${SECURITY[@]}" \
+  -rfbport "$VNC_PORT" -localhost -AlwaysShared -ac -nolisten tcp \
+  -desktop "Cloud PC" > "$LOGDIR/xvnc.log" 2>&1 &
+XVNC_PID=$!
+PIDS+=("$XVNC_PID")
+
+for _ in $(seq 1 240); do
+  [ -S /tmp/.X11-unix/X1 ] && break
+  if ! kill -0 "$XVNC_PID" 2>/dev/null; then
+    log "X server failed to start:"
+    cat "$LOGDIR/xvnc.log"
+    exit 1
+  fi
+  sleep 0.25
+done
+if [ ! -S /tmp/.X11-unix/X1 ]; then
+  log "X server did not create its socket"
+  cat "$LOGDIR/xvnc.log"
+  exit 1
+fi
+xset s off -dpms 2>/dev/null
+
+log "starting desktop session"
+(
+  fails=0
+  while true; do
+    started=$(date +%s)
+    dbus-launch --exit-with-session /opt/cloudpc/bin/cloudpc-session >> "$LOGDIR/session.log" 2>&1
+    if [ $(( $(date +%s) - started )) -lt 10 ]; then fails=$((fails + 1)); else fails=0; fi
+    if [ "$fails" -ge 10 ]; then log "desktop session keeps crashing; see $LOGDIR/session.log"; sleep 30; fails=0; fi
+    log "desktop session ended, restarting it"
+    sleep 1
+  done
+) &
+PIDS+=("$!")
+
+log "starting web client on $BIND:$WEB_PORT"
+websockify --web /opt/novnc "$BIND:$WEB_PORT" "127.0.0.1:$VNC_PORT" > "$LOGDIR/websockify.log" 2>&1 &
+WS_PID=$!
+PIDS+=("$WS_PID")
+
+log "ready"
+wait -n "$XVNC_PID" "$WS_PID"
+code=$?
+log "a core service stopped (exit $code); shutting down"
+tail -n 30 "$LOGDIR/xvnc.log" "$LOGDIR/websockify.log" 2>/dev/null
+cleanup

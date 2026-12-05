@@ -1,0 +1,52 @@
+# Packages the Cloud PC desktop cannot work without. One per line.
+
+# base tools
+ca-certificates
+curl
+wget
+sudo
+tzdata
+procps
+psmisc
+less
+file
+nano
+htop
+unzip
+zip
+xz-utils
+zstd
+git
+python3
+
+# X server, VNC and the web client bridge
+dbus-x11
+x11-xserver-utils
+x11-utils
+xdotool
+xclip
+tigervnc-standalone-server
+tigervnc-tools
+python3-websockify
+
+# XFCE desktop
+xfce4-session
+xfwm4
+xfce4-panel
+xfdesktop4
+xfce4-settings
+xfconf
+thunar
+xfce4-terminal
+xfce4-whiskermenu-plugin
+xfce4-appfinder
+mousepad
+ristretto
+adwaita-icon-theme
+
+# web browser
+firefox-esr
+
+# fonts
+fonts-dejavu-core
+fonts-noto-color-emoji

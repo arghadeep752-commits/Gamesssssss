@@ -1,0 +1,88 @@
+#!/bin/bash
+# Runs once while the system image is built (see ../../../Dockerfile).
+set -eux
+
+# --- Background services we do not want in a phone desktop --------------
+# Autostart entries would start accessibility buses, keyrings, polkit agents
+# and similar helpers that only add processes (Android limits those).
+rm -f /etc/xdg/autostart/*.desktop
+
+# --- apt and dpkg inside proot -------------------------------------------
+# proot fakes root; apt must not try to switch to the _apt user.
+echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/01cloudpc-sandbox
+echo 'force-unsafe-io' > /etc/dpkg/dpkg.cfg.d/01cloudpc-unsafe-io
+
+# --- identity -------------------------------------------------------------
+echo cloud-pc > /etc/hostname
+: > /etc/machine-id
+mkdir -p /sdcard /opt/cloudpc/share/desktop
+
+# --- desktop shortcuts -----------------------------------------------------
+launcher() { # file name, title, command, icon, [comment]
+  local f="/opt/cloudpc/share/desktop/$1.desktop"
+  cat > "$f" <<EOF
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=$2
+Comment=${5:-}
+Exec=$3
+Icon=$4
+Terminal=false
+StartupNotify=true
+EOF
+  chmod 0755 "$f"
+}
+have() { command -v "$1" >/dev/null 2>&1; }
+
+launcher firefox "Firefox" "firefox-esr %u" firefox-esr "Browse the web"
+launcher files "Files" "thunar" org.xfce.thunar "Your files and the phone's storage"
+launcher terminal "Terminal" "xfce4-terminal" org.xfce.terminal "Command line (install apps with: apt install NAME)"
+have libreoffice && launcher writer "Writer" "libreoffice --writer" libreoffice-writer "Documents (Word-compatible)"
+have libreoffice && launcher calc "Calc" "libreoffice --calc" libreoffice-calc "Spreadsheets (Excel-compatible)"
+have libreoffice && launcher impress "Impress" "libreoffice --impress" libreoffice-impress "Presentations (PowerPoint-compatible)"
+launcher editor "Text Editor" "mousepad" org.xfce.mousepad "Edit text files"
+have synaptic && launcher appstore "App Store" "synaptic" synaptic "Install more PC software"
+have mtpaint && launcher paint "Paint" "mtpaint" mtpaint "Draw and edit pictures"
+have geany && launcher code "Code Editor" "geany" geany "Write code"
+cp /opt/cloudpc/share/Welcome.txt /opt/cloudpc/share/desktop/Welcome.txt
+
+# Start menu favourites and the same launchers for the menu search.
+mkdir -p /usr/local/share/applications
+
+# --- Firefox ---------------------------------------------------------------
+FFDIR=/usr/lib/firefox-esr
+if [ -d "$FFDIR" ]; then
+  mkdir -p "$FFDIR/defaults/pref" "$FFDIR/distribution" /etc/firefox/policies
+  cp /opt/cloudpc/share/firefox-prefs.js "$FFDIR/defaults/pref/cloudpc.js"
+  cp /opt/cloudpc/share/firefox-policies.json "$FFDIR/distribution/policies.json"
+  cp /opt/cloudpc/share/firefox-policies.json /etc/firefox/policies/policies.json
+fi
+
+# --- default apps -------------------------------------------------------------
+if [ -x /usr/bin/firefox-esr ]; then
+  update-alternatives --set x-www-browser /usr/bin/firefox-esr || true
+fi
+
+# --- shell ----------------------------------------------------------------------
+cat >> /root/.bashrc <<'EOF'
+
+# Cloud PC (interactive shells only)
+if [[ $- == *i* ]]; then
+  PS1='\[\e[1;36m\]\u@cloud-pc\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]\$ '
+  alias ll='ls -alF --color=auto'
+  if [ -z "${CPC_WELCOMED:-}" ]; then
+    export CPC_WELCOMED=1
+    echo "Welcome to Cloud PC. Install more software with:  apt update && apt install NAME"
+  fi
+fi
+EOF
+
+# --- make the image smaller ----------------------------------------------------
+rm -rf /usr/share/doc/* /usr/share/man/* /usr/share/info/* /usr/share/lintian /usr/share/linda \
+       /var/cache/debconf/*-old /var/lib/apt/lists/* /var/log/*.log /var/log/apt/* || true
+find /usr/share/locale -mindepth 1 -maxdepth 1 -type d \
+     ! -name 'en' ! -name 'en_*' ! -name 'hi' ! -name 'bn' -exec rm -rf {} + || true
+find /usr/share/help -mindepth 1 -maxdepth 1 -type d ! -name 'C' -exec rm -rf {} + 2>/dev/null || true
+
+echo "cloudpc image ready"

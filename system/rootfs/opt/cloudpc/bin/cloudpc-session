@@ -1,0 +1,21 @@
+#!/bin/bash
+# The XFCE session as Cloud PC runs it (started by start-desktop under
+# dbus-launch). Extra per-user setup happens here so a fresh home works.
+mkdir -p "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads" "$HOME/Pictures" \
+         "$HOME/.config" "$HOME/.local/share"
+
+# First run for this home: copy the default desktop shortcuts.
+if [ ! -e "$HOME/.config/cloudpc-home-ready" ]; then
+  if [ -d /opt/cloudpc/share/desktop ]; then
+    cp -a /opt/cloudpc/share/desktop/. "$HOME/Desktop/" 2>/dev/null
+    chmod +x "$HOME"/Desktop/*.desktop 2>/dev/null
+  fi
+  touch "$HOME/.config/cloudpc-home-ready"
+fi
+
+# The phone's storage, when the app shares it, appears at /sdcard.
+if [ -d /sdcard ] && [ ! -e "$HOME/Desktop/Phone Storage" ]; then
+  ln -s /sdcard "$HOME/Desktop/Phone Storage" 2>/dev/null
+fi
+
+exec xfce4-session

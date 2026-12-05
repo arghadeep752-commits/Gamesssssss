@@ -1,0 +1,142 @@
+// Smoke test for the Cloud PC system image, run by CI against a container
+// started from the image with --network host. It drives the same
+// cloudpc.html page the Android app shows, through the same window.cpc API.
+import { chromium } from 'playwright';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+
+const OUT = process.env.OUT || 'qa';
+const PASS = process.env.CPC_PASSWORD || 'cpctest1';
+const BASE = process.env.BASE || 'http://127.0.0.1:6080';
+const CONTAINER = process.env.CONTAINER || 'cpc';
+
+fs.mkdirSync(OUT, { recursive: true });
+const results = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function record(name, ok, detail = '', critical = false) {
+  results.push({ name, ok: !!ok, detail: String(detail), critical });
+  console.log(`${ok ? 'PASS' : critical ? 'FAIL' : 'WARN'}  ${name}  ${String(detail).slice(0, 300)}`);
+}
+
+function sh(cmd, timeout = 60000) {
+  try {
+    return execFileSync('docker', ['exec', '-e', 'DISPLAY=:1', CONTAINER, 'bash', '-c', cmd],
+      { encoding: 'utf8', timeout }).trim();
+  } catch (e) {
+    return `ERR ${(e.stdout || '').trim()} ${(e.stderr || '').trim()}`.trim();
+  }
+}
+
+async function waitFor(fn, ms, step = 500) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await fn()) return Date.now() - t0;
+    await sleep(step);
+  }
+  return -1;
+}
+
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+const msgs = [];
+await page.exposeFunction('__cpcPost', (m) => { try { msgs.push(JSON.parse(m)); } catch (e) { msgs.push({ raw: m }); } });
+await page.addInitScript(() => { window.CloudPC = { postMessage: (m) => window.__cpcPost(m) }; });
+page.on('console', (m) => console.log('[page]', m.type(), m.text()));
+page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+
+try {
+  await page.goto(`${BASE}/cloudpc.html#password=${PASS}&w=1280&h=720&quality=6`);
+  const connectMs = await waitFor(() => msgs.some((m) => m.type === 'status' && m.state === 'connected'), 120000);
+  record('desktop connects through cloudpc.html', connectMs >= 0, `${connectMs} ms`, true);
+
+  const panelMs = await waitFor(() => sh('pgrep -x xfce4-panel >/dev/null && pgrep -x xfdesktop >/dev/null && echo yes') === 'yes', 90000, 1000);
+  record('taskbar and desktop running', panelMs >= 0, `${panelMs} ms`, true);
+  await sleep(12000);
+  await page.screenshot({ path: `${OUT}/01-desktop.png` });
+  record('window manager running', sh('pgrep -x xfwm4 >/dev/null && echo yes') === 'yes', '', true);
+  record('desktop icon layout', true, sh('cat /root/.config/xfce4/desktop/icons.screen*.yaml /root/.config/xfce4/desktop/icons.screen*.rc 2>/dev/null | head -60'));
+  record('desktop files', true, sh('ls -la /root/Desktop'));
+
+  // Tap the first desktop icon like a user would (single-click launch).
+  await page.mouse.click(48, 52);
+  await sleep(15000);
+  await page.screenshot({ path: `${OUT}/02-icon-click.png` });
+  const winList = sh("for w in $(xdotool search --onlyvisible --name . 2>/dev/null); do xdotool getwindowname $w; done | sort -u | head -40");
+  record('windows after tapping first icon', true, winList.replace(/\n/g, ' | '));
+  sh('pkill -x synaptic; pkill -x mousepad; pkill -f "libreoffice"; true');
+
+  // Keyboard: open a terminal and type into it through the page API.
+  sh('setsid xfce4-terminal >/dev/null 2>&1 < /dev/null &');
+  const termMs = await waitFor(() => /^\d+/.test(sh('xdotool search --onlyvisible --class xfce4-terminal | head -1')), 30000, 1000);
+  record('terminal opens', termMs >= 0, `${termMs} ms`, true);
+  await sleep(2500);
+  await page.evaluate(() => window.cpc.type('echo CPC_TYPED_OK > /tmp/typed.txt\n'));
+  await sleep(2500);
+  const typed = sh('cat /tmp/typed.txt 2>/dev/null');
+  record('typing reaches apps', typed.includes('CPC_TYPED_OK'), typed, true);
+  await page.evaluate(() => window.cpc.type('l', ['Control_L']));
+  await page.evaluate(() => window.cpc.type('echo hello from cloud pc: नमस्ते\n'));
+  await sleep(1500);
+  await page.screenshot({ path: `${OUT}/03-terminal.png` });
+
+  // Clipboard both ways.
+  await page.evaluate(() => window.cpc.paste('cpc-clip-123'));
+  await sleep(1500);
+  const clip = sh('timeout 5 xclip -o -selection clipboard 2>/dev/null');
+  record('clipboard phone -> PC', clip === 'cpc-clip-123', clip, true);
+  sh("printf 'from-pc-456' | timeout 5 xclip -selection clipboard -loops 3 >/dev/null 2>&1 &");
+  const clipBack = await waitFor(() => msgs.some((m) => m.type === 'clipboard' && m.text === 'from-pc-456'), 8000);
+  record('clipboard PC -> phone', clipBack >= 0, `${clipBack} ms`);
+
+  // Screen size change.
+  await page.evaluate(() => window.cpc.setResolution(1600, 900));
+  const resized = await waitFor(() => sh("xdpyinfo | awk '/dimensions/{print $2}'") === '1600x900', 10000, 500);
+  record('screen size change', resized >= 0, sh("xdpyinfo | awk '/dimensions/{print $2}'"), true);
+  await sleep(2500);
+  await page.screenshot({ path: `${OUT}/04-resized.png` });
+  await page.evaluate(() => window.cpc.setResolution(1280, 720));
+  await sleep(2500);
+  sh('pkill -x xfce4-terminal; true');
+
+  // Firefox.
+  sh('setsid firefox-esr https://example.com > /tmp/cloudpc/firefox.log 2>&1 < /dev/null &');
+  const ffMs = await waitFor(() => /^\d+/.test(sh('xdotool search --onlyvisible --class firefox | head -1')), 90000, 2000);
+  record('firefox opens', ffMs >= 0, `${ffMs} ms`, true);
+  await sleep(20000);
+  await page.screenshot({ path: `${OUT}/05-firefox.png` });
+  record('firefox processes', true, sh('pgrep -c -f firefox-esr'));
+  sh('pkill -f firefox-esr; true');
+  await sleep(3000);
+
+  // LibreOffice Writer.
+  if (sh('command -v libreoffice') !== '' && !sh('command -v libreoffice').startsWith('ERR')) {
+    sh('setsid libreoffice --writer > /tmp/cloudpc/lo.log 2>&1 < /dev/null &');
+    const loMs = await waitFor(() => /^\d+/.test(sh("xdotool search --onlyvisible --name 'LibreOffice Writer' | head -1")), 120000, 2000);
+    record('libreoffice writer opens', loMs >= 0, `${loMs} ms`);
+    await sleep(8000);
+    await page.screenshot({ path: `${OUT}/06-writer.png` });
+    sh('pkill -f soffice; true');
+  }
+
+  // Start menu.
+  await sleep(2000);
+  await page.mouse.click(40, 700);
+  await sleep(3000);
+  await page.screenshot({ path: `${OUT}/07-start-menu.png` });
+  await page.keyboard.press('Escape');
+
+  record('process count (desktop idle)', true, sh('ps -e --no-headers | wc -l'));
+  record('process list', true, sh('ps -eo comm --no-headers | sort | uniq -c | sort -rn | head -40').replace(/\n/g, ' | '));
+  record('memory used', true, sh("free -m | awk '/Mem:/{print $3\" MB used of \"$2}'"));
+  record('disk used', true, sh('du -sh --exclude=/proc --exclude=/sys / 2>/dev/null | cut -f1'));
+} catch (e) {
+  record('test crashed', false, e.stack || String(e), true);
+  try { await page.screenshot({ path: `${OUT}/99-crash.png` }); } catch (_) { /* ignore */ }
+}
+
+fs.writeFileSync(`${OUT}/results.json`, JSON.stringify({ results, pageMessages: msgs.slice(-80) }, null, 2));
+await browser.close();
+const critical = results.filter((r) => r.critical && !r.ok);
+console.log(`\n${results.filter((r) => r.ok).length}/${results.length} checks passed, ${critical.length} critical failures`);
+process.exit(critical.length ? 1 : 0);

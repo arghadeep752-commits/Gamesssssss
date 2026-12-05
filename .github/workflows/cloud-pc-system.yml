@@ -1,0 +1,136 @@
+# Builds the Cloud PC system (Debian + XFCE desktop) for arm64 phones and
+# amd64 emulators, smoke-tests the desktop in Docker, and publishes the
+# filesystem archives the app downloads on first start.
+name: Cloud PC System
+
+on:
+  push:
+    branches: [cloud-pc]
+    paths:
+      - 'system/**'
+      - '.github/workflows/cloud-pc-system.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cloud-pc-system
+  cancel-in-progress: true
+
+env:
+  REPO: ${{ github.repository }}
+  SYSTEM_TAG: cloud-pc-system-v1
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      ARCH: ${{ matrix.arch }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+
+      - name: Build the system image
+        run: |
+          set -o pipefail
+          mkdir -p qa
+          docker build --progress=plain -t cloudpc-system:$ARCH system 2>&1 | tee qa/build.log
+          grep -h 'CPC-WARN' qa/build.log | sort -u | tee qa/build-warnings.txt || true
+
+      - name: Start the desktop
+        run: |
+          docker run -d --name cpc --network host --shm-size 1g \
+            -e CPC_PASSWORD=cpctest1 -e CPC_WIDTH=1280 -e CPC_HEIGHT=720 -e CPC_TZ=Asia/Kolkata \
+            cloudpc-system:$ARCH
+          for i in $(seq 1 120); do
+            if curl -sf http://127.0.0.1:6080/cloudpc.html > /dev/null; then echo "web client up after ${i}s"; break; fi
+            sleep 1
+          done
+          docker logs cpc
+
+      - name: Smoke test
+        id: smoke
+        run: |
+          set -o pipefail
+          cd system/test
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.55.0 > /dev/null
+          npx playwright install --with-deps chromium > /dev/null
+          OUT=$GITHUB_WORKSPACE/qa node smoke.mjs 2>&1 | tee $GITHUB_WORKSPACE/qa/smoke.log
+
+      - name: Collect logs
+        if: always()
+        run: |
+          docker exec cpc bash -c 'for f in /tmp/cloudpc/*.log; do echo "===== $f"; tail -n 200 "$f"; done' > qa/desktop-logs.txt 2>&1 || true
+          docker logs cpc > qa/container.log 2>&1 || true
+          docker exec cpc bash -c 'dpkg-query -W -f="\${Installed-Size}\t\${Package}\n" | sort -rn | head -60' > qa/biggest-packages.txt 2>&1 || true
+
+      - name: Upload QA report
+        if: always()
+        run: |
+          cd qa && zip -qr ../qa-system-$ARCH.zip . && cd ..
+          NAME="cloud-pc-qa-system-$ARCH"
+          for id in $(gh api "repos/$REPO/releases?per_page=100" -q ".[] | select(.name==\"$NAME\") | .id"); do
+            gh api -X DELETE "repos/$REPO/releases/$id" || true
+          done
+          gh release create "$NAME-${{ github.run_number }}" --repo "$REPO" --draft --title "$NAME" \
+            --notes "System smoke test for $ARCH from ${GITHUB_SHA::7}" qa-system-$ARCH.zip || true
+
+      - name: Export the filesystem
+        run: |
+          set -euo pipefail
+          docker create --name export cloudpc-system:$ARCH > /dev/null
+          docker export export -o rootfs.tar
+          tar --delete -f rootfs.tar .dockerenv 2>/dev/null || true
+          ENTRIES=$(tar -tf rootfs.tar | wc -l)
+          UNPACKED=$(tar -tvf rootfs.tar | awk '{s += $3} END {printf "%d", s}')
+          FILE=cloudpc-system-$ARCH.tar.zst
+          zstd -T0 -19 -q rootfs.tar -o "$FILE"
+          rm rootfs.tar
+          SIZE=$(stat -c %s "$FILE")
+          SHA=$(sha256sum "$FILE" | cut -d' ' -f1)
+          cat > manifest-$ARCH.json <<EOF
+          {
+            "version": 1,
+            "arch": "$ARCH",
+            "file": "$FILE",
+            "size": $SIZE,
+            "sha256": "$SHA",
+            "unpackedBytes": $UNPACKED,
+            "entries": $ENTRIES,
+            "commit": "${GITHUB_SHA::7}",
+            "built": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+          cat manifest-$ARCH.json
+          ls -la "$FILE"
+
+      - name: Publish the system archive
+        if: steps.smoke.outcome == 'success'
+        run: |
+          set -euo pipefail
+          if ! gh release view "$SYSTEM_TAG" --repo "$REPO" > /dev/null 2>&1; then
+            gh release create "$SYSTEM_TAG" --repo "$REPO" --prerelease --latest=false \
+              --title "Cloud PC system v1 (downloaded by the app - do not delete)" \
+              --notes "PC system files the Cloud PC app downloads and installs on first start. Not an app - install the Cloud PC APK instead." \
+              || sleep 10
+          fi
+          for i in 1 2 3 4 5; do
+            gh release upload "$SYSTEM_TAG" --repo "$REPO" --clobber cloudpc-system-$ARCH.tar.zst && break
+            echo "upload failed, retrying"; sleep 15
+          done
+          gh release upload "$SYSTEM_TAG" --repo "$REPO" --clobber manifest-$ARCH.json
