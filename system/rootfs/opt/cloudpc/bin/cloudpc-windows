@@ -17,15 +17,26 @@ ARCH="$(uname -m)"
 say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 fail() { printf '\033[1;31mError:\033[0m %s\n' "$*"; [ -t 0 ] && [ "${YES:-0}" != 1 ] && read -r -p "Press Enter to close." _; exit 1; }
 
+# The 64-bit Wine binary (classic builds have wine64, WoW64 builds only wine).
+wine_bin() {
+  if [ -x "$WINE_DIR/bin/wine64" ]; then echo "$WINE_DIR/bin/wine64"; else echo "$WINE_DIR/bin/wine"; fi
+}
+
 wine_cmd() {
   if [ "$ARCH" = "aarch64" ]; then
     command -v box64 >/dev/null || fail "Box64 is missing from this PC system."
-    BOX64_LOG=0 BOX64_NOBANNER=1 exec box64 "$WINE_DIR/bin/wine" "$@"
+    BOX64_LOG=0 BOX64_NOBANNER=1 exec box64 "$(wine_bin)" "$@"
   fi
-  exec "$WINE_DIR/bin/wine" "$@"
+  exec "$(wine_bin)" "$@"
 }
 
 latest_wine_url() {
+  if [ "$ARCH" = "aarch64" ]; then
+    # Under Box64 the classic 64-bit Wine 10.0 build works; newer and WoW64
+    # builds crash or hang there (tested in CI). 64-bit Windows programs only.
+    echo "https://github.com/Kron4ek/Wine-Builds/releases/download/10.0/wine-10.0-amd64.tar.xz"
+    return 0
+  fi
   # Kron4ek's portable Wine builds; the WoW64 build runs 32- and 64-bit programs
   # without 32-bit Linux libraries.
   local api="https://api.github.com/repos/Kron4ek/Wine-Builds/releases/latest" urls
@@ -42,7 +53,7 @@ install_wine() {
   if [ -f "$STAMP" ]; then return 0; fi
   say "Installing Windows program support (Wine). This happens only once."
   if [ "$ARCH" = "aarch64" ]; then
-    say "Your phone uses an ARM processor, so Box64 translates the Windows programs. They run slower than on a PC."
+    say "Your phone uses an ARM processor, so Box64 translates Windows programs. 64-bit programs work; they run slower than on a PC, and 32-bit-only programs are not supported yet."
   fi
   local url tmp
   url="${CPC_WINE_URL:-$(latest_wine_url)}"
@@ -59,9 +70,9 @@ install_wine() {
 
   say "Preparing the Windows folder (C: drive). The first time can take a few minutes…"
   if [ "$ARCH" = "aarch64" ]; then
-    BOX64_LOG=0 BOX64_NOBANNER=1 box64 "$WINE_DIR/bin/wine" wineboot --init >/tmp/cloudpc/wineboot.log 2>&1
+    BOX64_LOG=0 BOX64_NOBANNER=1 box64 "$(wine_bin)" wineboot --init >/tmp/cloudpc/wineboot.log 2>&1
   else
-    "$WINE_DIR/bin/wine" wineboot --init >/tmp/cloudpc/wineboot.log 2>&1
+    "$(wine_bin)" wineboot --init >/tmp/cloudpc/wineboot.log 2>&1
   fi
   mkdir -p "$HOME/Desktop"
   if [ -d "$WINEPREFIX/drive_c" ] && [ ! -e "$HOME/Desktop/Windows C drive" ]; then

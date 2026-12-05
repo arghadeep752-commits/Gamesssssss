@@ -60,6 +60,16 @@ class HelpPage extends StatelessWidget {
               ],
             ),
             _Block(
+              icon: Icons.apps_rounded,
+              title: 'Windows programs (beta)',
+              lines: [
+                'Open "Windows Apps" on the desktop. The first time, it installs Windows support (Wine, about 100 MB).',
+                'Then open any .exe file - for example from Phone Storage > Download.',
+                'Phones use ARM processors, so Windows programs are translated by Box64: 64-bit programs work but run slowly, '
+                    'and 32-bit-only programs are not supported yet. Small tools work best; big programs and games will not.',
+              ],
+            ),
+            _Block(
               icon: Icons.folder_shared_rounded,
               title: 'Your phone\'s files',
               lines: [

@@ -29,6 +29,12 @@ INSTALL MORE PC SOFTWARE
       apt install vlc gimp inkscape blender
   Thousands of Linux programs are available this way.
 
+WINDOWS PROGRAMS (BETA)
+  Open "Windows Apps" on the desktop. The first time it installs Wine
+  (about 100 MB). Then open any .exe file. On phones, 64-bit Windows
+  programs run through Box64 (slowly); 32-bit-only programs are not
+  supported yet.
+
 YOUR PHONE'S FILES
   Open "Phone Storage" on the desktop (or /sdcard in Files).
   Files you save there are visible in your phone's gallery and

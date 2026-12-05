@@ -268,6 +268,7 @@ class _HomePageState extends State<HomePage> {
           AppChip(icon: Icons.code_rounded, label: 'Code editor', color: Color(0xFFA78BFA)),
           AppChip(icon: Icons.brush_rounded, label: 'Paint', color: Color(0xFFF472B6)),
           AppChip(icon: Icons.storefront_rounded, label: 'App Store', color: Color(0xFF22D3EE)),
+          AppChip(icon: Icons.apps_rounded, label: 'Windows apps (beta)', color: Color(0xFF38BDF8)),
         ],
       );
 
