@@ -83,7 +83,7 @@ if (keystoreFile.exists()) {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            keepDebugSymbols += setOf("**/libproot.so", "**/libproot-loader.so", "**/libproot-loader32.so", "**/libtalloc.so")
+            keepDebugSymbols += setOf("**/libproot.so", "**/libproot-loader.so", "**/libproot-loader32.so", "**/libtalloc.so", "**/libandroid-shmem.so")
         }
     }
 
@@ -141,7 +141,7 @@ def patch_sources():
         die("android_overlay/jniLibs is missing - run tool/ci/fetch_proot.sh first")
     copy_tree(jni_src, os.path.join(MAIN, "jniLibs"))
     for abi in ("arm64-v8a", "x86_64"):
-        for lib in ("libproot.so", "libproot-loader.so", "libtalloc.so"):
+        for lib in ("libproot.so", "libproot-loader.so", "libtalloc.so", "libandroid-shmem.so"):
             if not os.path.exists(os.path.join(MAIN, "jniLibs", abi, lib)):
                 die(f"missing jniLibs/{abi}/{lib}")
     print("copied manifest, Kotlin sources, resources and jniLibs")

@@ -6,6 +6,7 @@
 #   libproot-loader.so   proot's loader (PROOT_LOADER)
 #   libproot-loader32.so 32-bit loader (PROOT_LOADER_32), when present
 #   libtalloc.so         talloc, renamed from libtalloc.so.2
+#   libandroid-shmem.so  System V shared memory on Android (proot needs it)
 set -euo pipefail
 
 OUT="${1:-android_overlay/jniLibs}"
@@ -16,7 +17,7 @@ for pair in "aarch64:arm64-v8a" "x86_64:x86_64"; do
   abi="${pair##*:}"
   work="$(mktemp -d)"
   curl -fsSL --retry 5 "$REPO/dists/stable/main/binary-$tarch/Packages" -o "$work/Packages"
-  for pkg in proot libtalloc; do
+  for pkg in proot libtalloc libandroid-shmem; do
     file="$(awk -v p="$pkg" '$1=="Package:"{cur=$2} $1=="Filename:" && cur==p {print $2; exit}' "$work/Packages")"
     version="$(awk -v p="$pkg" '$1=="Package:"{cur=$2} $1=="Version:" && cur==p {print $2; exit}' "$work/Packages")"
     if [ -z "$file" ]; then echo "package $pkg not found for $tarch" >&2; exit 1; fi
@@ -33,10 +34,19 @@ for pair in "aarch64:arm64-v8a" "x86_64:x86_64"; do
     cp -L "$usr/libexec/proot/loader32" "$OUT/$abi/libproot-loader32.so"
   fi
   cp -L "$usr/lib/libtalloc.so.2" "$OUT/$abi/libtalloc.so"
+  cp -L "$usr/lib/libandroid-shmem.so" "$OUT/$abi/libandroid-shmem.so"
 
   patchelf --set-soname libtalloc.so "$OUT/$abi/libtalloc.so"
   patchelf --replace-needed libtalloc.so.2 libtalloc.so "$OUT/$abi/libproot.so"
   patchelf --remove-rpath "$OUT/$abi/libproot.so" || true
+  patchelf --remove-rpath "$OUT/$abi/libandroid-shmem.so" || true
+  # Everything proot needs must be in this folder or part of Android itself.
+  for lib in $(readelf -d "$OUT/$abi/libproot.so" "$OUT/$abi/libandroid-shmem.so" "$OUT/$abi/libtalloc.so" | awk -F'[][]' '/NEEDED/{print $2}' | sort -u); do
+    case "$lib" in
+      libc.so|libdl.so|libm.so|liblog.so|libandroid.so) ;;
+      *) [ -f "$OUT/$abi/$lib" ] || { echo "missing dependency $lib for $abi" >&2; exit 1; } ;;
+    esac
+  done
   chmod 0755 "$OUT/$abi"/*.so
 
   echo "--- $abi"

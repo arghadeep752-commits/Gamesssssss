@@ -14,7 +14,7 @@ work="$(mktemp -d)"
 curl -fsSL --retry 5 "https://github.com/novnc/noVNC/archive/refs/tags/v${NOVNC_VERSION}.tar.gz" \
   | tar -xz -C "$work" --strip-components=1
 cp "$SRC/cloudpc.js" "$work/cloudpc.js"
-(cd "$work" && npx --yes esbuild@0.25 cloudpc.js --bundle --format=iife --target=es2020 --minify --outfile=bundle.js)
+(cd "$work" && npx --yes esbuild@0.25 cloudpc.js --bundle --format=esm --target=es2022 --minify --outfile=bundle.js)
 
 python3 - "$SRC" "$work/bundle.js" "$OUT" <<'EOF'
 import sys
@@ -27,7 +27,7 @@ script = '<script type="module" src="cloudpc.js"></script>'
 for needle in (link, script, "<!--CPC_CONFIG-->"):
     assert needle in html, f"missing {needle!r} in cloudpc.html"
 html = html.replace(link, "<style>\n" + css + "\n</style>").replace("<!--CPC_INLINE_CSS-->", "")
-html = html.replace(script, "<script>\n" + js + "\n</script>")
+html = html.replace(script, '<script type="module">\n' + js + "\n</script>")
 open(out, "w", encoding="utf-8").write(html)
 print(f"wrote {out} ({len(html) // 1024} KB)")
 EOF
