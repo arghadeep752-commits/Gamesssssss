@@ -131,7 +131,7 @@ log "starting desktop session"
 PIDS+=("$!")
 
 log "starting web client on $BIND:$WEB_PORT"
-websockify --libserver --web /opt/novnc "$BIND:$WEB_PORT" "127.0.0.1:$VNC_PORT" > "$LOGDIR/websockify.log" 2>&1 &
+websockify --web /opt/novnc "$BIND:$WEB_PORT" "127.0.0.1:$VNC_PORT" > "$LOGDIR/websockify.log" 2>&1 &
 WS_PID=$!
 PIDS+=("$WS_PID")
 
