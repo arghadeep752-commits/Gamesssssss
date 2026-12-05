@@ -77,7 +77,7 @@ class Downloader {
           throw HttpException('Server answered ${response.statusCode}', uri: target);
         }
 
-        final total = expectedSize > 0 ? expectedSize : have + max(0, response.contentLength);
+        final int total = expectedSize > 0 ? expectedSize : have + max<int>(0, response.contentLength);
         final watch = Stopwatch()..start();
         var windowStart = have;
         var lastReport = 0;
