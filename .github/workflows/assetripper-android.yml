@@ -181,7 +181,7 @@ jobs:
           # test a copy, so files written during the test never end up in the APK
           rm -rf work/runtime-test && cp -a work/runtime work/runtime-test
           bash ci/test_runtime.sh work/runtime-test work/android_seccomp_sim ci/android_allowed_arm64.txt \
-            work/assetripper/AssetRipper.GUI.Free logs/test work/il2cpp-sample 2>&1 | tee logs/test-output.txt
+            work/assetripper/AssetRipper.GUI.Free logs/test work/il2cpp-sample work/viewer-kit 2>&1 | tee logs/test-output.txt
           code=${PIPESTATUS[0]}
           cat logs/test/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null
           exit $code
@@ -207,6 +207,14 @@ jobs:
           path: |
             work/runtime.zip
             work/runtime.version
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: viewer-kit
+          path: work/viewer-kit/
+          if-no-files-found: ignore
           retention-days: 7
 
       - uses: actions/upload-artifact@v4

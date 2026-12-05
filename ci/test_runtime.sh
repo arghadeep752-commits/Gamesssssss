@@ -2,7 +2,7 @@
 # Exercise the packaged runtime under an Android-like seccomp filter on an ARM64
 # Linux runner, so problems show up in CI instead of on the phone.
 #
-# Usage: test_runtime.sh <runtime-dir> <seccomp-sim> <allowed.txt> <unpatched-binary> <logs-dir> [<il2cpp-sample-dir>]
+# Usage: test_runtime.sh <runtime-dir> <seccomp-sim> <allowed.txt> <unpatched-binary> <logs-dir> [<il2cpp-sample-dir>] [<viewer-kit-dir>]
 #
 #  1. negative control: the original, unpatched binary must die with SIGSYS
 #     under the filter (proves the simulator behaves like Android);
@@ -22,6 +22,7 @@ ALLOWED="$(realpath "$3")"
 ORIG="$(realpath "$4")"
 LOGS="$(realpath -m "$5")"
 SAMPLE2="${6:+$(realpath -m "$6")}"
+KIT="${7:+$(realpath -m "$7")}"
 mkdir -p "$LOGS"
 WORK="$(mktemp -d)"
 mkdir -p "$WORK/home" "$WORK/tmp" "$WORK/sample"
@@ -291,6 +292,23 @@ else
       first=$(grep -rl --include='*.cs' -E 'class [A-Za-z]+ : MonoBehaviour' "$WORK/out-il2cpp-project" 2>/dev/null | head -n 1)
       [ -n "$first" ] && head -c 3000 "$first" > "$LOGS/il2cpp-script-sample.cs"
       grep -h "ProjectVersion\|m_EditorVersion" -r "$WORK/out-il2cpp-project" --include=ProjectVersion.txt 2>/dev/null | head -n 2 > "$LOGS/il2cpp-project-version.txt"
+      # Level preview: the same game exported as primary content -> one GLB per scene.
+      code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 1200 \
+        --data-urlencode "Path=$WORK/out-il2cpp-primary" -d CreateSubfolder=false "$base/Export/PrimaryContent")
+      (cd "$WORK/out-il2cpp-primary" 2>/dev/null && find . -type f -name '*.glb' -printf '%s %p\n' | sort -k2) > "$LOGS/il2cpp-glb.txt"
+      (cd "$WORK/out-il2cpp-primary" 2>/dev/null && find . -type f | sort) > "$LOGS/export-il2cpp-primary.txt"
+      nglb=$(wc -l < "$LOGS/il2cpp-glb.txt")
+      note "- POST /Export/PrimaryContent -> HTTP $code, $nglb GLB files (scenes and models)"
+      for js in babylon.js babylonjs.loaders.min.js; do
+        sz=$(curl -fsS "$base/js/$js" -o "$WORK/$js" -w '%{size_download}' 2>/dev/null || echo 0)
+        note "- /js/$js served by the engine: $sz bytes"
+      done
+      if [ -n "$KIT" ]; then
+        mkdir -p "$KIT/glb"
+        cp "$WORK"/babylon.js "$WORK"/babylonjs.loaders.min.js "$KIT/" 2>/dev/null
+        (cd "$WORK/out-il2cpp-primary" && find . -type f -name '*.glb' -size -40M -print0 | xargs -0 -r -I{} cp --parents {} "$KIT/glb/")
+        cp "$LOGS/il2cpp-glb.txt" "$KIT/" 2>/dev/null
+      fi
     else
       note "- :warning: POST /LoadFolder -> HTTP $code, but nothing was loaded"
     fi
