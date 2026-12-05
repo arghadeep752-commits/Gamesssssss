@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- "Install and play": installs the game the user opened, with Android's own confirmation -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="false"
@@ -53,6 +55,10 @@
 
         <service
             android:name=".ServerService"
+            android:exported="false" />
+
+        <receiver
+            android:name=".InstallResultReceiver"
             android:exported="false" />
 
         <!-- read-only sharing of exported ZIPs (only files the user explicitly shares) -->

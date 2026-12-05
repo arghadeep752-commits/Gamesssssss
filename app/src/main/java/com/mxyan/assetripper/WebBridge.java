@@ -17,6 +17,12 @@ final class WebBridge {
         this.act = act;
     }
 
+    /** The 3D viewer's close button. */
+    @JavascriptInterface
+    public void closeViewer() {
+        act.closeViewer();
+    }
+
     /** Asynchronous request; the answer comes back through window.__arResolve(id, value). */
     @JavascriptInterface
     public void request(final String id, final String action, final String arg) {
@@ -48,6 +54,11 @@ final class WebBridge {
     @JavascriptInterface
     public void openExport() {
         act.runOnUiThread(() -> act.showExportSheet());
+    }
+
+    @JavascriptInterface
+    public void openPlay() {
+        act.runOnUiThread(() -> act.showPlaySheet());
     }
 
     @JavascriptInterface

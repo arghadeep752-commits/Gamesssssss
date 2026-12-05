@@ -17,6 +17,23 @@ Asset Digger is an Android app that runs the **AssetRipper** engine (the Linux A
    (a README inside names the game's Unity version), or export a folder / assets only.
    Everything goes to *Internal storage/AssetDigger/Exports*.
 
+### Play & 3D preview
+
+The **Play** tab (bottom bar) has two kinds of preview:
+
+- **Play the original game** — opens the installed game, or installs it from the APK / XAPK / APKS
+  you opened (Android's own installer asks you to confirm; XAPK OBB data is placed when the phone
+  allows it). This is the real game, exactly as published.
+- **Walk through the levels** — every scene of the game in 3D, inside the app: *Orbit* around the
+  whole level, *Fly* freely, or *Walk* on foot with a touch joystick (floors, steps and walls are
+  respected). *Browse the 3D models* opens characters, props and meshes the same way. The level
+  geometry and textures come from the game files; game scripts, enemies and effects don't run in
+  the preview. The viewer uses the Babylon.js copy built into the engine, so it works offline.
+
+The extracted Unity project itself cannot run on a phone (the Unity editor is desktop-only).
+
+Every finished ZIP also has **Save to Downloads**, which copies it to *Download/AssetDigger*.
+
 ### The game check (Mono vs IL2CPP)
 
 The Export sheet first says what the game is:
@@ -95,7 +112,9 @@ Android's seccomp filter:
   bundles and export;
 - Il2CppDumper must build, and produce a real method map for an actual IL2CPP game (the repo
   owner's own Unity 6 build) — both on the build machine and under the seccomp filter;
-- an IL2CPP game APK must load and export through the engine;
+- an IL2CPP game APK must load and export through the engine, including one GLB per scene;
+- the in-app 3D viewer must load that real level in headless Chrome and pass its self-test
+  (render, walk with floor-following and wall stops, fly);
 - the engine must answer on a **private Unix socket with no TCP port**.
 
 Then it builds and signs the APK. Logs are pushed to the `assetripper-android-ci` branch.

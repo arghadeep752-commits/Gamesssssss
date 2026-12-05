@@ -284,6 +284,14 @@ jobs:
             echo "KEY_ALIAS=assetripper"
           } >> "$GITHUB_ENV"
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: viewer-kit
+          path: work/viewer-kit
+
+      - name: Test the 3D level viewer on a real exported level (headless Chrome)
+        run: bash ci/test_viewer.sh work/viewer-kit logs/viewer
+
       - name: Test the engine proxy (token gate + Unix-socket tunnel)
         run: |
           set -euo pipefail
@@ -330,6 +338,8 @@ jobs:
           - Open \`.apk\`, \`.xapk\`, \`.apks\`, \`.obb\`, asset bundles, folders, or an installed game
           - Browse and preview textures, audio, models and text
           - **Export → Unity project as ZIP**: one file to unzip and open in Unity Hub (README inside)
+          - **Play tab**: play the original game (opens it, or installs it from the APK/XAPK) and walk through its levels in 3D
+          - **Save to Downloads** for every ZIP
           - **Game check**: tells you if a game is Mono (real C# source) or IL2CPP (empty script stubs)
           - **Include the game's own code files** (libil2cpp.so, global-metadata.dat, APKs) with checksums
           - **IL2CPP method map** (Il2CppDumper): names + addresses of every method, searchable on the phone, for IDA / Ghidra

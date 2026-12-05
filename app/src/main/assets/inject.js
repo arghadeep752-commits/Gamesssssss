@@ -273,8 +273,9 @@
     var loaded = !!document.querySelector('a[href^="/Bundles/View"]');
     var box;
     if (loaded) {
-      box = card('ar-android-home', 'Game opened', 'Browse the files below, or export everything in one tap.');
+      box = card('ar-android-home', 'Game opened', 'Browse the files below, export everything in one tap, or play it.');
       box.appendChild(button('Unity project (ZIP)', 'btn-primary', function () { B.exportZip('UnityProject'); }));
+      box.appendChild(button('Play & 3D preview', 'btn-success', function () { B.openPlay(); }));
       box.appendChild(button('More export options', 'btn-secondary', function () { B.openExport(); }));
     } else {
       box = card('ar-android-home', 'Open a game to get started',

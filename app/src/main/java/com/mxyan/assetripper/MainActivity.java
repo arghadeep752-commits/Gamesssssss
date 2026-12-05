@@ -46,6 +46,7 @@ import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -114,6 +115,10 @@ public class MainActivity extends Activity implements ServerController.Listener 
     private boolean actionRunning;
     private GameFormat.Result loadedFormat;
     private String loadedFormatPath;
+    /** GLB files the 3D viewer may load, by id (served under /__ad/glb/<id>/). */
+    private final java.util.concurrent.ConcurrentHashMap<String, File> viewerFiles =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicInteger viewerSeq = new java.util.concurrent.atomic.AtomicInteger();
 
     private final Runnable busyTicker = new Runnable() {
         @Override
@@ -409,6 +414,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
         nav.setPadding(Util.dp(this, 6), Util.dp(this, 6), Util.dp(this, 6), Util.dp(this, 8));
         nav.addView(navItem(R.drawable.ic_home, "Home", v -> openPage("")), navLp());
         nav.addView(navItem(R.drawable.ic_folder_open, "Open", v -> showOpenSheet()), navLp());
+        nav.addView(navItem(R.drawable.ic_gamepad, "Play", v -> showPlaySheet()), navLp());
         nav.addView(navItem(R.drawable.ic_archive, "Export", v -> showExportSheet()), navLp());
         nav.addView(navItem(R.drawable.ic_more_horiz, "More", v -> showMoreSheet()), navLp());
         wrap.addView(nav);
@@ -689,7 +695,16 @@ public class MainActivity extends Activity implements ServerController.Listener 
             if (isFinishing()) {
                 return;
             }
-            final GameFormat.Result fmt = loaded ? detectFormat() : GameFormat.UNKNOWN_RESULT;
+            if (loaded) {
+                withFormat(fmt -> showExportSheetWith(true, fmt));
+            } else {
+                showExportSheetWith(false, GameFormat.UNKNOWN_RESULT);
+            }
+        });
+    }
+
+    private void showExportSheetWith(final boolean loaded, final GameFormat.Result fmt) {
+        {
             final boolean il2cpp = fmt.kind == GameFormat.Kind.IL2CPP;
             // Checkbox state for "include the game's own code files"; read when an export runs.
             final boolean[] includeCode = {false};
@@ -729,7 +744,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 s.action(R.drawable.ic_folder_open, Ui.ACCENT, "Open a game", null, true, this::showOpenSheet);
             }
             s.show();
-        });
+        }
     }
 
     private String mapActionSub(GameFormat.Result fmt) {
@@ -902,8 +917,11 @@ public class MainActivity extends Activity implements ServerController.Listener 
         runServerAction("LoadFolder", "Path=" + formValue(p), "Opening " + name, () -> {
             setGameName(name);
             setGamePath(p);
-            loadedFormat = null;
-            loadedFormatPath = null;
+            synchronized (this) {
+                loadedFormat = null;
+                loadedFormatPath = null;
+            }
+            prewarmFormat();
             addRecent(p, name);
             if (server.isRunning()) {
                 loadEngine(server.baseUrl());
@@ -955,21 +973,53 @@ public class MainActivity extends Activity implements ServerController.Listener 
         prefs().edit().putString("gamePath", path == null ? "" : path).apply();
     }
 
+    interface FormatCallback {
+        void onFormat(GameFormat.Result fmt);
+    }
+
     /**
-     * Inspects the loaded game (Mono / IL2CPP, Unity version, where its code files are). Cached
-     * per game path, because a scan reads the whole folder / archive.
+     * Runs {@code cb} on the UI thread with the game check (Mono / IL2CPP, Unity version, where the
+     * code files are). The scan reads the whole folder / archive, so the first time it runs on a
+     * worker thread; after that the cached result is used.
      */
-    private GameFormat.Result detectFormat() {
-        String p = gamePath();
-        if (p == null) {
-            return GameFormat.UNKNOWN_RESULT;
+    private void withFormat(final FormatCallback cb) {
+        final String p = gamePath();
+        GameFormat.Result cached = cachedFormat(p);
+        if (p == null || cached != null) {
+            cb.onFormat(cached != null ? cached : GameFormat.UNKNOWN_RESULT);
+            return;
         }
-        if (loadedFormat != null && p.equals(loadedFormatPath)) {
-            return loadedFormat;
+        Toast.makeText(this, "Checking the game…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            final GameFormat.Result r = computeFormat(p);
+            runOnUiThread(() -> {
+                if (!isFinishing()) {
+                    cb.onFormat(r);
+                }
+            });
+        }, "game-check").start();
+    }
+
+    /** Starts the game check in the background right after a game opens. */
+    private void prewarmFormat() {
+        final String p = gamePath();
+        if (p == null || cachedFormat(p) != null) {
+            return;
         }
-        loadedFormat = GameFormat.inspect(this, p);
-        loadedFormatPath = p;
-        return loadedFormat;
+        new Thread(() -> computeFormat(p), "game-check").start();
+    }
+
+    private synchronized GameFormat.Result cachedFormat(String p) {
+        return loadedFormat != null && p != null && p.equals(loadedFormatPath) ? loadedFormat : null;
+    }
+
+    private GameFormat.Result computeFormat(String p) {
+        GameFormat.Result r = GameFormat.inspect(this, p);
+        synchronized (this) {
+            loadedFormat = r;
+            loadedFormatPath = p;
+        }
+        return r;
     }
 
     private List<String[]> recents() {
@@ -1053,7 +1103,11 @@ public class MainActivity extends Activity implements ServerController.Listener 
             return;
         }
         final boolean project = "UnityProject".equals(kind);
-        final GameFormat.Result fmt = detectFormat();
+        withFormat(fmt -> exportZipWith(kind, includeCode, project, fmt));
+    }
+
+    private void exportZipWith(final String kind, final boolean includeCode, final boolean project,
+            final GameFormat.Result fmt) {
         // Before a Unity-project export of an IL2CPP game, make sure the user knows the scripts
         // will be empty — so they aren't surprised after waiting for a long export.
         if (project && fmt.kind == GameFormat.Kind.IL2CPP) {
@@ -1309,6 +1363,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
                     + "source isn't in there (no tool can recover it). All the assets are fine.");
         }
         s.view(Ui.space(this, 6));
+        s.action(R.drawable.ic_download, "Save to Downloads", "Copies it to Download/AssetDigger", () -> saveToDownloads(zip));
         s.action(R.drawable.ic_share, "Share ZIP", "Send it to Drive, Telegram or a computer", () -> shareFile(zip));
         s.action(R.drawable.ic_folder_open, "Open file manager", null, this::openFileManager);
         s.action(R.drawable.ic_copy, "Copy path", null, () -> copyText(zip.getAbsolutePath()));
@@ -1321,6 +1376,378 @@ public class MainActivity extends Activity implements ServerController.Listener 
                     + rootName + "\" folder. Details are in README_ASSET_DIGGER.txt inside the ZIP.");
         }
         s.show();
+    }
+
+    // ------------------------------------------------------------------ play & 3D preview
+
+    /** The "Play" tab: play the real game, or walk through its levels in 3D. */
+    void showPlaySheet() {
+        if (!server.isRunning()) {
+            Toast.makeText(this, "The engine is not running yet", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        checkLoaded(loaded -> {
+            if (isFinishing()) {
+                return;
+            }
+            if (!loaded) {
+                new Sheet(this, "Play & preview", "Open a game first")
+                        .note("Open a game (installed or from a file). Then you can play the original game and walk "
+                                + "through its levels in 3D right here.")
+                        .action(R.drawable.ic_folder_open, Ui.ACCENT, "Open a game", null, true, this::showOpenSheet)
+                        .show();
+                return;
+            }
+            withFormat(this::showPlaySheetWith);
+        });
+    }
+
+    private void showPlaySheetWith(final GameFormat.Result fmt) {
+        {
+            final String path = gamePath();
+            final String pkg = GameLauncher.packageName(this, fmt, path);
+            final boolean installed = GameLauncher.isInstalled(this, pkg);
+            final boolean installable = !GameLauncher.installableApks(path).isEmpty();
+            Sheet s = new Sheet(this, "Play & preview", gameName());
+            s.section("The real game");
+            if (installed) {
+                s.action(R.drawable.ic_gamepad, Ui.ACCENT, "Play the original game",
+                        "Opens " + GameLauncher.appLabel(this, pkg), true, () -> {
+                            if (!GameLauncher.launch(this, pkg)) {
+                                Toast.makeText(this, "This game can't be opened directly", Toast.LENGTH_LONG).show();
+                            }
+                        });
+            } else if (installable) {
+                s.action(R.drawable.ic_download, Ui.ACCENT, "Install and play",
+                        "Installs the game from this file (Android asks you to confirm)", true, () -> installGame(path));
+            } else {
+                s.note("This game isn't installed on the phone and the opened item has no APK, so it can't be played "
+                        + "from here.");
+            }
+            s.section("3D preview");
+            s.action(R.drawable.ic_cube, Ui.TEAL, "Walk through the levels",
+                    "Every scene in 3D — orbit, fly, or walk with touch controls", true, () -> openPreview(true));
+            s.action(R.drawable.ic_image, Ui.TEAL, "Browse the 3D models", "Characters, props and meshes", true,
+                    () -> openPreview(false));
+            s.note("The exported Unity project itself can't run on a phone (the Unity editor is desktop-only). "
+                    + "The 3D preview shows the levels and models from the game files; game scripts, enemies and "
+                    + "effects don't run in it. For real gameplay use \"Play the original game\".");
+            s.show();
+        }
+    }
+
+    private void installGame(String path) {
+        final List<GameFormat.Item> apks = GameLauncher.installableApks(path);
+        if (apks.isEmpty()) {
+            Toast.makeText(this, "No APK to install was found in this file", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!GameLauncher.canInstall(this)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Allow installing apps")
+                    .setMessage("To install the game, allow Asset Digger to install apps on the next screen, then "
+                            + "come back and tap \"Install and play\" again.")
+                    .setPositiveButton("Open settings", (d, w) -> GameLauncher.openInstallPermission(this))
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            return;
+        }
+        if (actionRunning) {
+            Toast.makeText(this, "Still busy with the previous task", Toast.LENGTH_LONG).show();
+            return;
+        }
+        final List<GameFormat.Item> obbs = GameLauncher.bundledObbs(path);
+        long total = 0;
+        for (GameFormat.Item it : apks) {
+            total += Math.max(0, it.size);
+        }
+        final long ftotal = total;
+        actionRunning = true;
+        busyFromNative = true;
+        zipPhase = true;
+        showBusy("Installing the game", "Handing the APK" + (apks.size() > 1 ? "s" : "") + " to Android's installer…");
+        busyFromNative = true;
+        zipPhase = true;
+        setBusyProgress(0);
+        new Thread(() -> {
+            String error = null;
+            int placed = 0;
+            try {
+                if (!obbs.isEmpty()) {
+                    runOnUiThread(() -> busyLive = "Placing the game's OBB data…");
+                    placed = GameLauncher.placeObbs(obbs);
+                }
+                GameLauncher.install(this, apks, bytes -> runOnUiThread(() -> {
+                    if (ftotal > 0) {
+                        setBusyProgress((int) Math.min(1000, bytes * 1000 / ftotal));
+                    }
+                    busyLive = Util.formatSize(bytes) + (ftotal > 0 ? " / " + Util.formatSize(ftotal) : "");
+                }));
+            } catch (Exception e) {
+                error = e.getMessage() != null ? e.getMessage() : e.toString();
+            }
+            final String fe = error;
+            final int fplaced = placed;
+            runOnUiThread(() -> {
+                actionRunning = false;
+                busyFromNative = false;
+                zipPhase = false;
+                hideBusy();
+                if (isFinishing()) {
+                    return;
+                }
+                if (fe != null) {
+                    new AlertDialog.Builder(this).setTitle("Install failed").setMessage(fe)
+                            .setPositiveButton("Close", null).show();
+                } else if (!obbs.isEmpty() && fplaced < obbs.size()) {
+                    new AlertDialog.Builder(this).setTitle("One more step")
+                            .setMessage("Android is installing the game. Its OBB data could not be copied automatically "
+                                    + "on this phone: copy the Android/obb folder from the XAPK into Internal storage "
+                                    + "with a file manager before playing.")
+                            .setPositiveButton("OK", null).show();
+                }
+            });
+        }, "install-game").start();
+    }
+
+    private File previewDir() {
+        return new File(getFilesDir(), "preview");
+    }
+
+    private static String previewKey(String path) {
+        File f = new File(path);
+        return path + "|" + f.length() + "|" + f.lastModified();
+    }
+
+    /** Opens the level / model list, preparing the 3D export once per game. */
+    private void openPreview(final boolean levels) {
+        final String path = gamePath();
+        if (path == null) {
+            Toast.makeText(this, "Open a game first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String key = previewKey(path);
+        File root = previewDir();
+        File out = new File(root, "export");
+        File keyFile = new File(root, "key.txt");
+        if (keyFile.isFile() && key.equals(Util.readText(keyFile).trim()) && out.isDirectory()) {
+            showPreviewList(out, levels);
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Prepare the 3D preview?")
+                .setMessage("Asset Digger exports this game's 3D content once into its own storage. Big games can take "
+                        + "a few minutes. After that the preview opens instantly.")
+                .setPositiveButton("Prepare", (d, w) -> runPreviewExport(key, levels))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void runPreviewExport(final String key, final boolean levels) {
+        final File root = previewDir();
+        Util.deleteRecursive(root);
+        //noinspection ResultOfMethodCallIgnored
+        root.mkdirs();
+        final File out = new File(root, "export");
+        runServerAction("Export/PrimaryContent",
+                "Path=" + formValue(out.getAbsolutePath()) + "&CreateSubfolder=false", "Preparing the 3D preview", () -> {
+                    // keep only the 3D files (each GLB carries its own textures); the rest is not needed here
+                    new Thread(() -> {
+                        pruneToGlb(out);
+                        try {
+                            Util.writeText(new File(root, "key.txt"), key);
+                        } catch (IOException ignored) {
+                        }
+                        runOnUiThread(() -> {
+                            if (!isFinishing()) {
+                                showPreviewList(out, levels);
+                            }
+                        });
+                    }, "preview-prune").start();
+                });
+    }
+
+    private static void pruneToGlb(File dir) {
+        File[] kids = dir.listFiles();
+        if (kids == null) {
+            return;
+        }
+        for (File k : kids) {
+            if (k.isDirectory()) {
+                pruneToGlb(k);
+                String[] left = k.list();
+                if (left != null && left.length == 0) {
+                    //noinspection ResultOfMethodCallIgnored
+                    k.delete();
+                }
+            } else if (!k.getName().toLowerCase(Locale.US).endsWith(".glb")) {
+                //noinspection ResultOfMethodCallIgnored
+                k.delete();
+            }
+        }
+    }
+
+    private static void collectGlb(File dir, List<File> out, int depth) {
+        File[] kids = dir.listFiles();
+        if (kids == null || depth > 12) {
+            return;
+        }
+        for (File k : kids) {
+            if (out.size() >= 5000) {
+                return;
+            }
+            if (k.isDirectory()) {
+                collectGlb(k, out, depth + 1);
+            } else if (k.getName().toLowerCase(Locale.US).endsWith(".glb")) {
+                out.add(k);
+            }
+        }
+    }
+
+    /** Scenes come out under Assets/SceneHierarchyObject/; everything else is a single model. */
+    private void showPreviewList(File out, boolean levels) {
+        List<File> all = new ArrayList<>();
+        collectGlb(out, all, 0);
+        final List<File> scenes = new ArrayList<>();
+        final List<File> models = new ArrayList<>();
+        for (File f : all) {
+            (f.getAbsolutePath().contains("/SceneHierarchyObject/") ? scenes : models).add(f);
+        }
+        java.util.Collections.sort(scenes, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+        java.util.Collections.sort(models, (a, b) -> Long.compare(b.length(), a.length()));
+        if (all.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("No 3D content")
+                    .setMessage("This game's export has no levels or models to show.")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        if (!levels) {
+            showModelList(models.isEmpty() ? scenes : models);
+            return;
+        }
+        Sheet s = new Sheet(this, "Levels", gameName());
+        if (scenes.isEmpty()) {
+            s.note("No levels (scenes) were found in this game's files. You can still browse its 3D models.");
+        } else {
+            s.section(scenes.size() + (scenes.size() == 1 ? " level" : " levels"));
+            for (File f : scenes) {
+                s.action(R.drawable.ic_cube, Ui.TEAL, glbName(f), Util.formatSize(f.length()), true,
+                        () -> openViewer(f, "level"));
+            }
+        }
+        if (!models.isEmpty()) {
+            s.section("Models");
+            s.action(R.drawable.ic_image, Ui.TEXT2, "Browse " + models.size() + " models", null, true,
+                    () -> showModelList(models));
+        }
+        s.show();
+    }
+
+    private void showModelList(List<File> models) {
+        Sheet s = new Sheet(this, "3D models", models.size() + " in " + gameName());
+        int n = 0;
+        for (File f : models) {
+            if (++n > 200) {
+                s.note("Showing the 200 largest models.");
+                break;
+            }
+            s.action(R.drawable.ic_cube, Ui.TEAL, glbName(f), Util.formatSize(f.length()), true,
+                    () -> openViewer(f, "model"));
+        }
+        s.show();
+    }
+
+    private static String glbName(File f) {
+        String n = f.getName();
+        return n.toLowerCase(Locale.US).endsWith(".glb") ? n.substring(0, n.length() - 4) : n;
+    }
+
+    private void openViewer(final File glb, final String kind) {
+        if (glb.length() > 200L * 1024 * 1024) {
+            new AlertDialog.Builder(this).setTitle("Very big level")
+                    .setMessage(glbName(glb) + " is " + Util.formatSize(glb.length()) + ". It may load slowly or not "
+                            + "fit in this phone's graphics memory.")
+                    .setPositiveButton("Open anyway", (d, w) -> showViewer(glb, kind))
+                    .setNegativeButton("Cancel", null).show();
+            return;
+        }
+        showViewer(glb, kind);
+    }
+
+    private void showViewer(File glb, String kind) {
+        String id = Integer.toString(viewerSeq.incrementAndGet());
+        viewerFiles.put(id, glb);
+        String src = "/__ad/glb/" + id + "/model.glb";
+        loadEngine(server.baseUrl() + "__ad/viewer.html?src=" + Uri.encode(src) + "&name=" + Uri.encode(glbName(glb))
+                + "&kind=" + kind);
+    }
+
+    /** Called by the viewer's close button (through the JS bridge). */
+    void closeViewer() {
+        runOnUiThread(() -> {
+            if (web != null && web.canGoBack()) {
+                web.goBack();
+            } else {
+                openPage("");
+            }
+        });
+    }
+
+    /** Serves the 3D viewer page and the GLB files it opens (never reaches the engine). */
+    private WebResourceResponse serveViewer(String path) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-store");
+        try {
+            if ("/__ad/viewer.html".equals(path) || "/__ad/viewer.js".equals(path)) {
+                boolean html = path.endsWith(".html");
+                byte[] data = asset("viewer/" + (html ? "viewer.html" : "viewer.js")).getBytes(StandardCharsets.UTF_8);
+                return new WebResourceResponse(html ? "text/html" : "application/javascript", "utf-8", 200, "OK",
+                        headers, new ByteArrayInputStream(data));
+            }
+            if (path.startsWith("/__ad/glb/")) {
+                String[] parts = path.split("/");
+                File f = parts.length > 3 ? viewerFiles.get(parts[3]) : null;
+                if (f != null && f.isFile()) {
+                    headers.put("Content-Length", String.valueOf(f.length()));
+                    return new WebResourceResponse("model/gltf-binary", null, 200, "OK", headers,
+                            new FileInputStream(f));
+                }
+            }
+        } catch (IOException ignored) {
+        }
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers,
+                new ByteArrayInputStream(new byte[0]));
+    }
+
+    /** Copies a finished ZIP into Download/AssetDigger, where every file manager shows it. */
+    private void saveToDownloads(final File zip) {
+        if (!StoragePermission.granted(this)) {
+            StoragePermission.request(this);
+            return;
+        }
+        Toast.makeText(this, "Saving to Downloads…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String msg;
+            try {
+                File dir = Util.downloadFolder();
+                if (!dir.isDirectory() && !dir.mkdirs()) {
+                    throw new IOException("Cannot create " + dir);
+                }
+                if (dir.getUsableSpace() < zip.length() + 16L * 1024 * 1024) {
+                    throw new IOException("Not enough free space");
+                }
+                File dst = Util.uniqueFile(dir, zip.getName());
+                try (InputStream in = new FileInputStream(zip); OutputStream os = new FileOutputStream(dst)) {
+                    Util.copy(in, os, null);
+                }
+                MediaScannerConnection.scanFile(this, new String[]{dst.getAbsolutePath()}, null, null);
+                msg = "Saved to Download/AssetDigger/" + dst.getName();
+            } catch (IOException e) {
+                msg = "Could not save: " + e.getMessage();
+            }
+            final String fm = msg;
+            runOnUiThread(() -> Toast.makeText(this, fm, Toast.LENGTH_LONG).show());
+        }, "save-downloads").start();
     }
 
     // ------------------------------------------------------------------ method map (IL2CPP)
@@ -1336,7 +1763,7 @@ public class MainActivity extends Activity implements ServerController.Listener 
                 return;
             }
             if (loaded) {
-                showMethodMapSheet(detectFormat());
+                withFormat(this::showMethodMapSheet);
                 return;
             }
             MethodMapper.MapInfo last = MethodMapper.last(this);
@@ -1640,6 +2067,8 @@ public class MainActivity extends Activity implements ServerController.Listener 
                     info.addView(infoLine("Saved in", Util.displayPath(out.getParent())));
                     s.view(info);
                     s.view(Ui.space(this, 6));
+                    s.action(R.drawable.ic_download, "Save to Downloads", "Copies it to Download/AssetDigger",
+                            () -> saveToDownloads(out));
                     s.action(R.drawable.ic_share, "Share ZIP", "Send it to a computer", () -> shareFile(out));
                     s.action(R.drawable.ic_folder_open, "Open file manager", null, this::openFileManager);
                     s.action(R.drawable.ic_copy, "Copy path", null, () -> copyText(out.getAbsolutePath()));
@@ -2194,11 +2623,13 @@ public class MainActivity extends Activity implements ServerController.Listener 
         File imports = new File(getFilesDir(), "imports");
         long size = Util.dirSize(staging) + Util.dirSize(imports) + Util.dirSize(new File(getCacheDir(), "tmp"))
                 + Util.dirSize(new File(RuntimeInstaller.runtimeDir(this), "temp"))
-                + Util.dirSize(new File(getFilesDir(), "zip_work"));
+                + Util.dirSize(new File(getFilesDir(), "zip_work"))
+                + Util.dirSize(previewDir()) + Util.dirSize(MethodMapper.root(this));
         new AlertDialog.Builder(this)
                 .setTitle("Free up space?")
-                .setMessage("Deletes unpacked games and temporary files (about " + Util.formatSize(size)
-                        + ") and restarts the engine, which closes the open game. Your exports are not touched.")
+                .setMessage("Deletes unpacked games, the 3D preview, the last method map and temporary files (about "
+                        + Util.formatSize(size) + ") and restarts the engine, which closes the open game. Your exports "
+                        + "and ZIPs are not touched.")
                 .setPositiveButton("Delete", (d, w) -> {
                     hideBusy();
                     new Thread(() -> {
@@ -2212,6 +2643,8 @@ public class MainActivity extends Activity implements ServerController.Listener 
                         Util.deleteRecursive(staging);
                         Util.deleteRecursive(imports);
                         Util.deleteRecursive(new File(getFilesDir(), "zip_work"));
+                        Util.deleteRecursive(previewDir());
+                        Util.deleteRecursive(MethodMapper.root(this));
                         Util.deleteRecursive(new File(getCacheDir(), "tmp"));
                         Util.deleteRecursive(new File(RuntimeInstaller.runtimeDir(this), "temp"));
                         runOnUiThread(() -> {
@@ -2270,6 +2703,9 @@ public class MainActivity extends Activity implements ServerController.Listener 
             if (isLocal(u) && "/css/site.css".equals(u.getPath()) && "GET".equalsIgnoreCase(request.getMethod())) {
                 return themedStylesheet(u);
             }
+            if (isLocal(u) && u.getPath() != null && u.getPath().startsWith("/__ad/")) {
+                return serveViewer(u.getPath());
+            }
             return null;
         }
 
@@ -2283,10 +2719,13 @@ public class MainActivity extends Activity implements ServerController.Listener 
 
         @Override
         public void onPageFinished(WebView view, String url) {
-            inject(view);
             Uri u = Uri.parse(url);
             String path = u.getPath();
-            selectNav(isLocal(u) && (path == null || path.isEmpty() || "/".equals(path)) ? 0 : -1);
+            boolean viewer = isLocal(u) && path != null && path.startsWith("/__ad/");
+            if (!viewer) {
+                inject(view);
+            }
+            selectNav(viewer ? 2 : isLocal(u) && (path == null || path.isEmpty() || "/".equals(path)) ? 0 : -1);
             if (busyActive && busyNavStarted && !busyFromNative) {
                 hideBusy();
             }

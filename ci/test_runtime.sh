@@ -310,7 +310,8 @@ else
         cp "$LOGS/il2cpp-glb.txt" "$KIT/" 2>/dev/null
         # small scene GLBs also go into the CI report (pushed to git) for viewer testing
         mkdir -p "$LOGS/viewer-glb"
-        (cd "$WORK/out-il2cpp-primary" && find . -type f -name '*.glb' -size -25M | head -n 12 | while read -r g; do
+        (cd "$WORK/out-il2cpp-primary" && { find . -type f -path '*SceneHierarchyObject*' -name '*.glb' -size -25M;
+           find . -type f -name '*.glb' -size -25M ! -path '*SceneHierarchyObject*'; } | head -n 8 | while read -r g; do
            cp --parents "$g" "$LOGS/viewer-glb/"; done)
       fi
     else
