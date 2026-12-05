@@ -1,0 +1,321 @@
+                       _   _____  _                       
+    /\                | | |  __ \(_)                      
+   /  \   ___ ___  ___| |_| |__) |_ _ __  _ __   ___ _ __ 
+  / /\ \ / __/ __|/ _ \ __|  _  /| | '_ \| '_ \ / _ \ '__|
+ / ____ \\__ \__ \  __/ |_| | \ \| | |_) | |_) |  __/ |   
+/_/    \_\___/___/\___|\__|_|  \_\_| .__/| .__/ \___|_|   
+                                   | |   | |              
+                                   |_|   |_|              
+
+In a moment, a line will appear: "Now listening on:" followed by a url.
+Open that url in any web browser to access the AssetRipper user interface.
+
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://127.0.0.1:47811
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Production
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: /home/runner/work/Gamesssssss/Gamesssssss/work/runtime-test
+Failed to launch web browser for: http://127.0.0.1:47811
+System.ComponentModel.Win32Exception (2): An error occurred trying to start process 'xdg-open' with working directory '/home/runner/work/Gamesssssss/Gamesssssss/work/runtime-test'. No such file or directory
+   at System.Diagnostics.Process.ForkAndExecProcess(ProcessStartInfo, String, String[], String[], String, Boolean, UInt32, UInt32, UInt32[], Int32&, Int32&, Int32&, Boolean, Boolean) + 0x358
+   at System.Diagnostics.Process.StartCore(ProcessStartInfo) + 0x2b8
+   at System.Diagnostics.Process.Start(ProcessStartInfo) + 0x3c
+   at AssetRipper.GUI.Web.WebApplicationLauncher.OpenUrl(String) + 0x38
+
+General : Configuration Settings:
+General : ExportRootPath: /home/runner/work/Gamesssssss/Gamesssssss/work/runtime-test/Ripped
+General : ScriptContentLevel: Level2
+General : StreamingAssetsMode: Extract
+General : DefaultVersion: 0.0.0a0
+General : TargetVersion: 0.0.0a0
+General : EnablePrefabOutlining: False
+General : EnableStaticMeshSeparation: True
+General : EnableAssetDeduplication: False
+General : BundledAssetsExportMode: DirectExport
+General : AudioExportFormat: Default
+General : ImageExportFormat: Png
+General : LightmapTextureExportFormat: Yaml
+General : ScriptExportMode: Hybrid
+General : ScriptLanguageVersion: AutoSafe
+General : ShaderExportMode: Dummy
+General : SpriteExportMode: Yaml
+General : TextExportMode: Parse
+General : ExportUnreadableAssets: False
+General : PreferOriginalTextureExtension: True
+Import : Attempting to read files from /home/runner/work/Gamesssssss/Gamesssssss/work/il2cpp-sample/GridPrototype-5.apk
+Import : Decompressing files...
+	From: /home/runner/work/Gamesssssss/Gamesssssss/work/il2cpp-sample/GridPrototype-5.apk
+	To: /home/runner/work/Gamesssssss/Gamesssssss/work/runtime-test/temp/57f8/e1003218
+Import : Android game structure has been found at '/home/runner/work/Gamesssssss/Gamesssssss/work/runtime-test/temp/57f8/e1003218'
+Import : Collecting game files...
+Import : Game file 'globalgamemanagers.assets' has been found
+Import : Game file 'level0' has been found
+Import : Game file 'globalgamemanagers' has been found
+Import : Game file 'sharedassets0.assets' has been found
+Import : Files use the 'IL2Cpp' scripting backend.
+Import : During Il2Cpp initialization, found Unity version: 6000.0.85f1
+Cpp2IL : Initializing Metadata...
+Cpp2IL : Using actual IL2CPP Metadata version 31.1
+Cpp2IL : Initialized Metadata in 26ms
+Cpp2IL : Using binary type ELF (from LibCpp2IL)
+Cpp2IL : Searching Binary for Required Data...
+Cpp2IL : Got Binary codereg: 0x1B1CB08, metareg: 0x1BC1700 in 33ms.
+Cpp2IL : Initializing Binary...
+Cpp2IL : Initialized Binary in 22ms
+Cpp2IL : Mapping pointers to Il2CppMethodDefinitions...
+Cpp2IL : Processed 30040 OK (16ms)
+Cpp2IL : Creating application model...
+Cpp2IL : Application model created in 551.734ms
+Import : Finished reading files
+Processing : Processing loaded assets...
+Processing : Creating Scene Definitions
+Processing : Main Asset Pairing
+Processing : Reconstruct AnimatorController Assets
+Processing : Reconstruct AudioMixer Assets
+Processing : Editor Format Conversion
+Processing : Lighting Data Assets
+Processing : Processing Scriptable Object Groups
+Processing : Finished processing assets
+Export : Starting export
+Export : Attempting to export assets to /tmp/tmp.EaRWZ7ewnm/out-il2cpp-project...
+Export : Game files have these Unity versions: 6000.0.85f1 6000.0.79f1
+Export : Exporting to Unity version 6000.0.85f1
+ExportProgress : (1/50) Exporting 'Blue'
+ExportProgress : (2/50) Exporting 'ContactShadow'
+ExportProgress : (3/50) Exporting 'Dark'
+ExportProgress : (4/50) Exporting 'Door'
+ExportProgress : (5/50) Exporting 'Gray'
+ExportProgress : (6/50) Exporting 'Ground'
+ExportProgress : (7/50) Exporting 'Lamp'
+ExportProgress : (8/50) Exporting 'LightGray'
+ExportProgress : (9/50) Exporting 'Metal'
+ExportProgress : (10/50) Exporting 'Orange'
+ExportProgress : (11/50) Exporting 'Sky'
+ExportProgress : (12/50) Exporting 'Trim'
+ExportProgress : (13/50) Exporting 'White'
+ExportProgress : (14/50) Exporting 'contact_shadow'
+ExportProgress : (15/50) Exporting 'grid_normal'
+ExportProgress : (16/50) Exporting 'grid_albedo'
+ExportProgress : (17/50) Exporting '020_door_panel'
+ExportProgress : (18/50) Exporting '021_Handle Rose'
+ExportProgress : (19/50) Exporting '022_Handle Neck'
+ExportProgress : (20/50) Exporting '023_Handle Lever'
+ExportProgress : (21/50) Exporting '024_Handle Rose'
+ExportProgress : (22/50) Exporting '025_Handle Neck'
+ExportProgress : (23/50) Exporting '026_Handle Lever'
+ExportProgress : (24/50) Exporting '031_Lamp Fixture'
+ExportProgress : (25/50) Exporting '066_physics_cube'
+ExportProgress : (26/50) Exporting '067_contact_shadows'
+ExportProgress : (27/50) Exporting 'GridProto/ContactShadow'
+ExportProgress : (28/50) Exporting 'Lighting'
+ExportProgress : (29/50) Exporting 'PlayerSettings'
+ExportProgress : (30/50) Exporting 'InputManager'
+ExportProgress : (31/50) Exporting 'TagManager'
+ExportProgress : (32/50) Exporting 'AudioManager'
+ExportProgress : (33/50) Exporting 'GraphicsSettings'
+ExportProgress : (34/50) Exporting 'TimeManager'
+ExportProgress : (35/50) Exporting 'DelayedCallManager'
+ExportProgress : (36/50) Exporting 'PhysicsManager'
+ExportProgress : (37/50) Exporting 'QualitySettings'
+ExportProgress : (38/50) Exporting 'NavMeshProjectSettings'
+ExportProgress : (39/50) Exporting 'Physics2DSettings'
+ExportProgress : (40/50) Exporting 'RuntimeInitializeOnLoadManager'
+ExportProgress : (41/50) Exporting 'StreamingManager'
+ExportProgress : (42/50) Exporting 'VFXManager'
+ExportProgress : (43/50) Exporting 'MultiplayerManager'
+ExportProgress : (44/50) Exporting 'Combined Mesh (root: scene) 2'
+ExportProgress : (45/50) Exporting 'Combined Mesh (root: scene)'
+ExportProgress : (46/50) Exporting 'Prototype'
+ExportProgress : (47/50) Exporting 'ScriptExportCollection'
+Export : Exporting scripts...
+Export : Saving UnityEngine.UI
+Export : Decompiling Assembly-CSharp
+Export : Saving __Generated
+Export : Saving System.Runtime.CompilerServices.Unsafe
+ExportProgress : (48/50) Exporting 'EditorBuildSettings'
+ExportProgress : (49/50) Exporting 'EditorSettings'
+ExportProgress : (50/50) Exporting 'Prototype (SceneAsset)'
+Export : Finished exporting assets
+Export : Saving game assemblies...
+Export : Finished post-export
+Export : Starting primary content export
+Export : Attempting to export assets to /tmp/tmp.EaRWZ7ewnm/out-il2cpp-primary...
+ExportProgress : (1/143) Exporting 'Legacy Shaders/VertexLit'
+ExportProgress : (2/143) Exporting 'Legacy Shaders/Diffuse'
+ExportProgress : (3/143) Exporting 'Hidden/Internal-StencilWrite'
+ExportProgress : (4/143) Exporting 'Hidden/Internal-DepthNormalsTexture'
+ExportProgress : (5/143) Exporting 'Hidden/Internal-ScreenSpaceShadows'
+ExportProgress : (6/143) Exporting 'Hidden/Internal-CombineDepthNormals'
+ExportProgress : (7/143) Exporting 'Hidden/BlitCopy'
+ExportProgress : (8/143) Exporting 'Hidden/BlitCopyDepth'
+ExportProgress : (9/143) Exporting 'Hidden/ConvertTexture'
+ExportProgress : (10/143) Exporting 'Hidden/Internal-DeferredShading'
+ExportProgress : (11/143) Exporting 'Hidden/Internal-DeferredReflections'
+ExportProgress : (12/143) Exporting 'Hidden/Internal-MotionVectors'
+ExportProgress : (13/143) Exporting 'Hidden/Internal-Flare'
+ExportProgress : (14/143) Exporting 'Hidden/Internal-Halo'
+ExportProgress : (15/143) Exporting 'Hidden/BlitCopyWithDepth'
+ExportProgress : (16/143) Exporting 'Hidden/BlitToDepth'
+ExportProgress : (17/143) Exporting 'Hidden/BlitToDepth_MSAA'
+ExportProgress : (18/143) Exporting 'Hidden/BlitCopyHDRTonemap'
+ExportProgress : (19/143) Exporting 'Hidden/Internal-DebugPattern'
+ExportProgress : (20/143) Exporting 'Hidden/Internal-GUITextureClip'
+ExportProgress : (21/143) Exporting 'Hidden/Internal-GUITextureClipText'
+ExportProgress : (22/143) Exporting 'Hidden/Internal-GUITexture'
+ExportProgress : (23/143) Exporting 'Hidden/Internal-GUITextureBlit'
+ExportProgress : (24/143) Exporting 'Hidden/Internal-GUIRoundedRect'
+ExportProgress : (25/143) Exporting 'Hidden/Internal-GUIRoundedRectWithColorPerBorder'
+ExportProgress : (26/143) Exporting 'Hidden/Internal-UIRDefault'
+ExportProgress : (27/143) Exporting 'Hidden/Internal-UIRAtlasBlitCopy'
+ExportProgress : (28/143) Exporting 'Hidden/Internal-UIRDefaultWorld'
+ExportProgress : (29/143) Exporting 'Sprites/Default'
+ExportProgress : (30/143) Exporting 'Sprites/Mask'
+ExportProgress : (31/143) Exporting 'UI/Default'
+ExportProgress : (32/143) Exporting 'UI/DefaultETC1'
+ExportProgress : (33/143) Exporting 'Hidden/CubeBlur'
+ExportProgress : (34/143) Exporting 'Hidden/CubeCopy'
+ExportProgress : (35/143) Exporting 'Hidden/CubeBlend'
+ExportProgress : (36/143) Exporting 'Hidden/VR/BlitTexArraySlice'
+ExportProgress : (37/143) Exporting 'Hidden/Internal-ODSWorldTexture'
+ExportProgress : (38/143) Exporting 'Hidden/Internal-CubemapToEquirect'
+ExportProgress : (39/143) Exporting 'Hidden/VR/BlitFromTex2DToTexArraySlice'
+ExportProgress : (40/143) Exporting 'Hidden/VideoComposite'
+ExportProgress : (41/143) Exporting 'Hidden/VideoDecode'
+ExportProgress : (42/143) Exporting 'Hidden/VideoDecodeAndroid'
+ExportProgress : (43/143) Exporting 'Hidden/TextCore/Distance Field SSD'
+ExportProgress : (44/143) Exporting 'Hidden/InternalErrorShader'
+ExportProgress : (45/143) Exporting 'Hidden/InternalClear'
+ExportProgress : (46/143) Exporting 'Hidden/Internal-Colored'
+ExportProgress : (47/143) Exporting 'Hidden/Internal-Loading'
+ExportProgress : (48/143) Exporting 'Soft'
+ExportProgress : (49/143) Exporting 'GUI/Text Shader'
+ExportProgress : (50/143) Exporting 'LegacyRuntime'
+ExportProgress : (51/143) Exporting 'Font Texture'
+ExportProgress : Failed to export 'Font Texture'
+ExportProgress : (52/143) Exporting 'pSphere1'
+ExportProgress : (53/143) Exporting 'Cube'
+ExportProgress : (54/143) Exporting 'pCylinder1'
+ExportProgress : (55/143) Exporting 'pPlane1'
+ExportProgress : (56/143) Exporting 'polySurface2'
+ExportProgress : (57/143) Exporting 'Cylinder'
+ExportProgress : (58/143) Exporting 'Sphere'
+ExportProgress : (59/143) Exporting 'Capsule'
+ExportProgress : (60/143) Exporting 'Plane'
+ExportProgress : (61/143) Exporting 'Quad'
+ExportProgress : (62/143) Exporting 'Icosphere'
+ExportProgress : (63/143) Exporting 'icosahedron'
+ExportProgress : (64/143) Exporting 'pyramid'
+ExportProgress : (65/143) Exporting 'EscToExit_back'
+ExportProgress : (66/143) Exporting 'EscToExit_Text'
+ExportProgress : (67/143) Exporting 'UnityWatermark-trial-big'
+ExportProgress : (68/143) Exporting 'UnityWatermark-trial'
+ExportProgress : (69/143) Exporting 'UnityWatermark-edu'
+ExportProgress : (70/143) Exporting 'UnityWatermark-dev'
+ExportProgress : (71/143) Exporting 'WarningSign'
+ExportProgress : (72/143) Exporting 'UnityWatermark-proto'
+ExportProgress : (73/143) Exporting 'Hidden/FrameDebuggerRenderTargetDisplay'
+ExportProgress : (74/143) Exporting 'box'
+ExportProgress : (75/143) Exporting 'button active'
+ExportProgress : (76/143) Exporting 'button hover'
+ExportProgress : (77/143) Exporting 'button on hover'
+ExportProgress : (78/143) Exporting 'button on'
+ExportProgress : (79/143) Exporting 'button'
+ExportProgress : (80/143) Exporting 'horizontal scrollbar thumb'
+ExportProgress : (81/143) Exporting 'horizontal scrollbar'
+ExportProgress : (82/143) Exporting 'horizontalslider'
+ExportProgress : (83/143) Exporting 'slider thumb active'
+ExportProgress : (84/143) Exporting 'slider thumb'
+ExportProgress : (85/143) Exporting 'slidert humb hover'
+ExportProgress : (86/143) Exporting 'toggle active'
+ExportProgress : (87/143) Exporting 'toggle hover'
+ExportProgress : (88/143) Exporting 'toggle on hover'
+ExportProgress : (89/143) Exporting 'toggle on'
+ExportProgress : (90/143) Exporting 'toggle on active'
+ExportProgress : (91/143) Exporting 'toggle'
+ExportProgress : (92/143) Exporting 'vertical scrollbar thumb'
+ExportProgress : (93/143) Exporting 'vertical scrollbar'
+ExportProgress : (94/143) Exporting 'verticalslider'
+ExportProgress : (95/143) Exporting 'window on'
+ExportProgress : (96/143) Exporting 'window'
+ExportProgress : (97/143) Exporting 'textfield'
+ExportProgress : (98/143) Exporting 'textfield on'
+ExportProgress : (99/143) Exporting 'textfield hover'
+ExportProgress : (100/143) Exporting 'ScriptExportCollection'
+Export : Decompiling assembly UnityEngine.UIElementsModule...
+Export : Decompiling assembly UnityEngine.CoreModule...
+Export : Decompiling assembly UnityEngine.TextCoreTextEngineModule...
+Export : Decompiling assembly UnityEngine.UI...
+Export : Decompiling assembly System...
+Export : Decompiling assembly UnityEngine.PropertiesModule...
+Export : Decompiling assembly UnityEngine.IMGUIModule...
+Export : Decompiling assembly UnityEngine.AndroidJNIModule...
+Export : Decompiling assembly UnityEngine...
+Export : Decompiling assembly UnityEngine.InputForUIModule...
+Export : Decompiling assembly UnityEngine.TextCoreFontEngineModule...
+Export : Decompiling assembly UnityEngine.HierarchyCoreModule...
+Export : Decompiling assembly Assembly-CSharp...
+Export : Decompiling assembly System.Core...
+Export : Decompiling assembly UnityEngine.PhysicsModule...
+Export : Decompiling assembly UnityEngine.UIModule...
+Export : Decompiling assembly UnityEngine.AnimationModule...
+Export : Decompiling assembly UnityEngine.TextRenderingModule...
+Export : Decompiling assembly UnityEngine.InputLegacyModule...
+Export : Decompiling assembly UnityEngine.AudioModule...
+Export : Decompiling assembly UnityEngine.SharedInternalsModule...
+Export : Decompiling assembly UnityEngine.AIModule...
+Export : Decompiling assembly Mono.Security...
+Export : Decompiling assembly System.Xml...
+Export : Decompiling assembly System.Configuration...
+Export : Decompiling assembly __Generated...
+Export : Decompiling assembly mscorlib...
+Export : Decompiling assembly System.Runtime.CompilerServices.Unsafe...
+Export : Decompiling assembly System.Runtime.InteropServices...
+ExportProgress : (101/143) Exporting 'UnitySplash-HolographicTrackingLoss'
+ExportProgress : (102/143) Exporting 'contact_shadow'
+ExportProgress : (103/143) Exporting 'grid_normal'
+ExportProgress : (104/143) Exporting 'grid_albedo'
+ExportProgress : (105/143) Exporting '020_door_panel'
+ExportProgress : (106/143) Exporting '021_Handle Rose'
+ExportProgress : (107/143) Exporting '022_Handle Neck'
+ExportProgress : (108/143) Exporting '023_Handle Lever'
+ExportProgress : (109/143) Exporting '024_Handle Rose'
+ExportProgress : (110/143) Exporting '025_Handle Neck'
+ExportProgress : (111/143) Exporting '026_Handle Lever'
+ExportProgress : (112/143) Exporting '031_Lamp Fixture'
+ExportProgress : (113/143) Exporting '066_physics_cube'
+ExportProgress : (114/143) Exporting '067_contact_shadows'
+ExportProgress : (115/143) Exporting 'Standard'
+ExportProgress : (116/143) Exporting 'Skybox/Procedural'
+ExportProgress : (117/143) Exporting 'GridProto/ContactShadow'
+ExportProgress : (118/143) Exporting 'Default-Skybox-Cubemap'
+ExportProgress : (119/143) Exporting 'Lighting'
+ExportProgress : (120/143) Exporting 'PlayerSettings'
+ExportProgress : (121/143) Exporting 'InputManager'
+ExportProgress : (122/143) Exporting 'TagManager'
+ExportProgress : (123/143) Exporting 'AudioManager'
+ExportProgress : (124/143) Exporting 'ShaderNameRegistry'
+ExportProgress : (125/143) Exporting 'MonoManager'
+ExportProgress : (126/143) Exporting 'GraphicsSettings'
+ExportProgress : (127/143) Exporting 'TimeManager'
+ExportProgress : (128/143) Exporting 'DelayedCallManager'
+ExportProgress : (129/143) Exporting 'PhysicsManager'
+ExportProgress : (130/143) Exporting 'BuildSettings'
+ExportProgress : (131/143) Exporting 'QualitySettings'
+ExportProgress : (132/143) Exporting 'ResourceManager'
+ExportProgress : (133/143) Exporting 'NavMeshProjectSettings'
+ExportProgress : (134/143) Exporting 'Physics2DSettings'
+ExportProgress : (135/143) Exporting 'RuntimeInitializeOnLoadManager'
+ExportProgress : (136/143) Exporting 'StreamingManager'
+ExportProgress : (137/143) Exporting 'VFXManager'
+ExportProgress : (138/143) Exporting 'MultiplayerManager'
+ExportProgress : (139/143) Exporting 'Combined Mesh (root: scene) 2'
+ExportProgress : (140/143) Exporting 'Combined Mesh (root: scene)'
+ExportProgress : (141/143) Exporting 'Prototype'
+ExportProgress : (142/143) Exporting 'EditorBuildSettings'
+ExportProgress : (143/143) Exporting 'EditorSettings'
+Export : Finished exporting primary content.
+info: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...
