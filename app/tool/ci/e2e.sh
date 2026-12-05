@@ -20,6 +20,8 @@ adb shell getprop ro.build.version.release | sed 's/^/android /' | tee -a "$OUT/
 adb shell wm size | tee -a "$OUT/steps.txt"
 adb shell wm density | tee -a "$OUT/steps.txt"
 adb shell settings put system screen_off_timeout 1800000
+# Skip Android's one-time "Viewing full screen" notice (a real user taps "Got it").
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell svc power stayon true
 
 log "installing $APK"

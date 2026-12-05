@@ -31,9 +31,6 @@ fonts-wqy-microhei
 # archives
 7zip
 
-# x86-64 emulator for ARM phones (Debian package if available; otherwise built in the Dockerfile)
-box64
-
 # libraries Windows programs use through Wine
 libgnutls30t64
 libfreetype6

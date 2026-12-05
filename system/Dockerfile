@@ -35,7 +35,8 @@ RUN set -eux; \
     test -f core/input/keysymdef.js
 
 # Box64 lets ARM phones run x86-64 Linux programs, which is how Wine runs
-# Windows programs there. Built from the latest release unless Debian has it.
+# Windows programs there. Built from the latest release (Debian's package is
+# too old for current Wine).
 RUN set -eux; \
     if [ "$(dpkg --print-architecture)" = "arm64" ] && ! command -v box64 > /dev/null; then \
       apt-get update; \

@@ -142,6 +142,8 @@ function onConnect() {
   attempts = 0;
   setStatus(null);
   post({ type: 'status', state: 'connected' });
+  // Keys from a Bluetooth/USB keyboard go to the PC right away.
+  if (!kbdVisible) { try { rfb.focus(); } catch (e) { /* not ready */ } }
   if (wantedSize) applyWantedSize(0);
   showTipOnce();
 }
@@ -501,6 +503,8 @@ window.addEventListener('resize', () => { updateShift(); placeFab(); });
 // ---- floating button ---------------------------------------------------------------------------
 let fabPos = store('fab') || { side: 'right', y: 0.38 };
 let drag = null;
+let suppressFabClick = 0;
+let menuOpenedAt = 0;
 
 function placeFab() {
   const size = 46;
@@ -534,10 +538,16 @@ fab.addEventListener('pointerup', (e) => {
     fabPos = { side: e.clientX < window.innerWidth / 2 ? 'left' : 'right', y: e.clientY / window.innerHeight };
     store('fab', fabPos);
     placeFab();
-  } else {
-    toggleMenu();
+    suppressFabClick = Date.now();
   }
   drag = null;
+});
+// Open the menu on 'click', not 'pointerup': on touch screens the browser
+// sends a click after the tap, which would land on the just-opened backdrop.
+fab.addEventListener('click', (e) => {
+  e.preventDefault();
+  if (Date.now() - suppressFabClick < 500) return; // it was a drag
+  toggleMenu();
 });
 fab.addEventListener('pointercancel', () => { drag = null; fab.classList.remove('dragging'); placeFab(); });
 
@@ -560,6 +570,7 @@ function openMenu() {
   menu.classList.add('show');
   scrim.classList.add('show');
   tip.classList.remove('show');
+  menuOpenedAt = Date.now();
 }
 
 function closeMenu() {
@@ -571,7 +582,10 @@ function toggleMenu() {
   if (menu.classList.contains('show')) closeMenu(); else openMenu();
 }
 
-scrim.addEventListener('click', closeMenu);
+scrim.addEventListener('click', () => {
+  if (Date.now() - menuOpenedAt < 400) return; // the tap that opened the menu
+  closeMenu();
+});
 
 menu.addEventListener('click', (e) => {
   const q = e.target.closest('[data-quality]');

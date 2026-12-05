@@ -97,7 +97,7 @@ jobs:
           docker export export -o rootfs.tar
           ENTRIES=$(tar -tf rootfs.tar | wc -l)
           UNPACKED=$(tar -tvf rootfs.tar | awk '{s += $3} END {printf "%d", s}')
-          FILE=cloudpc-system-$ARCH.tar.zst
+          FILE=cloudpc-system-$ARCH-${GITHUB_SHA::7}.tar.zst
           zstd -T0 -19 -q rootfs.tar -o "$FILE"
           rm rootfs.tar
           SIZE=$(stat -c %s "$FILE")
@@ -117,6 +117,7 @@ jobs:
           EOF
           cat manifest-$ARCH.json
           ls -la "$FILE"
+          echo "FILE=$FILE" >> "$GITHUB_ENV"
 
       - name: Publish the system archive
         if: steps.smoke.outcome == 'success'
@@ -128,8 +129,14 @@ jobs:
               --notes "PC system files the Cloud PC app downloads and installs on first start. Not an app - install the Cloud PC APK instead." \
               || sleep 10
           fi
+          # Archives get a new name per build and the manifest is replaced last,
+          # so a phone that read the old manifest can still finish downloading.
           for i in 1 2 3 4 5; do
-            gh release upload "$SYSTEM_TAG" --repo "$REPO" --clobber cloudpc-system-$ARCH.tar.zst && break
+            gh release upload "$SYSTEM_TAG" --repo "$REPO" --clobber "$FILE" && break
             echo "upload failed, retrying"; sleep 15
           done
           gh release upload "$SYSTEM_TAG" --repo "$REPO" --clobber manifest-$ARCH.json
+          # Keep the two newest archives for this processor type.
+          gh api "repos/$REPO/releases/tags/$SYSTEM_TAG" \
+            --jq "[.assets[] | select(.name | test(\"^cloudpc-system-$ARCH(-[0-9a-f]+)?\\\\.tar\\\\.zst\$\"))] | sort_by(.created_at) | reverse | .[2:] | .[].id" \
+            | while read -r id; do gh api -X DELETE "repos/$REPO/releases/assets/$id" && echo "deleted old asset $id"; done
