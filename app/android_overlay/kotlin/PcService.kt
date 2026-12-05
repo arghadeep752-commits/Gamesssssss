@@ -30,6 +30,7 @@ class PcService : Service() {
         private const val TAG = "CloudPC"
         private const val CHANNEL_ID = "cloudpc_running"
         private const val NOTIFICATION_ID = 7
+        private const val GLIBC_TUNABLES = "glibc.pthread.rseq=0"
 
         @Volatile var state: String = "stopped" // stopped | starting | running | stopping | exited
             private set
@@ -85,6 +86,7 @@ class PcService : Service() {
         }
     }
 
+    @Volatile private var launching = false
     private var logWriter: FileWriter? = null
     private var mirrorWriter: FileWriter? = null
 
@@ -94,7 +96,7 @@ class PcService : Service() {
         when (intent?.action) {
             "start" -> {
                 startForeground(NOTIFICATION_ID, buildNotification("Starting your PC…"))
-                if (process == null) launch(pendingArgs)
+                if (process == null && !launching) launch(pendingArgs)
             }
             "stop" -> shutdown()
             else -> if (process == null) stopSelf()
@@ -116,7 +118,15 @@ class PcService : Service() {
 
     private fun launch(args: Map<String, Any?>) {
         exitCode = null
+        launching = true
         setState("starting", null, "Starting")
+        // Probing and preparing touch the disk; keep it off the main thread.
+        Thread({
+            try { launchInBackground(args) } finally { launching = false }
+        }, "cloudpc-launch").start()
+    }
+
+    private fun launchInBackground(args: Map<String, Any?>) {
         val pcDir = File(filesDir, "pc")
         val rootfs = File(args["rootfs"] as? String ?: File(pcDir, "rootfs").absolutePath)
         val nativeDir = applicationInfo.nativeLibraryDir
@@ -128,24 +138,26 @@ class PcService : Service() {
             if (!File(rootfs, ".cloudpc-installed").exists()) throw IllegalStateException("The PC system is not installed")
             killStaleProcesses(proot.absolutePath)
             val runtime = prepareRuntime(pcDir, rootfs)
-            val command = buildCommand(proot.absolutePath, rootfs.absolutePath, runtime, args)
+
+            // Find a proot mode that works on this phone: with seccomp
+            // acceleration first (faster), then without it.
+            val modes = if (args["compat"] == true) listOf(true) else listOf(false, true)
+            var noSeccomp: Boolean? = null
+            for (mode in modes) {
+                if (probe(proot.absolutePath, rootfs.absolutePath, runtime, args, nativeDir, mode)) {
+                    noSeccomp = mode
+                    break
+                }
+            }
+            if (noSeccomp == null) {
+                probe(proot.absolutePath, rootfs.absolutePath, runtime, args, nativeDir, true, verbose = true)
+                throw IllegalStateException("Linux programs cannot run on this phone (see the log)")
+            }
+
+            val command = buildCommand(proot.absolutePath, rootfs.absolutePath, runtime, args, desktopGuest(args))
             log("command: " + command.joinToString(" ") { if (it.startsWith("CPC_PASSWORD=")) "CPC_PASSWORD=***" else it })
-
             val pb = ProcessBuilder(command).redirectErrorStream(true).directory(pcDir)
-            val env = pb.environment()
-            env.clear()
-            env["PATH"] = "/system/bin:/system/xbin"
-            env["HOME"] = filesDir.absolutePath
-            env["TMPDIR"] = runtime.tmp.absolutePath
-            env["PROOT_TMP_DIR"] = runtime.tmp.absolutePath
-            env["PROOT_LOADER"] = File(nativeDir, "libproot-loader.so").absolutePath
-            val loader32 = File(nativeDir, "libproot-loader32.so")
-            if (loader32.exists()) env["PROOT_LOADER_32"] = loader32.absolutePath
-            env["LD_LIBRARY_PATH"] = nativeDir
-            env["ANDROID_ROOT"] = System.getenv("ANDROID_ROOT") ?: "/system"
-            env["ANDROID_DATA"] = System.getenv("ANDROID_DATA") ?: "/data"
-            if (args["compat"] == true) env["PROOT_NO_SECCOMP"] = "1"
-
+            applyEnv(pb, runtime, nativeDir, noSeccomp)
             val p = pb.start()
             process = p
             Thread({ pump(p) }, "cloudpc-output").start()
@@ -156,10 +168,81 @@ class PcService : Service() {
             process = null
             setState("exited", -1, e.message ?: e.toString())
             closeLogs()
-            stopForegroundCompat()
-            stopSelf()
+            main.post {
+                stopForegroundCompat()
+                stopSelf()
+            }
         }
     }
+
+    private fun applyEnv(pb: ProcessBuilder, runtime: RunEnv, nativeDir: String, noSeccomp: Boolean) {
+        val env = pb.environment()
+        env.clear()
+        env["PATH"] = "/system/bin:/system/xbin"
+        env["HOME"] = filesDir.absolutePath
+        env["TMPDIR"] = runtime.tmp.absolutePath
+        env["PROOT_TMP_DIR"] = runtime.tmp.absolutePath
+        env["PROOT_LOADER"] = File(nativeDir, "libproot-loader.so").absolutePath
+        val loader32 = File(nativeDir, "libproot-loader32.so")
+        if (loader32.exists()) env["PROOT_LOADER_32"] = loader32.absolutePath
+        env["LD_LIBRARY_PATH"] = nativeDir
+        env["ANDROID_ROOT"] = System.getenv("ANDROID_ROOT") ?: "/system"
+        env["ANDROID_DATA"] = System.getenv("ANDROID_DATA") ?: "/data"
+        // The first guest program inherits this before it can clean its
+        // environment: glibc's rseq registration is blocked by Android's
+        // app syscall filter on some versions.
+        env["GLIBC_TUNABLES"] = GLIBC_TUNABLES
+        if (noSeccomp) env["PROOT_NO_SECCOMP"] = "1"
+    }
+
+    /** Runs a tiny command inside the PC and reports whether it worked. */
+    private fun probe(
+        proot: String, root: String, runtime: RunEnv, args: Map<String, Any?>, nativeDir: String,
+        noSeccomp: Boolean, verbose: Boolean = false,
+    ): Boolean {
+        val guest = listOf(
+            "/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "GLIBC_TUNABLES=$GLIBC_TUNABLES",
+            "/bin/sh", "-c", "echo cloudpc-probe-ok",
+        )
+        val command = buildCommand(proot, root, runtime, args, guest, verbose)
+        val pb = ProcessBuilder(command).redirectErrorStream(true).directory(File(filesDir, "pc"))
+        applyEnv(pb, runtime, nativeDir, noSeccomp)
+        val started = System.currentTimeMillis()
+        return try {
+            val p = pb.start()
+            val output = StringBuilder()
+            val reader = Thread({
+                try { p.inputStream.bufferedReader().forEachLine { output.appendLine(it) } } catch (_: Exception) { }
+            }, "cloudpc-probe")
+            reader.start()
+            val done = p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)
+            if (!done) p.destroyForcibly()
+            reader.join(2000)
+            val code = if (done) p.exitValue() else -2
+            val ok = code == 0 && output.contains("cloudpc-probe-ok")
+            log("probe (seccomp ${if (noSeccomp) "off" else "on"}${if (verbose) ", verbose" else ""}): " +
+                "exit $code in ${System.currentTimeMillis() - started} ms${if (ok) "" else ": " + output.toString().trim().takeLast(3000)}")
+            ok
+        } catch (e: Exception) {
+            log("probe failed to run: $e")
+            false
+        }
+    }
+
+    private fun desktopGuest(args: Map<String, Any?>): List<String> = listOf(
+        "/usr/bin/env", "-i",
+        "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=/bin/bash",
+        "TERM=xterm-256color", "LANG=C.UTF-8", "TMPDIR=/tmp",
+        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "GLIBC_TUNABLES=$GLIBC_TUNABLES",
+        "CPC_WIDTH=${args["width"] ?: 1280}",
+        "CPC_HEIGHT=${args["height"] ?: 720}",
+        "CPC_DPI=${args["dpi"] ?: 96}",
+        "CPC_PASSWORD=${args["password"] ?: ""}",
+        "CPC_TZ=${TimeZone.getDefault().id}",
+        "CPC_ANDROID=1",
+        "/bin/bash", "/opt/cloudpc/bin/start-desktop",
+    )
 
     private class RunEnv(val tmp: File, val binds: List<String>)
 
@@ -210,9 +293,12 @@ class PcService : Service() {
         false
     }
 
-    private fun buildCommand(proot: String, root: String, rt: RunEnv, args: Map<String, Any?>): List<String> {
-        val cmd = arrayListOf(
-            proot,
+    private fun buildCommand(
+        proot: String, root: String, rt: RunEnv, args: Map<String, Any?>, guest: List<String>, verbose: Boolean = false,
+    ): List<String> {
+        val cmd = arrayListOf(proot)
+        if (verbose) { cmd += "-v"; cmd += "2" }
+        cmd += listOf(
             "--kill-on-exit", "--link2symlink", "--sysvipc", "-L", "-0",
             "-r", root,
             "-b", "/dev",
@@ -230,19 +316,8 @@ class PcService : Service() {
             val sd = "/storage/emulated/0"
             if (File(sd).exists()) { cmd += "-b"; cmd += "$sd:/sdcard" }
         }
-        cmd += listOf("-w", "/root", "/usr/bin/env", "-i")
-        cmd += listOf(
-            "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=/bin/bash",
-            "TERM=xterm-256color", "LANG=C.UTF-8", "TMPDIR=/tmp",
-            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-            "CPC_WIDTH=${args["width"] ?: 1280}",
-            "CPC_HEIGHT=${args["height"] ?: 720}",
-            "CPC_DPI=${args["dpi"] ?: 96}",
-            "CPC_PASSWORD=${args["password"] ?: ""}",
-            "CPC_TZ=${TimeZone.getDefault().id}",
-            "CPC_ANDROID=1",
-        )
-        cmd += listOf("/bin/bash", "/opt/cloudpc/bin/start-desktop")
+        cmd += listOf("-w", "/root")
+        cmd += guest
         return cmd
     }
 
