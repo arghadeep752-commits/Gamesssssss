@@ -59,44 +59,46 @@ if [ "$result" = connected ]; then
   if [ "${W:-0}" -lt "${H:-0}" ]; then t=$W; W=$H; H=$t; fi
   log "landscape screen ${W}x${H}"
 
-  # Focus the PC screen, then Ctrl+Alt+T opens a terminal (XFCE shortcut).
-  adb shell input tap $((W * 2 / 3)) $((H / 2))
-  sleep 2
-  adb shell input keycombination 113 57 48 || adb shell input keyevent --longpress 113 57 48
-  sleep 12
-  shot 05-terminal
-  adb shell input text "echo%sCPC_E2E_TYPED_OK"
-  adb shell input keyevent 66
-  sleep 4
-  shot 06-typed
-
-  adb shell input text "firefox-esr%shttps://example.com"
-  adb shell input keyevent 66
-  sleep 75
-  shot 07-firefox
-
-  # In-page menu: the round button sits at the right edge, 38% down.
   DENS=$(adb shell wm density | tr -d '\r' | awk '/Physical/{print $3}')
   SCALE=$(awk -v d="${DENS:-420}" 'BEGIN{printf "%.4f", d/160}')
+  # The desktop (1280 px wide) is scaled to the screen width.
+  DS=$(awk -v w="$W" 'BEGIN{printf "%.4f", w/1280}')
+  dx() { awk -v x="$1" -v s="$DS" 'BEGIN{printf "%d", x*s}'; }
+
+  # Open the terminal from its desktop icon (first icon, top-left).
+  adb shell input tap "$(dx 56)" "$(dx 44)"
+  sleep 12
+  shot 05-terminal
+
+  # Round menu button (right edge, 38% down), then the Keyboard tile.
   FX=$(awk -v w="$W" -v s="$SCALE" 'BEGIN{printf "%d", w - (12 + 23) * s}')
   FY=$(awk -v h="$H" -v s="$SCALE" 'BEGIN{printf "%d", 0.38 * h + 23 * s}')
   log "menu button at $FX,$FY (scale $SCALE)"
   adb shell input tap "$FX" "$FY"
   sleep 3
-  shot 08-menu
-  # Keyboard tile: first tile in the menu grid (menu is min(340, 86vw) CSS px wide).
+  shot 06-menu
   KX=$(awk -v w="$W" -v s="$SCALE" 'BEGIN{mw=340; if (mw > 0.86*w/s) mw=0.86*w/s; printf "%d", w - mw*s + (14 + (mw-38)/4)*s}')
   KY=$(awk -v s="$SCALE" 'BEGIN{printf "%d", (14 + 38 + 12 + 41) * s}')
   log "keyboard tile at $KX,$KY"
   adb shell input tap "$KX" "$KY"
   sleep 4
-  shot 09-keyboard
-  adb shell input text "echo%sFROM_PHONE_KEYBOARD"
-  sleep 2
-  shot 10-keyboard-typed
+  shot 07-keyboard
+
+  # Type through the phone keyboard into the terminal.
+  adb shell input text "echo%sCPC_E2E_TYPED_OK"
+  adb shell input keyevent 66
+  sleep 4
+  shot 08-typed
+
+  # Start Firefox from the terminal, then hide the keyboard.
+  adb shell input text "firefox-esr%shttps://example.com"
+  adb shell input keyevent 66
+  sleep 5
   adb shell input keyevent 4
   sleep 2
-  shot 11-after-back
+  adb shell input keyevent 4
+  sleep 70
+  shot 09-firefox
 fi
 
 log "collecting logs"
