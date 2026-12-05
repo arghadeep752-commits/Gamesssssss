@@ -1,0 +1,6 @@
+total 54920
+drwxr-xr-x 2 runner runner     4096 Dec  5 15:29 .
+drwxr-xr-x 5 runner runner     4096 Dec  5 15:29 ..
+-rw-r--r-- 1 runner runner 21882487 Dec  5 15:29 GridPrototype-5.apk
+-rw-r--r-- 1 runner runner  3907468 Jan  1  1981 global-metadata.dat
+-rw-r--r-- 1 runner runner 30436760 Jan  1  1981 libil2cpp.so
