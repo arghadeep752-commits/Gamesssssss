@@ -171,7 +171,7 @@ try {
     record('64-bit Windows program runs (notepad)', np64 >= 0, `${np64} ms ${sh('tail -n 3 /tmp/cloudpc/notepad64.log').replace(/\n/g, ' | ')}`);
     await sleep(4000);
     await page.screenshot({ path: `${OUT}/10-windows-notepad.png` });
-    if (sh('uname -m') === 'x86_64') {
+    {
     sh('setsid /opt/cloudpc/bin/cloudpc-windows --run "C:\\\\windows\\\\syswow64\\\\winver.exe" > /tmp/cloudpc/winver32.log 2>&1 < /dev/null &');
     const wv32 = await waitFor(() => /^\d+/.test(sh("xdotool search --onlyvisible --name 'About Wine' | head -1")), 180000, 3000);
     record('32-bit Windows program runs (winver)', wv32 >= 0, `${wv32} ms ${sh('tail -n 3 /tmp/cloudpc/winver32.log').replace(/\n/g, ' | ')}`);

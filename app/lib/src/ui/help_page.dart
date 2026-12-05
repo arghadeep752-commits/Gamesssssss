@@ -65,8 +65,9 @@ class HelpPage extends StatelessWidget {
               lines: [
                 'Open "Windows Apps" on the desktop. The first time, it installs Windows support (Wine, about 100 MB).',
                 'Then open any .exe file - for example from Phone Storage > Download.',
-                'Phones use ARM processors, so Windows programs are translated by Box64: 64-bit programs work but run slowly, '
-                    'and 32-bit-only programs are not supported yet. Small tools work best; big programs and games will not.',
+                'Phones use ARM processors, so Windows programs are translated by Box64 and run slower than on a PC. '
+                    'Small tools work best; big programs and games will not.',
+                'Windows support starts several helper programs. On Android 12 and newer, close Firefox and other big programs first.',
               ],
             ),
             _Block(

@@ -32,9 +32,9 @@ wine_cmd() {
 
 latest_wine_url() {
   if [ "$ARCH" = "aarch64" ]; then
-    # Under Box64 the classic 64-bit Wine 10.0 build works; newer and WoW64
-    # builds crash or hang there (tested in CI). 64-bit Windows programs only.
-    echo "https://github.com/Kron4ek/Wine-Builds/releases/download/10.0/wine-10.0-amd64.tar.xz"
+    # Under Box64 the Wine 10.0 WoW64 build runs 64- and 32-bit programs;
+    # Wine 11 builds crash there (tested in CI with Box64 0.4.4).
+    echo "https://github.com/Kron4ek/Wine-Builds/releases/download/10.0/wine-10.0-amd64-wow64.tar.xz"
     return 0
   fi
   # Kron4ek's portable Wine builds; the WoW64 build runs 32- and 64-bit programs
@@ -53,7 +53,7 @@ install_wine() {
   if [ -f "$STAMP" ]; then return 0; fi
   say "Installing Windows program support (Wine). This happens only once."
   if [ "$ARCH" = "aarch64" ]; then
-    say "Your phone uses an ARM processor, so Box64 translates Windows programs. 64-bit programs work; they run slower than on a PC, and 32-bit-only programs are not supported yet."
+    say "Your phone uses an ARM processor, so Box64 translates Windows programs. They run slower than on a PC."
   fi
   local url tmp
   url="${CPC_WINE_URL:-$(latest_wine_url)}"
@@ -69,10 +69,17 @@ install_wine() {
   basename "$url" > "$STAMP"
 
   say "Preparing the Windows folder (C: drive). The first time can take a few minutes…"
+  local code
   if [ "$ARCH" = "aarch64" ]; then
     BOX64_LOG=0 BOX64_NOBANNER=1 box64 "$(wine_bin)" wineboot --init >/tmp/cloudpc/wineboot.log 2>&1
   else
     "$(wine_bin)" wineboot --init >/tmp/cloudpc/wineboot.log 2>&1
+  fi
+  code=$?
+  if [ "$code" -ne 0 ] || [ ! -d "$WINEPREFIX/drive_c" ]; then
+    rm -f "$STAMP"
+    tail -n 5 /tmp/cloudpc/wineboot.log
+    fail "Windows support could not start on this phone (code $code). Details: /tmp/cloudpc/wineboot.log"
   fi
   mkdir -p "$HOME/Desktop"
   if [ -d "$WINEPREFIX/drive_c" ] && [ ! -e "$HOME/Desktop/Windows C drive" ]; then

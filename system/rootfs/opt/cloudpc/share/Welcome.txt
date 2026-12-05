@@ -31,9 +31,9 @@ INSTALL MORE PC SOFTWARE
 
 WINDOWS PROGRAMS (BETA)
   Open "Windows Apps" on the desktop. The first time it installs Wine
-  (about 100 MB). Then open any .exe file. On phones, 64-bit Windows
-  programs run through Box64 (slowly); 32-bit-only programs are not
-  supported yet.
+  (about 100 MB). Then open any .exe file. On phones, Windows programs
+  run through Box64, so they are slower than on a PC. Small tools work
+  best; big programs and games will not.
 
 YOUR PHONE'S FILES
   Open "Phone Storage" on the desktop (or /sdcard in Files).
