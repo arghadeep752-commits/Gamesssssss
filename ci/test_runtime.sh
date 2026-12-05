@@ -308,6 +308,10 @@ else
         cp "$WORK"/babylon.js "$WORK"/babylonjs.loaders.min.js "$KIT/" 2>/dev/null
         (cd "$WORK/out-il2cpp-primary" && find . -type f -name '*.glb' -size -40M -print0 | xargs -0 -r -I{} cp --parents {} "$KIT/glb/")
         cp "$LOGS/il2cpp-glb.txt" "$KIT/" 2>/dev/null
+        # small scene GLBs also go into the CI report (pushed to git) for viewer testing
+        mkdir -p "$LOGS/viewer-glb"
+        (cd "$WORK/out-il2cpp-primary" && find . -type f -name '*.glb' -size -25M | head -n 12 | while read -r g; do
+           cp --parents "$g" "$LOGS/viewer-glb/"; done)
       fi
     else
       note "- :warning: POST /LoadFolder -> HTTP $code, but nothing was loaded"
