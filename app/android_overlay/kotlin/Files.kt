@@ -29,7 +29,7 @@ object Files {
             try { Os.chmod(path, 0b111_000_000) } catch (_: ErrnoException) { }
             val children = File(path).list() ?: emptyArray()
             for (name in children) deleteTree("$path/$name")
-            try { Os.rmdir(path) } catch (_: ErrnoException) { }
+            try { Os.remove(path) } catch (_: ErrnoException) { }
         } else {
             try { Os.remove(path) } catch (_: ErrnoException) { }
         }
