@@ -26,7 +26,7 @@ import android.widget.FrameLayout;
  * gameplay video with PS5-style controls -> "Device Not Compatible" -> OK closes the app.
  */
 public class MainActivity extends Activity {
-    private static final int SPLASH = 0, ROTATE = 1, HOME = 2, GAME = 3, PLAY = 4;
+    private static final int SPLASH = 0, ROTATE = 1, HOME = 2, GAME = 3, PLAY = 4, SETTINGS = 5;
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private FrameLayout root;
@@ -34,6 +34,8 @@ public class MainActivity extends Activity {
     private SplashView splash;
     private PlayView play;
     private DeviceInfo info;
+    private Settings settings;
+    private int settingsReturn = HOME;
     private int stage = SPLASH;
     private boolean resumed;
     private boolean exiting;
@@ -44,6 +46,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Ui.init(this);
+        settings = Settings.load(this);
         Window w = getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (Build.VERSION.SDK_INT >= 28) {
@@ -70,11 +73,25 @@ public class MainActivity extends Activity {
         display.getRealMetrics(dm);
         final int dw = dm.widthPixels, dh = dm.heightPixels;
         final float hz = display.getRefreshRate();
+        int modesHz = Math.round(hz);
+        if (Build.VERSION.SDK_INT >= 23) {
+            for (Display.Mode m : display.getSupportedModes()) modesHz = Math.max(modesHz, Math.round(m.getRefreshRate()));
+        }
+        boolean hdrScreen = false;
+        if (Build.VERSION.SDK_INT >= 24) {
+            try {
+                Display.HdrCapabilities hc = display.getHdrCapabilities();
+                hdrScreen = hc != null && hc.getSupportedHdrTypes().length > 0;
+            } catch (Throwable ignored) {
+            }
+        }
+        final int maxHz = modesHz;
+        final boolean hdr = hdrScreen;
         final Context app = getApplicationContext();
         new Thread(() -> {
             DeviceInfo d;
             try {
-                d = DeviceInfo.detect(app, dw, dh, hz);
+                d = DeviceInfo.detect(app, dw, dh, hz, maxHz, hdr);
             } catch (Throwable t) {
                 d = DeviceInfo.fallback();
             }
@@ -111,25 +128,38 @@ public class MainActivity extends Activity {
     private void goHome() {
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         stage = HOME;
-        show(new HomeView(this, info), true);
+        show(new HomeView(this, info, settings), true);
     }
 
     void openGame() {
         if (stage != HOME || !navOk()) return;
         stage = GAME;
-        show(new GameView(this, info), true);
+        show(new GameView(this, info, settings), true);
     }
 
     void backToHome() {
         if (stage != GAME || !navOk()) return;
         stage = HOME;
-        show(new HomeView(this, info), true);
+        show(new HomeView(this, info, settings), true);
+    }
+
+    void openSettings() {
+        if ((stage != HOME && stage != GAME) || !navOk()) return;
+        settingsReturn = stage;
+        stage = SETTINGS;
+        show(new SettingsView(this, info, settings), true);
+    }
+
+    void closeSettings() {
+        if (stage != SETTINGS || !navOk()) return;
+        stage = settingsReturn;
+        show(stage == GAME ? new GameView(this, info, settings) : new HomeView(this, info, settings), true);
     }
 
     void startGame() {
         if (stage != GAME || !navOk()) return;
         stage = PLAY;
-        play = new PlayView(this, info);
+        play = new PlayView(this, info, settings);
         show(play, true);
         play.begin();
     }
@@ -141,7 +171,7 @@ public class MainActivity extends Activity {
             play = null;
         }
         stage = HOME;
-        show(new HomeView(this, info), true);
+        show(new HomeView(this, info, settings), true);
     }
 
     /** The "crash": the screen cuts to black and the app closes itself. */
@@ -201,6 +231,10 @@ public class MainActivity extends Activity {
         if (exiting) return;
         if (stage == GAME) {
             backToHome();
+            return;
+        }
+        if (stage == SETTINGS) {
+            closeSettings();
             return;
         }
         if (stage == PLAY) {

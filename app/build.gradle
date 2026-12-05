@@ -46,7 +46,7 @@ android {
     }
 
     androidResources {
-        // The gameplay video is streamed straight from the APK, so it must stay uncompressed.
-        noCompress 'mp4'
+        // Stream files are read straight from the APK, so they must stay uncompressed.
+        noCompress 'mp4', 'm4a'
     }
 }

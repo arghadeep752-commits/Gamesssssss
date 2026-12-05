@@ -18,7 +18,7 @@ final class GameView extends FrameLayout {
     private final TextView desc;
     private final LinearLayout col;
 
-    GameView(MainActivity a, DeviceInfo info) {
+    GameView(MainActivity a, DeviceInfo info, Settings s) {
         super(a);
         setBackgroundColor(Ui.BG);
         int side = a.sideInset();
@@ -64,7 +64,8 @@ final class GameView extends FrameLayout {
         col.addView(desc, Ui.lp(MATCH, WRAP, 0, Ui.dp(12), Ui.dp(10), 0));
 
         LinearLayout chips = new LinearLayout(a);
-        String[] cs = {"HD", "60 FPS", "Stereo", "PS layout"};
+        String[] cs = {Settings.RES_LABELS[s.resolvedRes(info)], s.targetFps(info) + " FPS",
+                Settings.CODEC_LABELS[s.resolvedCodec()], "PS layout"};
         for (int i = 0; i < cs.length; i++) {
             chips.addView(Ui.chip(a, cs[i]), Ui.lp(WRAP, WRAP, i == 0 ? 0 : Ui.dp(6), 0, 0, 0));
         }
@@ -80,15 +81,32 @@ final class GameView extends FrameLayout {
         TextView pt = Ui.text(a, "PLAY", 16, Ui.TEXT, Ui.black());
         pt.setLetterSpacing(0.14f);
         play.addView(pt, Ui.lp(WRAP, WRAP, Ui.dp(10), 0, 0, 0));
-        col.addView(play, Ui.lp(WRAP, Ui.dp(52), 0, Ui.dp(20), 0, 0));
+        LinearLayout actions = new LinearLayout(a);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        actions.addView(play, Ui.lp(WRAP, Ui.dp(52)));
         Ui.pressable(play, a::startGame);
+        LinearLayout tune = new LinearLayout(a);
+        tune.setGravity(Gravity.CENTER);
+        tune.setBackground(Ui.rounded(0x1FFFFFFF, 26, 0x33FFFFFF));
+        tune.setPadding(Ui.dp(18), 0, Ui.dp(20), 0);
+        tune.setContentDescription("Stream settings");
+        tune.addView(new IconView(a, IconView.GEAR, Ui.TEXT), Ui.lp(Ui.dp(18), Ui.dp(18)));
+        tune.addView(Ui.text(a, "Stream settings", 13.5f, Ui.TEXT, Ui.medium()), Ui.lp(WRAP, WRAP, Ui.dp(8), 0, 0, 0));
+        actions.addView(tune, Ui.lp(WRAP, Ui.dp(52), Ui.dp(10), 0, 0, 0));
+        Ui.pressable(tune, a::openSettings);
+        col.addView(actions, Ui.lp(WRAP, WRAP, 0, Ui.dp(20), 0, 0));
 
+        int level = s.levelFor(info, s.resolvedRes(info));
+        String res = Settings.RES_LABELS[s.resolvedRes(info)];
         LinearLayout dev = new LinearLayout(a);
         dev.setGravity(Gravity.CENTER_VERTICAL);
         View dot = new View(a);
-        dot.setBackground(Ui.oval(Ui.GREEN));
+        dot.setBackground(Ui.oval(level == 0 ? Ui.GREEN : (level == 1 ? Ui.AMBER : Ui.RED)));
         dev.addView(dot, Ui.lp(Ui.dp(7), Ui.dp(7)));
-        TextView dt = Ui.text(a, "Optimized for " + info.name + "  \u00B7  " + info.network, 11.5f, Ui.TEXT_2, Ui.regular());
+        String status = level == 0 ? "Optimized for " + info.name + "  \u00B7  " + info.network
+                : (level == 1 ? res + " may stutter on your " + info.name
+                : "Heavy lag expected at " + res + " on your " + info.name);
+        TextView dt = Ui.text(a, status, 11.5f, level == 0 ? Ui.TEXT_2 : (level == 1 ? Ui.AMBER : Ui.RED), Ui.regular());
         dt.setSingleLine(true);
         dt.setEllipsize(TextUtils.TruncateAt.END);
         dev.addView(dt, Ui.lp(WRAP, WRAP, Ui.dp(8), 0, 0, 0));

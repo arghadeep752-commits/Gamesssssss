@@ -2,6 +2,8 @@ package com.gml.cloud;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.media.MediaCodecInfo;
+import android.media.MediaCodecList;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -15,45 +17,80 @@ import android.opengl.GLES20;
 import android.os.Build;
 import android.os.Environment;
 import android.os.StatFs;
-import android.provider.Settings;
+import android.provider.Settings.Global;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-/** Detects the phone the game is going to be streamed to. Every value is read from the device. */
+/** Detects the phone the game is streamed to and what it can handle. Every value is read from the device. */
 final class DeviceInfo {
     private static final String DOT = "  \u00B7  ";
 
-    String name;      // e.g. "Galaxy A21s"
-    String maker;     // e.g. "Samsung"
-    String model;     // e.g. "SM-A217F"
-    String android;   // e.g. "12 - One UI 4.1"
-    String chip;      // e.g. "Exynos 850 - 8-core"
-    String gpu;       // e.g. "Mali-G52"
-    String ram;       // e.g. "4 GB"
-    String storage;   // e.g. "64 GB - 21 GB free"
-    String display;   // e.g. "1600 x 720 - 60 Hz"
+    String name;        // e.g. "Galaxy A21s"
+    String maker;       // e.g. "Samsung"
+    String model;       // e.g. "SM-A217F"
+    String android;     // e.g. "12 - One UI 4.1"
+    String chip;        // e.g. "Exynos 850 - 8-core"
+    String chipName;    // e.g. "Exynos 850"
+    String gpu;         // e.g. "Mali-G52"
+    String ram;         // e.g. "4 GB"
+    String storage;     // e.g. "64 GB - 21 GB free"
+    String display;     // e.g. "1600 x 720 - 60 Hz"
     String network = "Offline";
     boolean online;
     boolean wifi;
+    double ramGb;
+    long freeBytes;
 
-    static DeviceInfo detect(Context c, int dispW, int dispH, float refresh) {
+    // Streaming capabilities
+    int refreshHz = 60;
+    boolean hdr;
+    int shortSide = 720;
+    int longSide = 1600;
+    int displayRes = 3;
+    String displayLabel = "HD+";
+    String aspectLabel = "20:9";
+    int maxDecodeRes = 4;
+    String maxDecodeLabel = "1080p" + DOT + "60 FPS";
+    int playableHeight = 1080;
+    boolean avcHw = true;
+    boolean hevcHw;
+    boolean vp9Hw;
+    boolean av1Hw;
+    String avcDecoder = "";
+    String hwCodecs = "H.264";
+    int deviceClass = 1;
+    int recommendedRes = 3;
+
+    static DeviceInfo detect(Context c, int dispW, int dispH, float refresh, int maxHz, boolean hdr) {
         DeviceInfo d = fallback();
         d.name = marketName(c, d.model);
         d.android = androidVersion();
-        d.chip = chip();
+        String[] ch = chip();
+        d.chipName = ch[0];
+        d.chip = ch[1];
         String g = null;
         try {
             g = gpuRenderer();
         } catch (Throwable ignored) {
         }
         d.gpu = (g == null || g.trim().isEmpty()) ? "Unknown" : cleanGpu(g);
-        d.ram = ram(c);
-        d.storage = storage();
-        int w = Math.max(dispW, dispH), h = Math.min(dispW, dispH);
-        d.display = w + " \u00D7 " + h + DOT + Math.round(refresh) + " Hz";
+        ram(c, d);
+        storage(d);
+        d.longSide = Math.max(dispW, dispH);
+        d.shortSide = Math.min(dispW, dispH);
+        d.refreshHz = Math.max(Math.round(refresh), maxHz);
+        if (d.refreshHz <= 0) d.refreshHz = 60;
+        d.display = d.longSide + " \u00D7 " + d.shortSide + DOT + d.refreshHz + " Hz";
+        d.hdr = hdr;
+        screen(d);
         network(c, d);
+        codecs(d);
+        d.deviceClass = deviceClass(d);
+        d.recommendedRes = recommend(d);
         return d;
     }
 
@@ -63,7 +100,8 @@ final class DeviceInfo {
         d.model = (Build.MODEL == null || Build.MODEL.isEmpty()) ? "Android" : Build.MODEL;
         d.name = d.model;
         d.android = Build.VERSION.RELEASE + DOT + "API " + Build.VERSION.SDK_INT;
-        d.chip = cap(Build.HARDWARE);
+        d.chipName = cap(Build.HARDWARE);
+        d.chip = d.chipName;
         d.gpu = "Unknown";
         d.ram = "Unknown";
         d.storage = "Unknown";
@@ -86,7 +124,7 @@ final class DeviceInfo {
         }
         try {
             // Samsung (and most others) store the marketing name here by default.
-            String dn = Settings.Global.getString(c.getContentResolver(), "device_name");
+            String dn = Global.getString(c.getContentResolver(), "device_name");
             if (dn != null && !dn.trim().isEmpty() && dn.trim().length() <= 32) return dn.trim();
         } catch (Throwable ignored) {
         }
@@ -122,7 +160,8 @@ final class DeviceInfo {
         }
     }
 
-    private static String chip() {
+    /** {short chip name, chip name with core count}. */
+    private static String[] chip() {
         String hw = Build.HARDWARE == null ? "" : Build.HARDWARE.toLowerCase(Locale.US);
         String board = Build.BOARD == null ? "" : Build.BOARD.toLowerCase(Locale.US);
         String src = hw;
@@ -149,7 +188,7 @@ final class DeviceInfo {
         }
         if (name == null) name = "qcom".equals(hw) ? "Qualcomm Snapdragon" : cap(Build.HARDWARE);
         int cores = Runtime.getRuntime().availableProcessors();
-        return name + DOT + cores + "-core";
+        return new String[]{name, name + DOT + cores + "-core"};
     }
 
     /** Real GPU name from an off-screen OpenGL ES context (e.g. "Mali-G52", "Adreno 618"). */
@@ -189,12 +228,13 @@ final class DeviceInfo {
         return g.replace("(TM)", "").replace("(tm)", "").replaceAll("\\s+", " ").trim();
     }
 
-    private static String ram(Context c) {
+    private static void ram(Context c, DeviceInfo d) {
         try {
             ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
             ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
             am.getMemoryInfo(mi);
             double gb = mi.totalMem / 1073741824.0;
+            d.ramGb = gb;
             double[] sizes = {1, 1.5, 2, 3, 4, 6, 8, 10, 12, 16, 18, 20, 24, 32};
             double pick = Math.ceil(gb);
             for (double s : sizes) {
@@ -203,16 +243,17 @@ final class DeviceInfo {
                     break;
                 }
             }
-            return (pick == Math.floor(pick) ? String.valueOf((int) pick) : String.valueOf(pick)) + " GB";
+            d.ram = (pick == Math.floor(pick) ? String.valueOf((int) pick) : String.valueOf(pick)) + " GB";
         } catch (Throwable t) {
-            return "Unknown";
+            d.ram = "Unknown";
         }
     }
 
-    private static String storage() {
+    private static void storage(DeviceInfo d) {
         try {
             StatFs st = new StatFs(Environment.getDataDirectory().getPath());
-            double total = st.getTotalBytes() / 1e9, free = st.getAvailableBytes() / 1e9;
+            d.freeBytes = st.getAvailableBytes();
+            double total = st.getTotalBytes() / 1e9, free = d.freeBytes / 1e9;
             int[] sizes = {8, 16, 32, 64, 128, 256, 512, 1024, 2048};
             int pick = (int) Math.ceil(total);
             for (int s : sizes) {
@@ -222,10 +263,132 @@ final class DeviceInfo {
                 }
             }
             String t = pick >= 1024 ? (pick / 1024) + " TB" : pick + " GB";
-            return t + DOT + Math.round(free) + " GB free";
+            d.storage = t + DOT + Math.round(free) + " GB free";
         } catch (Throwable t) {
-            return "Unknown";
+            d.storage = "Unknown";
         }
+    }
+
+    private static void screen(DeviceInfo d) {
+        int s = d.shortSide;
+        d.displayRes = s >= 2100 ? 6 : s >= 1400 ? 5 : s >= 1060 ? 4 : s >= 700 ? 3 : 2;
+        d.displayLabel = s >= 2100 ? "4K" : s >= 1400 ? "QHD+" : s >= 1060 ? "FHD+" : s >= 700 ? "HD+" : "qHD";
+        if (s > 0) d.aspectLabel = Math.round(d.longSide * 9f / s) + ":9";
+    }
+
+    static boolean isHardware(MediaCodecInfo ci) {
+        if (Build.VERSION.SDK_INT >= 29) return ci.isHardwareAccelerated();
+        String n = ci.getName().toLowerCase(Locale.US);
+        return !(n.startsWith("omx.google.") || n.startsWith("c2.android.") || n.contains(".sw.")
+                || n.endsWith(".sw") || n.contains("ffmpeg"));
+    }
+
+    private static int maxRes(MediaCodecInfo.VideoCapabilities vc) {
+        try {
+            if (vc.areSizeAndRateSupported(7680, 4320, 30)) return 7;
+            if (vc.areSizeAndRateSupported(3840, 2160, 30)) return 6;
+            if (vc.areSizeAndRateSupported(2560, 1440, 60)) return 5;
+            if (vc.areSizeAndRateSupported(1920, 1080, 60)) return 4;
+            if (vc.areSizeAndRateSupported(1280, 720, 60)) return 3;
+            if (vc.areSizeAndRateSupported(640, 480, 30)) return 2;
+        } catch (Throwable ignored) {
+        }
+        return 1;
+    }
+
+    /** Real decoder capabilities from MediaCodecList: hardware codecs and the highest resolution. */
+    private static void codecs(DeviceInfo d) {
+        d.avcHw = false;
+        int bestHw = 0, bestAny = 0, playable = 0;
+        try {
+            MediaCodecList list = new MediaCodecList(MediaCodecList.REGULAR_CODECS);
+            for (MediaCodecInfo ci : list.getCodecInfos()) {
+                if (ci.isEncoder()) continue;
+                boolean hw = isHardware(ci);
+                for (String type : ci.getSupportedTypes()) {
+                    String t = type.toLowerCase(Locale.US);
+                    boolean avc = t.equals("video/avc");
+                    boolean hevc = t.equals("video/hevc");
+                    boolean vp9 = t.equals("video/x-vnd.on2.vp9");
+                    boolean av1 = t.equals("video/av01");
+                    if (!avc && !hevc && !vp9 && !av1) continue;
+                    MediaCodecInfo.VideoCapabilities vc = null;
+                    try {
+                        vc = ci.getCapabilitiesForType(type).getVideoCapabilities();
+                    } catch (Throwable ignored) {
+                    }
+                    int r = vc == null ? 1 : maxRes(vc);
+                    if (hw) {
+                        bestHw = Math.max(bestHw, r);
+                        if (avc) {
+                            d.avcHw = true;
+                            if (d.avcDecoder.isEmpty()) d.avcDecoder = ci.getName();
+                        }
+                        if (hevc) d.hevcHw = true;
+                        if (vp9) d.vp9Hw = true;
+                        if (av1) d.av1Hw = true;
+                    }
+                    bestAny = Math.max(bestAny, r);
+                    if (avc && vc != null) {
+                        int p = 480;
+                        try {
+                            if (vc.areSizeAndRateSupported(1920, 1080, 60)) p = 1080;
+                            else if (vc.areSizeAndRateSupported(1280, 720, 60)) p = 720;
+                        } catch (Throwable ignored) {
+                        }
+                        playable = Math.max(playable, p);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        d.maxDecodeRes = bestHw > 0 ? bestHw : Math.max(3, bestAny);
+        d.playableHeight = playable == 0 ? 720 : playable;
+        d.maxDecodeLabel = Settings.RES_LABELS[d.maxDecodeRes] + DOT + (d.maxDecodeRes >= 6 ? "30" : "60") + " FPS";
+        StringBuilder sb = new StringBuilder();
+        if (d.avcHw) sb.append("H.264");
+        if (d.hevcHw) sb.append(sb.length() > 0 ? DOT : "").append("H.265");
+        if (d.vp9Hw) sb.append(sb.length() > 0 ? DOT : "").append("VP9");
+        if (d.av1Hw) sb.append(sb.length() > 0 ? DOT : "").append("AV1");
+        d.hwCodecs = sb.length() == 0 ? "Software only" : sb.toString();
+    }
+
+    private static int deviceClass(DeviceInfo d) {
+        int s = 0;
+        if (d.ramGb >= 11) s += 4;
+        else if (d.ramGb >= 7.5) s += 3;
+        else if (d.ramGb >= 5.5) s += 2;
+        else if (d.ramGb >= 2.8) s += 1;
+        if (Runtime.getRuntime().availableProcessors() >= 8) s += 1;
+        s += gpuScore(d.gpu);
+        return s <= 2 ? 0 : (s <= 4 ? 1 : (s <= 6 ? 2 : 3));
+    }
+
+    private static int gpuScore(String gpu) {
+        String g = gpu == null ? "" : gpu.toLowerCase(Locale.US);
+        if (g.contains("immortalis") || g.contains("xclipse")) return 3;
+        int n = firstNumber(g);
+        if (g.contains("adreno")) return n >= 700 ? 3 : (n >= 640 ? 2 : (n >= 600 ? 1 : 0));
+        if (g.contains("mali-g") || g.contains("mali g")) {
+            if (n >= 100) return n >= 700 ? 3 : 2;
+            return n >= 76 ? 2 : (n >= 57 ? 1 : 0);
+        }
+        if (g.contains("powervr")) return 0;
+        return 1;
+    }
+
+    private static int firstNumber(String s) {
+        Matcher m = Pattern.compile("(\\d{2,3})").matcher(s);
+        return m.find() ? Integer.parseInt(m.group(1)) : 0;
+    }
+
+    /** Best stream resolution for this phone: limited by the screen, the chip and the network. */
+    private static int recommend(DeviceInfo d) {
+        int cls = d.deviceClass == 0 ? 3 : (d.deviceClass == 1 ? 4 : 5);
+        int r = Math.min(d.displayRes, Math.min(cls, d.maxDecodeRes));
+        r = Math.min(r, 5);
+        if (!d.wifi) r = Math.min(r, 3);
+        return Math.max(1, r);
     }
 
     @SuppressWarnings("deprecation")
@@ -245,6 +408,7 @@ final class DeviceInfo {
                     d.network = "Mobile data";
                 } else if (nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
                     d.network = "Ethernet";
+                    d.wifi = true;
                 } else {
                     d.network = "Connected";
                 }

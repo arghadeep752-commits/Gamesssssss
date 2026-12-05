@@ -8,10 +8,12 @@ import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -153,6 +155,52 @@ final class Ui {
             return false;
         });
         v.setOnClickListener(view -> onClick.run());
+    }
+
+    /** Selectable option chip with an optional status dot (0 green, 1 amber, 2 red, -1 none). */
+    static LinearLayout choiceChip(Context c, String label, boolean selected, int level) {
+        LinearLayout chip = new LinearLayout(c);
+        chip.setGravity(Gravity.CENTER_VERTICAL);
+        chip.setPadding(dp(11), dp(7), dp(12), dp(7));
+        chip.setBackground(selected ? rounded(BLUE, 10) : rounded(0x10FFFFFF, 10, 0x22FFFFFF));
+        if (level >= 0) {
+            View dot = new View(c);
+            dot.setBackground(oval(level == 0 ? GREEN : (level == 1 ? AMBER : RED)));
+            chip.addView(dot, lp(dp(6), dp(6), 0, 0, dp(7), 0));
+        }
+        chip.addView(text(c, label, 12.5f, selected ? TEXT : 0xFFD3DAE8, selected ? bold() : medium()), lp(WRAP, WRAP));
+        return chip;
+    }
+
+    static TextView solidButton(Context c, String label) {
+        TextView b = text(c, label, 13.5f, TEXT, bold());
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(gradient(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{BLUE, BLUE_DARK}, 18));
+        b.setPadding(dp(16), dp(8), dp(16), dp(8));
+        return b;
+    }
+
+    static TextView outlineButton(Context c, String label) {
+        TextView b = text(c, label, 12.5f, TEXT, medium());
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(rounded(alpha(BLUE, 0.12f), 18, alpha(BLUE, 0.6f)));
+        b.setPadding(dp(14), dp(8), dp(14), dp(8));
+        return b;
+    }
+
+    /** Round translucent button with an icon (back, settings...). */
+    static FrameLayout iconButton(Context c, int icon, String description) {
+        FrameLayout f = new FrameLayout(c);
+        f.setBackground(rounded(0x4D000000, 21, 0x40FFFFFF));
+        f.addView(new IconView(c, icon, TEXT), new FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER));
+        f.setContentDescription(description);
+        return f;
+    }
+
+    static TextView sectionLabel(Context c, String s) {
+        TextView t = text(c, s, 10.5f, TEXT_3, bold());
+        t.setLetterSpacing(0.16f);
+        return t;
     }
 
     /** Small rounded label, e.g. "60 FPS". */

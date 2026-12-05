@@ -11,7 +11,7 @@ import android.view.View;
 /** Small vector icons drawn with Canvas, so the app needs no icon resources. */
 final class IconView extends View {
     static final int BACK = 1, PLAY = 2, CHECK = 3, ALERT = 4, PHONE = 5, WIFI = 6, SIGNAL = 7,
-            ARROW = 8, PAUSE = 9, OFFLINE = 10;
+            ARROW = 8, PAUSE = 9, OFFLINE = 10, GEAR = 11, STORAGE = 12;
 
     private final int type;
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -126,6 +126,28 @@ final class IconView extends View {
                 canvas.drawLine(cx - s * 0.22f, cy - s * 0.22f, cx + s * 0.22f, cy + s * 0.22f, stroke);
                 canvas.drawLine(cx + s * 0.22f, cy - s * 0.22f, cx - s * 0.22f, cy + s * 0.22f, stroke);
                 break;
+            case GEAR: {
+                float ro = s * 0.25f;
+                stroke.setStrokeWidth(Math.max(1.5f, s * 0.085f));
+                canvas.drawCircle(cx, cy, ro, stroke);
+                canvas.drawCircle(cx, cy, s * 0.09f, stroke);
+                stroke.setStrokeWidth(Math.max(2f, s * 0.13f));
+                for (int i = 0; i < 8; i++) {
+                    double a = Math.PI / 4 * i;
+                    float c1 = (float) Math.cos(a), s1 = (float) Math.sin(a);
+                    canvas.drawLine(cx + c1 * ro * 1.15f, cy + s1 * ro * 1.15f, cx + c1 * ro * 1.45f, cy + s1 * ro * 1.45f, stroke);
+                }
+                break;
+            }
+            case STORAGE: {
+                stroke.setStrokeWidth(Math.max(1.5f, s * 0.085f));
+                rect.set(cx - s * 0.30f, cy - s * 0.27f, cx + s * 0.30f, cy + s * 0.27f);
+                canvas.drawRoundRect(rect, s * 0.07f, s * 0.07f, stroke);
+                canvas.drawLine(cx - s * 0.30f, cy, cx + s * 0.30f, cy, stroke);
+                canvas.drawCircle(cx + s * 0.17f, cy - s * 0.135f, s * 0.045f, fill);
+                canvas.drawCircle(cx + s * 0.17f, cy + s * 0.135f, s * 0.045f, fill);
+                break;
+            }
             default:
                 break;
         }

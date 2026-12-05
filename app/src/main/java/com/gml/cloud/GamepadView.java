@@ -17,7 +17,6 @@ import android.view.animation.DecelerateInterpolator;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 /**
  * PS5-style touch controller: L1/L2/R1/R2, D-pad, two analog sticks, triangle/circle/cross/square,
@@ -35,6 +34,7 @@ final class GamepadView extends View {
         String label;
         boolean round;
         boolean pressed;
+        boolean menu;
         float cx, cy, r, corner;
         final RectF rect = new RectF();
         float kx, ky;
@@ -52,24 +52,15 @@ final class GamepadView extends View {
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path arm = new Path();
     private final Path tmp = new Path();
-    private final RectF hud = new RectF();
-    private final Random rnd = new Random();
     private final Vibrator vib;
     private CornerPathEffect armCorners;
     private int safe;
     private float u = 2f;
-    private int ping = 21;
+    private float sizeScale = 1f;
+    private boolean haptics = true;
+    private boolean showPad = true;
     private boolean active = true;
     private Runnable onMenu;
-
-    private final Runnable hudTick = new Runnable() {
-        @Override
-        public void run() {
-            ping = 17 + rnd.nextInt(10);
-            invalidate();
-            if (active) postDelayed(this, 1400);
-        }
-    };
 
     GamepadView(Context c) {
         super(c);
@@ -86,19 +77,38 @@ final class GamepadView extends View {
 
     void setSafeInset(int px) {
         safe = px;
-        if (getWidth() > 0 && getHeight() > 0) {
-            layoutControls(getWidth(), getHeight());
-            invalidate();
-        }
+        relayout();
     }
 
     void setOnMenu(Runnable r) {
         onMenu = r;
     }
 
+    /** Controller size (0.86 / 1 / 1.14) and haptics from the settings. */
+    void setStyle(float scale, boolean haptics) {
+        this.haptics = haptics;
+        if (scale != sizeScale) {
+            sizeScale = scale;
+            relayout();
+        }
+    }
+
+    /** When off, only the Options and home buttons stay (to open the menu). */
+    void setControlsVisible(boolean visible) {
+        if (visible == showPad) return;
+        showPad = visible;
+        releaseAll();
+        invalidate();
+    }
+
     /** Stops all input, e.g. when the session ends. */
     void freeze() {
         active = false;
+        releaseAll();
+        invalidate();
+    }
+
+    private void releaseAll() {
         owner.clear();
         for (Ctl c : ctls) {
             if (c.spring != null) c.spring.cancel();
@@ -107,20 +117,13 @@ final class GamepadView extends View {
             c.kx = 0;
             c.ky = 0;
         }
-        removeCallbacks(hudTick);
-        invalidate();
     }
 
-    @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        if (active) post(hudTick);
-    }
-
-    @Override
-    protected void onDetachedFromWindow() {
-        removeCallbacks(hudTick);
-        super.onDetachedFromWindow();
+    private void relayout() {
+        if (getWidth() > 0 && getHeight() > 0) {
+            layoutControls(getWidth(), getHeight());
+            invalidate();
+        }
     }
 
     @Override
@@ -135,7 +138,7 @@ final class GamepadView extends View {
         ctls.clear();
         owner.clear();
         if (w <= 0 || h <= 0) return;
-        u = Ui.density * Math.max(0.78f, Math.min(1.3f, (h / Ui.density) / 360f));
+        u = Ui.density * Math.max(0.78f, Math.min(1.3f, (h / Ui.density) / 360f)) * sizeScale;
         float sl = Math.max(safe, Ui.dpf(18));
         float sr = sl;
 
@@ -170,22 +173,22 @@ final class GamepadView extends View {
 
         addStick(w - sr - 170 * u, h - 70 * u, 54 * u);
 
-        // Top centre: Create | stream info | Options. Bottom centre: home button.
-        text.setTextSize(11 * u);
-        float hudW = text.measureText("720p \u00B7 60 FPS \u00B7 88 ms") + 34 * u;
-        hud.set(w / 2f - hudW / 2f, 12 * u, w / 2f + hudW / 2f, 38 * u);
+        // Create and Options sit either side of the stream stats pill; home button bottom centre.
         Runnable menu = () -> {
             if (onMenu != null) onMenu.run();
         };
-        Ctl create = addRect(null, hud.left - 12 * u - 46 * u, 12 * u, 46 * u, 26 * u);
+        float gap = Ui.dpf(104);
+        Ctl create = addRect(null, w / 2f - gap - 46 * u, 12 * u, 46 * u, 26 * u);
         create.glyph = G_CREATE;
         create.corner = 13 * u;
-        Ctl options = addRect(null, hud.right + 12 * u, 12 * u, 46 * u, 26 * u);
+        Ctl options = addRect(null, w / 2f + gap, 12 * u, 46 * u, 26 * u);
         options.glyph = G_OPTIONS;
         options.corner = 13 * u;
         options.action = menu;
+        options.menu = true;
         Ctl home = addRound(G_HOME, w / 2f, h - 30 * u, 18 * u, 0);
         home.action = menu;
+        home.menu = true;
     }
 
     private Ctl addRect(String label, float left, float top, float width, float height) {
@@ -271,6 +274,7 @@ final class GamepadView extends View {
         Ctl best = null;
         float bestScore = Float.MAX_VALUE;
         for (Ctl c : ctls) {
+            if (!showPad && !c.menu) continue;
             float score;
             if (c.type == BUTTON && !c.round) {
                 float pad = 8 * u;
@@ -347,6 +351,7 @@ final class GamepadView extends View {
 
     @SuppressWarnings("deprecation")
     private void tick() {
+        if (!haptics) return;
         try {
             if (vib == null || !vib.hasVibrator()) return;
             if (Build.VERSION.SDK_INT >= 26) {
@@ -364,11 +369,11 @@ final class GamepadView extends View {
     protected void onDraw(Canvas cv) {
         for (int i = 0; i < ctls.size(); i++) {
             Ctl c = ctls.get(i);
+            if (!showPad && !c.menu) continue;
             if (c.type == STICK) drawStick(cv, c);
             else if (c.type == DPAD) drawDpad(cv, c);
             else drawButton(cv, c);
         }
-        drawHud(cv);
     }
 
     private void drawButton(Canvas cv, Ctl c) {
@@ -377,9 +382,9 @@ final class GamepadView extends View {
         line.setStrokeWidth(1.5f * u);
         float x, y;
         if (c.round) {
-            float r = c.pressed ? c.r * 0.93f : c.r;
-            cv.drawCircle(c.cx, c.cy, r, fill);
-            cv.drawCircle(c.cx, c.cy, r, line);
+            float rr = c.pressed ? c.r * 0.93f : c.r;
+            cv.drawCircle(c.cx, c.cy, rr, fill);
+            cv.drawCircle(c.cx, c.cy, rr, line);
             x = c.cx;
             y = c.cy;
         } else {
@@ -493,21 +498,5 @@ final class GamepadView extends View {
         cv.drawCircle(x, y, kr, line);
         line.setColor(c.pressed ? 0x80FFFFFF : 0x40FFFFFF);
         cv.drawCircle(x, y, kr * 0.6f, line);
-    }
-
-    private void drawHud(Canvas cv) {
-        if (hud.isEmpty()) return;
-        fill.setColor(0x73000000);
-        float rad = hud.height() / 2f;
-        cv.drawRoundRect(hud, rad, rad, fill);
-        fill.setColor(Ui.GREEN);
-        float dotX = hud.left + 13 * u;
-        cv.drawCircle(dotX, hud.centerY(), 3.5f * u, fill);
-        text.setColor(0xF2FFFFFF);
-        text.setTextSize(11 * u);
-        text.setTextAlign(Paint.Align.LEFT);
-        String s = "720p \u00B7 60 FPS \u00B7 " + ping + " ms";
-        cv.drawText(s, dotX + 9 * u, hud.centerY() - (text.descent() + text.ascent()) / 2f, text);
-        text.setTextAlign(Paint.Align.CENTER);
     }
 }

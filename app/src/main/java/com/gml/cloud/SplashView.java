@@ -31,6 +31,7 @@ final class SplashView extends FrameLayout {
     private final TextView cardSub;
     private final LinearLayout rows;
     private final LinearLayout footer;
+    private final TextView footerText;
     private final List<View> rowViews = new ArrayList<>();
     private DeviceInfo info;
     private boolean detectPhase;
@@ -119,8 +120,8 @@ final class SplashView extends FrameLayout {
         View dot = new View(a);
         dot.setBackground(Ui.oval(Ui.GREEN));
         footer.addView(dot, Ui.lp(Ui.dp(7), Ui.dp(7)));
-        footer.addView(Ui.text(a, "Device profile ready  \u00B7  stream optimized", 11.5f, Ui.GREEN, Ui.medium()),
-                Ui.lp(WRAP, WRAP, Ui.dp(8), 0, 0, 0));
+        footerText = Ui.text(a, "Device profile ready", 11.5f, Ui.GREEN, Ui.medium());
+        footer.addView(footerText, Ui.lp(WRAP, WRAP, Ui.dp(8), 0, 0, 0));
         footer.setAlpha(0f);
         card.addView(footer, Ui.lp(WRAP, WRAP, 0, Ui.dp(10), 0, 0));
 
@@ -177,6 +178,8 @@ final class SplashView extends FrameLayout {
         cardShown = true;
         cardTitle.setText(info.name);
         cardSub.setText(info.maker + "  \u00B7  " + info.model);
+        footerText.setText("Device profile ready  \u00B7  recommended " + Settings.RES_LABELS[info.recommendedRes]
+                + " \u00B7 " + Math.min(60, info.refreshHz) + " FPS");
         addRow("Android", info.android);
         addRow("Processor", info.chip);
         addRow("GPU", info.gpu);

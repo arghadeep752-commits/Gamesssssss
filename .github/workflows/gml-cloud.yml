@@ -78,7 +78,9 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           ls -la "$APK" | tee logs/apk.txt
           unzip -lv "$APK" | grep -E "assets/|classes.*\.dex|AndroidManifest|ic_launcher" | tee -a logs/apk.txt
-          unzip -lv "$APK" assets/gameplay.mp4 | grep -q " Stored " && echo "OK: gameplay.mp4 stored uncompressed" | tee -a logs/apk.txt
+          for f in audio.m4a video_360.mp4 video_480.mp4 video_720.mp4 video_1080.mp4; do
+            unzip -lv "$APK" "assets/$f" | grep -q " Stored " && echo "OK: $f stored uncompressed" | tee -a logs/apk.txt
+          done
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
           "$AAPT2" dump badging "$APK" | grep -E "package:|sdkVersion|targetSdkVersion|uses-permission|application-label|application-icon|launchable" | tee -a logs/apk.txt
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)

@@ -18,7 +18,7 @@ import android.widget.TextView;
 final class HomeView extends FrameLayout {
     private final FrameLayout card;
 
-    HomeView(MainActivity a, DeviceInfo info) {
+    HomeView(MainActivity a, DeviceInfo info, Settings s) {
         super(a);
         setBackgroundColor(Ui.BG);
         int side = a.sideInset();
@@ -54,6 +54,9 @@ final class HomeView extends FrameLayout {
         int netIcon = info.wifi ? IconView.WIFI : (info.online ? IconView.SIGNAL : IconView.OFFLINE);
         bar.addView(pill(a, netIcon, info.network, info.online ? Ui.TEXT : Ui.AMBER, false), Ui.lp(WRAP, WRAP));
         bar.addView(pill(a, IconView.PHONE, info.name, Ui.TEXT, true), Ui.lp(WRAP, WRAP, Ui.dp(8), 0, 0, 0));
+        FrameLayout gear = Ui.iconButton(a, IconView.GEAR, "Settings");
+        bar.addView(gear, Ui.lp(Ui.dp(38), Ui.dp(38), Ui.dp(8), 0, 0, 0));
+        Ui.pressable(gear, a::openSettings);
         col.addView(bar, Ui.lp(MATCH, Ui.dp(48)));
 
         TextView label = Ui.text(a, "FEATURED", 11, Ui.TEXT_3, Ui.bold());
@@ -96,7 +99,7 @@ final class HomeView extends FrameLayout {
         txt.addView(Ui.text(a, "Action  \u00B7  Open World  \u00B7  18+", 13, Ui.TEXT_2, Ui.regular()),
                 Ui.lp(WRAP, WRAP, 0, Ui.dp(8), 0, 0));
         LinearLayout chips = new LinearLayout(a);
-        String[] cs = {"HD", "60 FPS", "PS controls"};
+        String[] cs = {Settings.RES_LABELS[s.resolvedRes(info)], s.targetFps(info) + " FPS", "PS controls"};
         for (int i = 0; i < cs.length; i++) {
             chips.addView(Ui.chip(a, cs[i]), Ui.lp(WRAP, WRAP, i == 0 ? 0 : Ui.dp(6), 0, 0, 0));
         }
