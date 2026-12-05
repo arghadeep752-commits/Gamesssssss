@@ -141,7 +141,7 @@ adb shell am force-stop "$PKG"
 
 print_shots
 echo "===== app log ====="
-adb logcat -d -s GML:I GML:W | tail -n 80
+adb logcat -d -s GML:I | tail -n 80
 echo "===== crashes ====="
 adb logcat -d -v brief | grep -E "AndroidRuntime: (FATAL|Process|java)|FATAL EXCEPTION|has died" | tail -n 60
 if adb logcat -d | grep -q "FATAL EXCEPTION"; then

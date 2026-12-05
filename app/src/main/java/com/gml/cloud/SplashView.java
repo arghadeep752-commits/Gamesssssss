@@ -178,7 +178,7 @@ final class SplashView extends FrameLayout {
         cardShown = true;
         cardTitle.setText(info.name);
         cardSub.setText(info.maker + "  \u00B7  " + info.model);
-        footerText.setText("Device profile ready  \u00B7  recommended " + Settings.RES_LABELS[info.recommendedRes]
+        footerText.setText("Recommended for this phone:  " + Settings.RES_LABELS[info.recommendedRes]
                 + " \u00B7 " + Math.min(60, info.refreshHz) + " FPS");
         addRow("Android", info.android);
         addRow("Processor", info.chip);
