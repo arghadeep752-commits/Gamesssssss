@@ -1,0 +1,29 @@
+name: Moulika tools
+# Small one-off jobs for the Moulika game (the game itself is built from the `ragini` branch).
+# Results are put on the `ragini-ci` release, where the game build picks them up.
+on:
+  push:
+    branches: [moulika-tools]
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  font:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Morning Breeze by Szymon Furjan (SIL Open Font License) from dafont
+        run: |
+          set -e
+          mkdir -p /tmp/f && cd /tmp/f
+          curl -fsSL --retry 3 -A "Mozilla/5.0 (X11; Linux x86_64)" -o mb.zip "https://dl.dafont.com/dl/?f=morning_breeze"
+          unzip -o -q mb.zip
+          ls -la
+          # only ship it if the author's licence note is still the Open Font License
+          grep -i "SIL Open Font License" readme.txt
+          zip -q /tmp/fonts_dafont.zip MorningBreeze*.otf readme.txt
+          gh release upload ragini-ci /tmp/fonts_dafont.zip -R "$GITHUB_REPOSITORY" --clobber
