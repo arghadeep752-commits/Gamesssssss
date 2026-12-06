@@ -1,5 +1,6 @@
-# Cloud PC: load the tray inside the panel process instead of a separate
-# wrapper process (Android limits how many processes an app may run).
+# Cloud PC: replaces the packaged file so the tray loads inside the panel
+# process instead of a separate wrapper (Android limits how many processes an
+# app may run).
 [Xfce Panel]
 Type=X-XFCE-PanelPlugin
 Encoding=UTF-8

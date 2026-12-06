@@ -30,10 +30,13 @@ INSTALL MORE PC SOFTWARE
   Thousands of Linux programs are available this way.
 
 WINDOWS PROGRAMS (BETA)
-  Open "Windows Apps" on the desktop. The first time it installs Wine
-  (about 100 MB). Then open any .exe file. On phones, Windows programs
-  run through Box64, so they are slower than on a PC. Small tools work
-  best; big programs and games will not.
+  Open "Windows Apps" on the desktop, or simply open any .exe file -
+  for example one you downloaded with Firefox (it is in Downloads).
+  The first time, Windows support is set up: Wine plus .NET and web
+  page support, about 200 MB, a few minutes. Installers (setup.exe,
+  .msi) work too. On phones, Windows programs run through Box64, so
+  they are slower than on a PC: small and older programs work best;
+  heavy software and modern games will not run.
 
 YOUR PHONE'S FILES
   Open "Phone Storage" on the desktop (or /sdcard in Files).

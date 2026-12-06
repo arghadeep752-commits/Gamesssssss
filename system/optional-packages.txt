@@ -45,3 +45,5 @@ libgl1
 libasound2t64
 libpulse0
 libunwind8
+xdg-utils
+libglib2.0-bin

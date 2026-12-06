@@ -111,15 +111,28 @@ if [ "$result" = connected ]; then
   shot 09-firefox
   procs firefox
 
-  # Close Firefox (window close button, top right), then run a Windows
-  # program from the terminal: installs Wine on first use, like the icon.
+  # Close Firefox (window close button, top right). Then set up Windows
+  # support from the terminal, download a real Windows program and open it
+  # the way Files and Firefox do (default app for .exe files).
   adb shell input tap $((W - 42)) 42
   sleep 6
-  adb shell input text "/opt/cloudpc/bin/cloudpc-windows%s--run%snotepad"
+  adb shell input text "/opt/cloudpc/bin/cloudpc-windows%s--install%s--yes"
   adb shell input keyevent 66
-  sleep 240
-  shot 10-windows-notepad
+  sleep 420
+  shot 10-windows-setup
+  adb shell input text "curl%s-fsSLo%sDownloads/putty.exe%shttps://the.earth.li/~sgtatham/putty/latest/w64/putty.exe"
+  adb shell input keyevent 66
+  sleep 25
+  adb shell input text "exo-open%sDownloads/putty.exe"
+  adb shell input keyevent 66
+  sleep 100
+  shot 11-windows-putty
   procs windows
+  # The PC's own logs and process list (saved to the phone's Download folder).
+  adb shell input text "/opt/cloudpc/bin/cloudpc-report"
+  adb shell input keyevent 66
+  sleep 8
+  adb pull /sdcard/Download/CloudPC-report "$OUT/guest" >/dev/null 2>&1 || log "no guest report"
 fi
 
 log "collecting logs"

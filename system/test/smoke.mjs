@@ -21,7 +21,9 @@ function record(name, ok, detail = '', critical = false) {
 
 function sh(cmd, timeout = 60000) {
   try {
-    return execFileSync('docker', ['exec', '-e', 'DISPLAY=:1', CONTAINER, 'bash', '-c', cmd],
+    // The same session environment start-desktop gives programs on the desktop.
+    return execFileSync('docker', ['exec', '-e', 'DISPLAY=:1', '-e', 'DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/runtime-root/bus',
+      '-e', 'MOZ_CRASHREPORTER_DISABLE=1', CONTAINER, 'bash', '-c', cmd],
       { encoding: 'utf8', timeout }).trim();
   } catch (e) {
     return `ERR ${(e.stdout || '').trim()} ${(e.stderr || '').trim()}`.trim();
@@ -179,6 +181,16 @@ try {
     record('64-bit Windows program runs (notepad)', np64 >= 0, `${np64} ms ${sh('tail -n 3 /tmp/cloudpc/notepad64.log').replace(/\n/g, ' | ')}`);
     await sleep(4000);
     await page.screenshot({ path: `${OUT}/10-windows-notepad.png` });
+    // A real downloaded program, opened the way Files and Firefox open it.
+    sh('mkdir -p /root/Downloads && curl -fsSL --retry 3 -o /root/Downloads/putty.exe https://the.earth.li/~sgtatham/putty/latest/w64/putty.exe; true', 120000);
+    record('exe files open with Windows support', true, sh('command -v xdg-mime >/dev/null && xdg-mime query default application/x-msdownload || grep -h "x-msdownload" /etc/xdg/mimeapps.list'));
+    sh('setsid exo-open /root/Downloads/putty.exe > /tmp/cloudpc/putty.log 2>&1 < /dev/null &');
+    const putty = await waitFor(() => /^\d+/.test(sh("xdotool search --onlyvisible --name 'PuTTY' | head -1")), 180000, 3000);
+    record('downloaded Windows program opens (PuTTY)', putty >= 0, `${putty} ms ${sh('tail -n 3 /tmp/cloudpc/putty.log /tmp/cloudpc/windows-start.log 2>/dev/null').replace(/\n/g, ' | ')}`);
+    await sleep(3000);
+    await page.screenshot({ path: `${OUT}/12-windows-putty.png` });
+    sh("for w in $(xdotool search --name 'PuTTY'); do xdotool windowclose $w; done; true");
+    record('.NET support (Wine Mono)', true, sh('timeout 120 /opt/cloudpc/bin/cloudpc-windows --run reg query "HKLM\\\\Software\\\\Microsoft\\\\NET Framework Setup\\\\NDP\\\\v4\\\\Full" 2>&1 | tr -d "\\r" | grep -i -E "version|error" | head -3', 150000));
     {
     sh('setsid /opt/cloudpc/bin/cloudpc-windows --run "C:\\\\windows\\\\syswow64\\\\winver.exe" > /tmp/cloudpc/winver32.log 2>&1 < /dev/null &');
     const wv32 = await waitFor(() => /^\d+/.test(sh("xdotool search --onlyvisible --name 'About Wine' | head -1")), 180000, 3000);

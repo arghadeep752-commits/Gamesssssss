@@ -63,8 +63,9 @@ class HelpPage extends StatelessWidget {
               icon: Icons.apps_rounded,
               title: 'Windows programs (beta)',
               lines: [
-                'Open "Windows Apps" on the desktop. The first time, it installs Windows support (Wine, about 100 MB).',
-                'Then open any .exe file - for example from Phone Storage > Download.',
+                'Open any .exe file - for example one you downloaded with Firefox inside the PC (it is in Downloads), '
+                    'or one in Phone Storage. Installers (setup.exe, .msi) work too.',
+                'The first time, Windows support is set up by itself: Wine plus .NET and web page support, about 200 MB.',
                 'Phones use ARM processors, so Windows programs are translated by Box64 and run slower than on a PC. '
                     'Small tools work best; big programs and games will not.',
                 'Windows support runs about 10 background processes of its own, so close Firefox or other big programs first on Android 12 and newer.',

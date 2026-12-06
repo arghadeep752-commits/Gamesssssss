@@ -10,7 +10,7 @@ on:
       - 'app/**'
       - 'system/rootfs/opt/novnc-cloudpc/**'
       - 'system/rootfs/opt/cloudpc/**'
-      - 'system/rootfs/usr/local/**'
+      - 'system/rootfs/usr/share/xfce4/**'
       - '.github/workflows/cloud-pc-android.yml'
 
 permissions:
@@ -67,7 +67,7 @@ jobs:
           set -euo pipefail
           mkdir -p assets/overlay
           tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='2026-01-01 00:00Z' \
-            -C ../system/rootfs -cf - opt/cloudpc usr/local | zstd -q -19 -o assets/overlay/overlay.tar.zst
+            -C ../system/rootfs -cf - opt/cloudpc usr/share/xfce4 | zstd -q -19 -o assets/overlay/overlay.tar.zst
           zstd -dc assets/overlay/overlay.tar.zst | tar -tvf - | tee logs-overlay.txt | tail -n 5
           echo "overlay: $(stat -c %s assets/overlay/overlay.tar.zst) bytes, $(wc -l < logs-overlay.txt) entries"
           rm -f logs-overlay.txt
@@ -243,7 +243,9 @@ jobs:
           - **Cloud-PC-1.0.$BUILD-arm64-v8a.apk** - phones (Samsung Galaxy A21s and almost every phone from 2017 on)
           - **Cloud-PC-1.0.$BUILD-x86_64.apk** - emulators and Chromebooks
 
-          Tested on an Android 12 emulator: setup, desktop, terminal, typing, Firefox and a Windows program (Notepad).
+          Windows programs (beta): download an .exe (for example with Firefox inside the PC) and tap it; Windows support (Wine with .NET and web page support, about 200 MB) sets itself up the first time.
+
+          Tested on an Android 12 emulator: setup, desktop, terminal, typing, Firefox, Windows support setup and a downloaded Windows program (PuTTY).
           Installing over an older build keeps your PC and files; the PC's own scripts are updated on the next start.
           EOF
           gh release create "cloud-pc-v1.0.$BUILD" --repo "$REPO" --target "$GITHUB_SHA" --latest \

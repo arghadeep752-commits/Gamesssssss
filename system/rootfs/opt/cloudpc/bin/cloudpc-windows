@@ -1,17 +1,24 @@
 #!/bin/bash
 # Windows program support for Cloud PC (Wine; on ARM phones through Box64).
-#   cloudpc-windows                 open Windows Explorer (installs Wine first if needed)
-#   cloudpc-windows FILE.exe        run a Windows program
-#   cloudpc-windows --install       install Wine only (add --yes to skip the pause)
+#   cloudpc-windows                 open Windows Explorer (sets up Wine first if needed)
+#   cloudpc-windows FILE.exe        run a Windows program or installer
+#   cloudpc-windows --install       set up Wine only (add --yes to skip the pause)
 #   cloudpc-windows --run PROGRAM   run a program inside Wine (e.g. notepad)
 #   cloudpc-windows --status        print what is installed
 set -u
-
 WINE_DIR=/opt/wine
 STAMP="$WINE_DIR/.cloudpc-wine"
+ADDONS_STAMP="$WINE_DIR/.cloudpc-addons"
+# Wine 10.0, WoW64 build: runs 64- and 32-bit programs without 32-bit Linux
+# libraries. Tested in CI on x86_64 and, through Box64 0.4.4, on ARM64 (Wine
+# 11 builds crash under Box64).
+WINE_URL="${CPC_WINE_URL:-https://github.com/Kron4ek/Wine-Builds/releases/download/10.0/wine-10.0-amd64-wow64.tar.xz}"
+# The .NET (Wine Mono) and web page (Wine Gecko) add-ons Wine 10.0 expects.
+MONO_VERSION=9.4.0
+GECKO_VERSION=2.47.4
+USER_OVERRIDES="${WINEDLLOVERRIDES:-}"
 export WINEPREFIX="${WINEPREFIX:-$HOME/.wine}"
 export WINEDEBUG="${WINEDEBUG:--all}"
-export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-mscoree,mshtml=}"
 ARCH="$(uname -m)"
 
 say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
@@ -43,60 +50,117 @@ start_server() {
   return 0
 }
 
-latest_wine_url() {
-  if [ "$ARCH" = "aarch64" ]; then
-    # Under Box64 the Wine 10.0 WoW64 build runs 64- and 32-bit programs;
-    # Wine 11 builds crash there (tested in CI with Box64 0.4.4).
-    echo "https://github.com/Kron4ek/Wine-Builds/releases/download/10.0/wine-10.0-amd64-wow64.tar.xz"
-    return 0
-  fi
-  # Kron4ek's portable Wine builds; the WoW64 build runs 32- and 64-bit programs
-  # without 32-bit Linux libraries.
-  local api="https://api.github.com/repos/Kron4ek/Wine-Builds/releases/latest" urls
-  urls="$(curl -fsSL --retry 3 "$api" 2>/dev/null | grep -o '"browser_download_url": *"[^"]*"' | cut -d'"' -f4)"
-  for pattern in '/wine-[0-9.]*-amd64-wow64\.tar\.xz$' '/wine-[0-9.]*-amd64\.tar\.xz$'; do
-    local u
-    u="$(printf '%s\n' "$urls" | grep -E "$pattern" | head -n 1)"
-    if [ -n "$u" ]; then echo "$u"; return 0; fi
-  done
-  echo "https://github.com/Kron4ek/Wine-Builds/releases/download/10.0/wine-10.0-amd64-wow64.tar.xz"
+# Without an add-on, Wine would pop up a dialog offering to download it; skip
+# that dialog for add-ons that are not installed.
+set_overrides() {
+  if [ -n "$USER_OVERRIDES" ]; then export WINEDLLOVERRIDES="$USER_OVERRIDES"; return 0; fi
+  local o=""
+  [ -d "$WINE_DIR/share/wine/mono/wine-mono-$MONO_VERSION" ] || o="mscoree"
+  [ -d "$WINE_DIR/share/wine/gecko/wine-gecko-$GECKO_VERSION-x86_64" ] || o="${o:+$o,}mshtml"
+  if [ -n "$o" ]; then export WINEDLLOVERRIDES="$o="; else unset WINEDLLOVERRIDES; fi
 }
 
-install_wine() {
-  if [ -f "$STAMP" ]; then return 0; fi
-  say "Installing Windows program support (Wine). This happens only once."
-  if [ "$ARCH" = "aarch64" ]; then
-    say "Your phone uses an ARM processor, so Box64 translates Windows programs. They run slower than on a PC."
+download() { curl -fL --retry 4 --connect-timeout 20 --progress-bar "$1" -o "$2"; }
+
+# Unpacks an add-on archive into DIR; only complete unpacks are kept.
+unpack_addon() {
+  local t
+  t="$(mktemp -d "$2/.unpack.XXXXXX")" || return 1
+  if tar -xJf "$1" -C "$t" && mv "$t"/* "$2"/; then rmdir "$t"; return 0; fi
+  rm -rf "$t"
+  return 1
+}
+
+install_addons() {
+  local free tmp ok=1 a
+  free="$(df -Pm "$WINE_DIR" 2>/dev/null | awk 'NR==2{print $4}')"
+  if [ -n "$free" ] && [ "$free" -lt 1500 ]; then
+    say "Skipping .NET and web page support: only ${free} MB of storage is free. Most programs still work."
+    echo "skipped: ${free} MB free" > "$ADDONS_STAMP"
+    return 0
   fi
-  local url tmp
-  url="${CPC_WINE_URL:-$(latest_wine_url)}"
+  say "Adding .NET and web page support, so more programs and installers work (about 125 MB)…"
   tmp="$(mktemp -d)"
-  say "Downloading $(basename "$url") (about 100 MB)…"
-  curl -fL --retry 5 --progress-bar "$url" -o "$tmp/wine.tar.xz" || fail "Download failed. Check the internet connection and try again."
-  say "Unpacking…"
-  rm -rf "$WINE_DIR.new"
-  mkdir -p "$WINE_DIR.new"
-  tar -xJf "$tmp/wine.tar.xz" -C "$WINE_DIR.new" --strip-components=1 || fail "Could not unpack Wine."
-  rm -rf "$tmp" "$WINE_DIR"
-  mv "$WINE_DIR.new" "$WINE_DIR"
-  basename "$url" > "$STAMP"
+  mkdir -p "$WINE_DIR/share/wine/mono" "$WINE_DIR/share/wine/gecko"
+  if [ ! -d "$WINE_DIR/share/wine/mono/wine-mono-$MONO_VERSION" ]; then
+    if download "https://dl.winehq.org/wine/wine-mono/$MONO_VERSION/wine-mono-$MONO_VERSION-x86.tar.xz" "$tmp/addon.tar.xz" ||
+       download "https://github.com/wine-mono/wine-mono/releases/download/wine-mono-$MONO_VERSION/wine-mono-$MONO_VERSION-x86.tar.xz" "$tmp/addon.tar.xz"; then
+      unpack_addon "$tmp/addon.tar.xz" "$WINE_DIR/share/wine/mono" || ok=0
+    else
+      ok=0
+    fi
+    rm -f "$tmp/addon.tar.xz"
+  fi
+  for a in x86_64 x86; do
+    [ -d "$WINE_DIR/share/wine/gecko/wine-gecko-$GECKO_VERSION-$a" ] && continue
+    if download "https://dl.winehq.org/wine/wine-gecko/$GECKO_VERSION/wine-gecko-$GECKO_VERSION-$a.tar.xz" "$tmp/addon.tar.xz"; then
+      unpack_addon "$tmp/addon.tar.xz" "$WINE_DIR/share/wine/gecko" || ok=0
+    else
+      ok=0
+    fi
+    rm -f "$tmp/addon.tar.xz"
+  done
+  rm -rf "$tmp"
+  if [ "$ok" = 1 ]; then
+    echo "mono $MONO_VERSION, gecko $GECKO_VERSION" > "$ADDONS_STAMP"
+  else
+    say "Some add-ons could not be downloaded; most programs still work."
+    echo "partial" > "$ADDONS_STAMP"
+  fi
+}
+
+# True when Wine, its add-ons or the Windows folder still need setting up.
+needs_setup() {
+  [ -f "$STAMP" ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$(basename "$WINE_URL")" ] &&
+    [ -f "$ADDONS_STAMP" ] && [ -f "$WINEPREFIX/.cloudpc-ready" ] && return 1
+  return 0
+}
+
+setup_windows() {
+  needs_setup || return 0
+  if [ ! -f "$STAMP" ] || [ "$(cat "$STAMP" 2>/dev/null)" != "$(basename "$WINE_URL")" ]; then
+    say "Installing Windows program support (Wine). This happens only once (about 200 MB in all)."
+    if [ "$ARCH" = "aarch64" ]; then
+      say "Your phone uses an ARM processor, so Box64 translates Windows programs. They run slower than on a PC."
+    fi
+    local tmp
+    tmp="$(mktemp -d)"
+    say "Downloading $(basename "$WINE_URL") (about 65 MB)…"
+    download "$WINE_URL" "$tmp/wine.tar.xz" || { rm -rf "$tmp"; fail "Download failed. Check the internet connection and try again."; }
+    say "Unpacking…"
+    rm -rf "$WINE_DIR.new"
+    mkdir -p "$WINE_DIR.new"
+    tar -xJf "$tmp/wine.tar.xz" -C "$WINE_DIR.new" --strip-components=1 || { rm -rf "$tmp" "$WINE_DIR.new"; fail "Could not unpack Wine."; }
+    rm -rf "$tmp"
+    # Keep add-ons that were downloaded before.
+    mkdir -p "$WINE_DIR.new/share/wine"
+    for a in mono gecko; do
+      [ -d "$WINE_DIR/share/wine/$a" ] && [ ! -e "$WINE_DIR.new/share/wine/$a" ] && mv "$WINE_DIR/share/wine/$a" "$WINE_DIR.new/share/wine/"
+    done
+    rm -rf "$WINE_DIR"
+    mv "$WINE_DIR.new" "$WINE_DIR"
+    basename "$WINE_URL" > "$STAMP"
+  fi
+  [ -f "$ADDONS_STAMP" ] || install_addons
 
   say "Preparing the Windows folder (C: drive). The first time can take a few minutes…"
+  set_overrides
   start_server
-  local code
+  local mode=--init code
+  [ -f "$WINEPREFIX/system.reg" ] && mode=--update
   if [ "$ARCH" = "aarch64" ]; then
-    BOX64_LOG=0 BOX64_NOBANNER=1 box64 "$(wine_bin)" wineboot --init >/tmp/cloudpc/wineboot.log 2>&1
+    BOX64_LOG=0 BOX64_NOBANNER=1 box64 "$(wine_bin)" wineboot "$mode" >/tmp/cloudpc/wineboot.log 2>&1
   else
-    "$(wine_bin)" wineboot --init >/tmp/cloudpc/wineboot.log 2>&1
+    "$(wine_bin)" wineboot "$mode" >/tmp/cloudpc/wineboot.log 2>&1
   fi
   code=$?
   if [ "$code" -ne 0 ] || [ ! -d "$WINEPREFIX/drive_c" ]; then
-    rm -f "$STAMP"
     tail -n 5 /tmp/cloudpc/wineboot.log
     fail "Windows support could not start on this phone (code $code). Details: /tmp/cloudpc/wineboot.log"
   fi
+  touch "$WINEPREFIX/.cloudpc-ready"
   mkdir -p "$HOME/Desktop"
-  if [ -d "$WINEPREFIX/drive_c" ] && [ ! -e "$HOME/Desktop/Windows C drive" ]; then
+  if [ ! -e "$HOME/Desktop/Windows C drive" ]; then
     ln -s "$WINEPREFIX/drive_c" "$HOME/Desktop/Windows C drive" 2>/dev/null
   fi
   say "Windows program support is ready. Open any .exe file to run it."
@@ -105,29 +169,31 @@ install_wine() {
 case "${1:-}" in
   --status)
     if [ -f "$STAMP" ]; then echo "wine: $(cat "$STAMP")"; else echo "wine: not installed"; fi
+    if [ -f "$ADDONS_STAMP" ]; then echo "add-ons: $(cat "$ADDONS_STAMP")"; else echo "add-ons: not installed"; fi
     command -v box64 >/dev/null && echo "box64: $(box64 --version 2>/dev/null | head -n 1)"
     exit 0
     ;;
   --install)
     [ "${2:-}" = "--yes" ] && YES=1
     mkdir -p /tmp/cloudpc
-    install_wine
+    setup_windows
     exit 0
     ;;
   --run)
     shift
     YES=1
     mkdir -p /tmp/cloudpc
-    install_wine
+    setup_windows
+    set_overrides
     start_server
     wine_cmd "$@"
     ;;
 esac
 
 mkdir -p /tmp/cloudpc
-if [ ! -f "$STAMP" ]; then
+if needs_setup; then
   if [ -t 1 ]; then
-    install_wine
+    setup_windows
     if [ "${CPC_FROM_DESKTOP:-0}" = 1 ]; then
       # Hand the program over to a background process and close this window
       # (a terminal and a Windows console would only cost extra processes).
@@ -137,12 +203,13 @@ if [ ! -f "$STAMP" ]; then
       exit 0
     fi
   else
-    # Started from the desktop: show the installer in a terminal window. It
-    # closes by itself when done; on errors it waits for Enter.
+    # Started from the desktop, Files or Firefox: show the setup in a terminal
+    # window. It closes by itself when done; on errors it waits for Enter.
     exec xfce4-terminal --title "Windows program support" -x env CPC_FROM_DESKTOP=1 /opt/cloudpc/bin/cloudpc-windows "$@"
   fi
 fi
 
+set_overrides
 start_server
 if [ $# -eq 0 ]; then
   wine_cmd explorer

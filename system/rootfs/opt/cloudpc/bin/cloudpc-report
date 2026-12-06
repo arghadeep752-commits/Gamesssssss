@@ -1,0 +1,12 @@
+#!/bin/bash
+# Saves the PC's logs and a list of running programs to the phone's Download
+# folder (Download/CloudPC-report), to look at or share when something goes
+# wrong.
+out=/sdcard/Download/CloudPC-report
+[ -w /sdcard ] || out="$HOME/CloudPC-report"
+mkdir -p "$out" || exit 1
+cp -f /tmp/cloudpc/*.log "$out"/ 2>/dev/null
+ps -eo pid,ppid,stat,etime,rss,args > "$out/processes.txt" 2>&1
+/opt/cloudpc/bin/cloudpc-windows --status > "$out/windows.txt" 2>&1
+{ df -h / /opt 2>&1; echo; free -m 2>&1; } > "$out/storage-and-memory.txt"
+echo "Report saved to $out"

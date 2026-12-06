@@ -59,14 +59,17 @@ Exec=/opt/cloudpc/bin/cloudpc-windows %f
 Icon=application-x-executable
 Terminal=false
 Categories=System;
-MimeType=application/x-ms-dos-executable;application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-msi;application/x-ms-shortcut;application/x-wine-extension-msp;
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-dosexec;application/x-ms-ne-executable;application/x-msi;application/x-ms-shortcut;application/x-wine-extension-msp;
 DESKTOP
 cat >> /etc/xdg/mimeapps.list <<'MIME'
 application/x-ms-dos-executable=cloudpc-windows.desktop
 application/x-msdownload=cloudpc-windows.desktop
 application/vnd.microsoft.portable-executable=cloudpc-windows.desktop
+application/x-dosexec=cloudpc-windows.desktop
+application/x-ms-ne-executable=cloudpc-windows.desktop
 application/x-msi=cloudpc-windows.desktop
 MIME
+command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications || true
 
 # Start menu favourites and the same launchers for the menu search.
 mkdir -p /usr/local/share/applications
