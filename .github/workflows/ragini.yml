@@ -233,6 +233,7 @@ jobs:
           tail -40 build/export_log.txt
           ls -la build/Moulika.apk
           # an x86_64 copy that plays itself, for the emulator check (not published)
+          mkdir -p build/test
           timeout 900 ~/godot/godot --headless --path . --export-release "Android test" build/test/Moulika-test.apk > build/export_test_log.txt 2>&1 || true
           ls -la build/test/Moulika-test.apk || tail -20 build/export_test_log.txt
       - uses: actions/upload-artifact@v4
