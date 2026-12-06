@@ -42,5 +42,9 @@ YOUR PHONE'S FILES
 
 TIPS
   * Close apps you are not using - your phone's memory is shared.
+  * Android 12 and newer let an app run about 32 background processes.
+    When the PC gets close, an orange message appears at the top of
+    the screen: close windows you are not using, or Android may stop
+    the PC.
   * Settings -> Screen size in the app changes how big things look.
   * Your files and installed apps are kept when you shut the PC down.

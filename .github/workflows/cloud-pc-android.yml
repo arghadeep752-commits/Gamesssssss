@@ -9,6 +9,8 @@ on:
     paths:
       - 'app/**'
       - 'system/rootfs/opt/novnc-cloudpc/**'
+      - 'system/rootfs/opt/cloudpc/**'
+      - 'system/rootfs/usr/local/**'
       - '.github/workflows/cloud-pc-android.yml'
 
 permissions:
@@ -52,13 +54,23 @@ jobs:
           node-version: 22
 
       - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq patchelf file > /dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq patchelf file zstd > /dev/null
 
       - name: proot binaries from Termux
         run: bash tool/ci/fetch_proot.sh android_overlay/jniLibs
 
       - name: Desktop page
         run: bash tool/ci/build_desktop_page.sh
+
+      - name: PC overlay (scripts and settings applied over installed systems)
+        run: |
+          set -euo pipefail
+          mkdir -p assets/overlay
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='2026-01-01 00:00Z' \
+            -C ../system/rootfs -cf - opt/cloudpc usr/local | zstd -q -19 -o assets/overlay/overlay.tar.zst
+          zstd -dc assets/overlay/overlay.tar.zst | tar -tvf - | tee logs-overlay.txt | tail -n 5
+          echo "overlay: $(stat -c %s assets/overlay/overlay.tar.zst) bytes, $(wc -l < logs-overlay.txt) entries"
+          rm -f logs-overlay.txt
 
       - name: Generate and patch the Android project
         run: |
@@ -231,7 +243,20 @@ jobs:
           - **Cloud-PC-1.0.$BUILD-arm64-v8a.apk** - phones (Samsung Galaxy A21s and almost every phone from 2017 on)
           - **Cloud-PC-1.0.$BUILD-x86_64.apk** - emulators and Chromebooks
 
-          Tested on an Android 12 emulator: setup, desktop, terminal, typing and Firefox.
+          Tested on an Android 12 emulator: setup, desktop, terminal, typing, Firefox and a Windows program (Notepad).
+          Installing over an older build keeps your PC and files; the PC's own scripts are updated on the next start.
           EOF
           gh release create "cloud-pc-v1.0.$BUILD" --repo "$REPO" --target "$GITHUB_SHA" --latest \
             --title "Cloud PC 1.0 (build $BUILD) - Android APK" --notes-file notes.md Cloud-PC-*.apk SHA256SUMS.txt
+
+      - name: Remove older Cloud PC releases and one-off diagnostics
+        run: |
+          set -uo pipefail
+          gh api "repos/$REPO/releases?per_page=100" --paginate \
+            --jq '.[] | select((.tag_name | test("^cloud-pc-v[0-9.]+$")) or (.name | test("^cloud-pc-(ci-logs|qa-diag|qa-wine)$"))) | "\(.id) \(.tag_name) \(.draft)"' |
+          while read -r id tag draft; do
+            [ "$tag" = "cloud-pc-v1.0.$BUILD" ] && continue
+            echo "removing $tag (draft=$draft)"
+            gh api -X DELETE "repos/$REPO/releases/$id" || true
+            if [ "$draft" = false ]; then gh api -X DELETE "repos/$REPO/git/refs/tags/$tag" || true; fi
+          done

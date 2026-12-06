@@ -1,6 +1,7 @@
 #!/bin/bash
-# The XFCE session as Cloud PC runs it (started by start-desktop under
-# dbus-launch). Extra per-user setup happens here so a fresh home works.
+# The XFCE session as Cloud PC runs it (started by start-desktop, which also
+# provides the D-Bus session bus). Per-user setup happens here so a fresh home
+# works.
 mkdir -p "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads" "$HOME/Pictures" \
          "$HOME/.config" "$HOME/.local/share"
 

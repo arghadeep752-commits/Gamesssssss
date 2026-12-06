@@ -17,10 +17,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Unpacks the PC system (.tar.zst made by `docker export`) into a directory.
  * A small tar reader handles ustar, GNU long names and PAX headers; files,
  * directories, symbolic links and hard links (copied) are created natively,
- * so installing does not need proot or busybox.
+ * so installing does not need proot or busybox. [overlay] unpacks a small
+ * archive over an installed system (used for files shipped inside the app).
  */
 class RootfsInstaller(
-    private val archive: File,
+    private val archive: File?,
     private val dest: File,
     private val cancel: AtomicBoolean,
     private val onProgress: (bytesRead: Long, total: Long, entries: Int) -> Unit,
@@ -49,39 +50,17 @@ class RootfsInstaller(
         private set
 
     fun run() {
+        val source = archive ?: throw IOException("No archive to install")
         val partial = File(dest.parentFile, dest.name + ".partial")
         Files.deleteTree(partial.absolutePath)
         if (!partial.mkdirs()) throw IOException("Cannot create ${partial.absolutePath}")
         destCanonical = partial.canonicalPath
 
-        val total = archive.length()
-        val counting = CountingStream(FileInputStream(archive))
+        val total = source.length()
+        val counting = CountingStream(FileInputStream(source))
         var lastReport = 0L
         ZstdInputStream(BufferedInputStream(counting, 1 shl 20)).use { zstd ->
-            val input = BufferedInputStream(zstd, 1 shl 20)
-            var longName: String? = null
-            var longLink: String? = null
-            var pax: Map<String, String> = emptyMap()
-            val block = ByteArray(512)
-            while (true) {
-                if (cancel.get()) throw InterruptedException("cancelled")
-                if (!readFully(input, block)) break
-                if (block.all { it.toInt() == 0 }) break // end of archive
-                val raw = parseHeader(block)
-                when (raw.type) {
-                    'x' -> { pax = parsePax(readData(input, raw.size)); continue }
-                    'g' -> { readData(input, raw.size); continue }
-                    'L' -> { longName = String(readData(input, raw.size)).trimEnd('\u0000'); continue }
-                    'K' -> { longLink = String(readData(input, raw.size)).trimEnd('\u0000'); continue }
-                }
-                val h = raw.copy(
-                    name = pax["path"] ?: longName ?: raw.name,
-                    link = pax["linkpath"] ?: longLink ?: raw.link,
-                    size = pax["size"]?.toLongOrNull() ?: raw.size,
-                )
-                pax = emptyMap(); longName = null; longLink = null
-                extract(input, h, partial.absolutePath)
-                entries++
+            unpack(BufferedInputStream(zstd, 1 shl 20), partial.absolutePath) {
                 val now = System.currentTimeMillis()
                 if (now - lastReport > 200) {
                     lastReport = now
@@ -89,14 +68,57 @@ class RootfsInstaller(
                 }
             }
         }
-        // Directory permissions last, so read-only directories could be filled.
-        for ((path, mode) in dirModes.asReversed()) {
-            try { Os.chmod(path, (mode and 0x1ff) or 0b111_000_000) } catch (_: ErrnoException) { }
-        }
+        applyDirModes()
         onProgress(total, total, entries)
         Files.writeText("${partial.absolutePath}/.cloudpc-installed", "installed ${System.currentTimeMillis()}\n")
         Files.deleteTree(dest.absolutePath)
         if (!partial.renameTo(dest)) throw IOException("Cannot move the installed system into place")
+    }
+
+    /** Unpacks a small .tar.zst over the existing tree in [dest], replacing files in place. */
+    fun overlay(stream: InputStream) {
+        if (!dest.isDirectory) throw IOException("${dest.absolutePath} is not installed")
+        destCanonical = dest.canonicalPath
+        ZstdInputStream(BufferedInputStream(stream, 1 shl 16)).use { zstd ->
+            unpack(BufferedInputStream(zstd, 1 shl 16), dest.absolutePath) { }
+        }
+        applyDirModes()
+    }
+
+    private fun unpack(input: InputStream, root: String, afterEntry: () -> Unit) {
+        var longName: String? = null
+        var longLink: String? = null
+        var pax: Map<String, String> = emptyMap()
+        val block = ByteArray(512)
+        while (true) {
+            if (cancel.get()) throw InterruptedException("cancelled")
+            if (!readFully(input, block)) break
+            if (block.all { it.toInt() == 0 }) break // end of archive
+            val raw = parseHeader(block)
+            when (raw.type) {
+                'x' -> { pax = parsePax(readData(input, raw.size)); continue }
+                'g' -> { readData(input, raw.size); continue }
+                'L' -> { longName = String(readData(input, raw.size)).trimEnd('\u0000'); continue }
+                'K' -> { longLink = String(readData(input, raw.size)).trimEnd('\u0000'); continue }
+            }
+            val h = raw.copy(
+                name = pax["path"] ?: longName ?: raw.name,
+                link = pax["linkpath"] ?: longLink ?: raw.link,
+                size = pax["size"]?.toLongOrNull() ?: raw.size,
+            )
+            pax = emptyMap(); longName = null; longLink = null
+            extract(input, h, root)
+            entries++
+            afterEntry()
+        }
+    }
+
+    // Directory permissions last, so read-only directories could be filled.
+    private fun applyDirModes() {
+        for ((path, mode) in dirModes.asReversed()) {
+            try { Os.chmod(path, (mode and 0x1ff) or 0b111_000_000) } catch (_: ErrnoException) { }
+        }
+        dirModes.clear()
     }
 
     private fun clean(name: String): String? {

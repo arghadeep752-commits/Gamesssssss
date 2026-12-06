@@ -14,6 +14,14 @@ mkdir -p "$OUT"
 log() { echo "[e2e $(date +%H:%M:%S)] $*" | tee -a "$OUT/steps.txt"; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; log "screenshot $1"; }
 seen() { grep -q "$1" "$OUT/logcat.txt"; }
+# The app's processes at this moment (Android 12+ allows 32 besides the app).
+procs() {
+  local user
+  user=$(adb shell "ps -A -o USER,NAME" | tr -d '\r' | awk -v p="$PKG" '$2==p{print $1; exit}')
+  [ -n "$user" ] || { log "processes ($1): app not running"; return; }
+  adb shell "ps -A -o PID,PPID,USER,RSS,NAME" | tr -d '\r' | grep -E "^ *PID|$user" > "$OUT/ps-$1.txt"
+  log "processes ($1): $(( $(grep -c "$user" "$OUT/ps-$1.txt") - 1 )) besides the app"
+}
 
 adb wait-for-device
 adb shell getprop ro.build.version.release | sed 's/^/android /' | tee -a "$OUT/steps.txt"
@@ -31,7 +39,8 @@ adb logcat -v time > "$OUT/logcat.txt" 2>&1 &
 LOGCAT=$!
 
 log "starting the app with autostart"
-adb shell am start -n "$PKG/.MainActivity" --ez autostart true
+# procwarn: show the "too many processes" message earlier, so the test sees it.
+adb shell am start -n "$PKG/.MainActivity" --ez autostart true --ei procwarn 22
 sleep 10
 shot 01-home
 
@@ -54,6 +63,7 @@ shot 03-first-desktop
 if [ "$result" = connected ]; then
   sleep 30
   shot 04-desktop-settled
+  procs idle
   read -r W H < <(adb shell wm size | tr -d '\r' | awk -F'[ x]' '/Physical/{print $3, $4}')
   # Landscape: the long side is the width.
   if [ "${W:-0}" -lt "${H:-0}" ]; then t=$W; W=$H; H=$t; fi
@@ -99,6 +109,7 @@ if [ "$result" = connected ]; then
   adb shell input keyevent 4
   sleep 70
   shot 09-firefox
+  procs firefox
 
   # Close Firefox (window close button, top right), then run a Windows
   # program from the terminal: installs Wine on first use, like the icon.
@@ -108,6 +119,7 @@ if [ "$result" = connected ]; then
   adb shell input keyevent 66
   sleep 240
   shot 10-windows-notepad
+  procs windows
 fi
 
 log "collecting logs"
@@ -121,6 +133,9 @@ adb shell dumpsys meminfo "$PKG" > "$OUT/meminfo.txt" 2>&1
 adb shell dumpsys activity processes > "$OUT/activity-processes.txt" 2>&1
 kill "$LOGCAT" 2>/dev/null
 grep -E "CPC|CloudPC|AndroidRuntime|FATAL|PhantomProcess|Killing" "$OUT/logcat.txt" > "$OUT/cpc-logcat.txt" 2>/dev/null
+grep -E "own files|processes:" "$OUT/pc.log" 2>/dev/null | tail -n 12 | sed 's/^/pc.log: /' | tee -a "$OUT/steps.txt"
+log "process warnings: $(grep -c 'CPC: process warning' "$OUT/logcat.txt"), shown on the desktop: $(grep -c 'CPC: desktop notice shown' "$OUT/logcat.txt")"
+log "Android phantom-process kills: $(grep -c 'Trimming phantom' "$OUT/logcat.txt")"
 
 if [ "$result" = connected ] && grep -q "CPC: page status connected" "$OUT/logcat.txt"; then
   log "PASS: the PC desktop came up on Android"

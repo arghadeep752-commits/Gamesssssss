@@ -30,6 +30,7 @@ class _DesktopPageState extends State<DesktopPage> {
   double _sentInset = -1;
   bool _leaving = false;
   bool _stoppedDialog = false;
+  StreamSubscription<String>? _notices;
 
   @override
   void initState() {
@@ -38,6 +39,10 @@ class _DesktopPageState extends State<DesktopPage> {
     SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
     if (widget.settings.keepScreenOn) Native.keepScreenOn(true);
     widget.pc.addListener(_onPcChange);
+    _notices = widget.pc.notices.listen((text) {
+      debugPrint('CPC: desktop notice shown');
+      _js('cpc.toast(${jsonEncode(text)}, 9000, "warn")');
+    });
 
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -88,6 +93,7 @@ class _DesktopPageState extends State<DesktopPage> {
   @override
   void dispose() {
     widget.pc.removeListener(_onPcChange);
+    _notices?.cancel();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     Native.keepScreenOn(false);

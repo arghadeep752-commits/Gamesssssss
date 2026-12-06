@@ -67,7 +67,7 @@ class HelpPage extends StatelessWidget {
                 'Then open any .exe file - for example from Phone Storage > Download.',
                 'Phones use ARM processors, so Windows programs are translated by Box64 and run slower than on a PC. '
                     'Small tools work best; big programs and games will not.',
-                'Windows support starts several helper programs. On Android 12 and newer, close Firefox and other big programs first.',
+                'Windows support runs about 10 background processes of its own, so close Firefox or other big programs first on Android 12 and newer.',
               ],
             ),
             _Block(
@@ -84,6 +84,8 @@ class HelpPage extends StatelessWidget {
               lines: [
                 'Close other phone apps while using the PC.',
                 'Open one big program (Firefox, Writer) at a time.',
+                'Android 12 and newer let an app run about 32 background processes. When the PC gets close, '
+                    'an orange message appears at the top: close windows you are not using.',
                 'Settings > Screen size "Big" makes everything larger and lighter to draw.',
                 'Picture "Fast" helps if the screen feels slow.',
               ],

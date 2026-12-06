@@ -13,11 +13,18 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
+import android.system.ErrnoException
+import android.system.Os
 import android.util.Log
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.FileWriter
 import java.net.Inet4Address
+import java.security.MessageDigest
 import java.util.TimeZone
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Foreground service that runs the PC: proot with the Debian filesystem and
@@ -39,6 +46,11 @@ class PcService : Service() {
         @Volatile var lastMessage: String = ""
             private set
         @Volatile var listener: ((Map<String, Any?>) -> Unit)? = null
+
+        /** Android 12+ stops apps with more than this many child processes. */
+        const val PROCESS_LIMIT = 32
+        /** Warn on the desktop from this many child processes on (tests may lower it). */
+        @Volatile var warnAt = 28
 
         private var pendingArgs: Map<String, Any?> = emptyMap()
         private var process: Process? = null
@@ -71,6 +83,10 @@ class PcService : Service() {
             lastMessage = message
             val snapshot = stateMap()
             main.post { listener?.invoke(snapshot) }
+        }
+
+        private fun emit(event: Map<String, Any?>) {
+            main.post { listener?.invoke(event) }
         }
 
         fun logFile(context: Context) = File(context.filesDir, "pc/logs/pc.log")
@@ -137,6 +153,7 @@ class PcService : Service() {
             if (!proot.exists()) throw IllegalStateException("proot is missing from the app (${proot.path})")
             if (!File(rootfs, ".cloudpc-installed").exists()) throw IllegalStateException("The PC system is not installed")
             killStaleProcesses(proot.absolutePath)
+            applyOverlay(rootfs)
             val runtime = prepareRuntime(pcDir, rootfs)
 
             // Find a proot mode that works on this phone: with seccomp
@@ -162,6 +179,7 @@ class PcService : Service() {
             process = p
             Thread({ pump(p) }, "cloudpc-output").start()
             Thread({ waitForExit(p) }, "cloudpc-wait").start()
+            Thread({ watchProcessCount(p) }, "cloudpc-processes").start()
         } catch (e: Throwable) {
             log("failed to start: $e")
             Log.e(TAG, "start failed", e)
@@ -338,7 +356,74 @@ class PcService : Service() {
         return out.take(3)
     }
 
+    // Newer versions of the PC's own scripts and settings ship inside the app
+    // (assets/overlay). Unpacking them over the installed system lets an app
+    // update reach it without downloading the whole system again.
+    private fun applyOverlay(rootfs: File) {
+        val bytes = try {
+            assets.open("flutter_assets/assets/overlay/overlay.tar.zst").use { it.readBytes() }
+        } catch (_: FileNotFoundException) {
+            return
+        }
+        try {
+            val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            val marker = File(rootfs, ".cloudpc-overlay")
+            if (marker.isFile && marker.readText().trim() == digest) return
+            RootfsInstaller(null, rootfs, AtomicBoolean(false)) { _, _, _ -> }.overlay(ByteArrayInputStream(bytes))
+            Files.writeText(marker.absolutePath, digest + "\n")
+            log("updated the PC's own files from the app (${digest.take(12)})")
+        } catch (e: Throwable) {
+            log("could not update the PC's own files: $e")
+        }
+    }
+
     // ---- running -----------------------------------------------------------
+
+    // Android 12 and newer stop an app's child processes once it has more than
+    // 32, oldest first, which would take the whole PC down. Count them and warn
+    // on the desktop before that happens.
+    private fun watchProcessCount(p: Process) {
+        if (Build.VERSION.SDK_INT < 31) return
+        val self = android.os.Process.myPid()
+        val uid = android.os.Process.myUid()
+        var logged = -1
+        var warnedCount = 0
+        var warnedAt = 0L
+        while (process === p && (state == "starting" || state == "running")) {
+            try { Thread.sleep(3000) } catch (_: InterruptedException) { return }
+            val n = countProcesses(self, uid)
+            if (n != logged && (n >= 20 || logged >= 20)) log("processes: $n of $PROCESS_LIMIT")
+            logged = n
+            val now = SystemClock.elapsedRealtime()
+            if (n >= warnAt) {
+                val first = warnedCount == 0
+                val urgent = n >= PROCESS_LIMIT - 1 && warnedCount < PROCESS_LIMIT - 1
+                val grew = n > warnedCount && now - warnedAt > 15_000
+                val again = now - warnedAt > 60_000
+                if (first || urgent || grew || again) {
+                    warnedCount = n
+                    warnedAt = now
+                    emit(mapOf("type" to "procs", "count" to n, "limit" to PROCESS_LIMIT))
+                }
+            } else if (n < warnAt - 2) {
+                warnedCount = 0
+            }
+        }
+    }
+
+    private fun countProcesses(self: Int, uid: Int): Int {
+        val names = File("/proc").list() ?: return 0
+        var n = 0
+        for (name in names) {
+            val pid = name.toIntOrNull() ?: continue
+            if (pid == self) continue
+            try {
+                if (Os.stat("/proc/$name").st_uid == uid) n++
+            } catch (_: ErrnoException) {
+            }
+        }
+        return n
+    }
 
     private fun pump(p: Process) {
         try {

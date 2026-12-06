@@ -700,11 +700,13 @@ function confirmShutdown() {
 }
 
 let toastTimer = null;
-function toast(text) {
+function toast(text, ms = 2200, kind = '') {
   toastEl.textContent = text;
+  toastEl.classList.toggle('long', String(text).length > 60);
+  toastEl.classList.toggle('warn', kind === 'warn');
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), Math.max(1000, Number(ms) || 2200));
 }
 
 // ---- API for the app -------------------------------------------------------------------------------

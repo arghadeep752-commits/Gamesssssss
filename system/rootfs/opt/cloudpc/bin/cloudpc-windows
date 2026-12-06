@@ -30,6 +30,19 @@ wine_cmd() {
   exec "$(wine_bin)" "$@"
 }
 
+# Start the Wine server with a 30 s grace period, so programs started one after
+# another (setup, then the program) share one set of Windows services instead
+# of starting a second set while the first is shutting down.
+start_server() {
+  mkdir -p "$WINEPREFIX"
+  if [ "$ARCH" = "aarch64" ]; then
+    BOX64_LOG=0 BOX64_NOBANNER=1 box64 "$WINE_DIR/bin/wineserver" -p30 >/dev/null 2>&1
+  else
+    "$WINE_DIR/bin/wineserver" -p30 >/dev/null 2>&1
+  fi
+  return 0
+}
+
 latest_wine_url() {
   if [ "$ARCH" = "aarch64" ]; then
     # Under Box64 the Wine 10.0 WoW64 build runs 64- and 32-bit programs;
@@ -69,6 +82,7 @@ install_wine() {
   basename "$url" > "$STAMP"
 
   say "Preparing the Windows folder (C: drive). The first time can take a few minutes…"
+  start_server
   local code
   if [ "$ARCH" = "aarch64" ]; then
     BOX64_LOG=0 BOX64_NOBANNER=1 box64 "$(wine_bin)" wineboot --init >/tmp/cloudpc/wineboot.log 2>&1
@@ -105,6 +119,7 @@ case "${1:-}" in
     YES=1
     mkdir -p /tmp/cloudpc
     install_wine
+    start_server
     wine_cmd "$@"
     ;;
 esac
@@ -113,12 +128,22 @@ mkdir -p /tmp/cloudpc
 if [ ! -f "$STAMP" ]; then
   if [ -t 1 ]; then
     install_wine
+    if [ "${CPC_FROM_DESKTOP:-0}" = 1 ]; then
+      # Hand the program over to a background process and close this window
+      # (a terminal and a Windows console would only cost extra processes).
+      say "Starting…"
+      CPC_FROM_DESKTOP=0 setsid -f /opt/cloudpc/bin/cloudpc-windows "$@" </dev/null >/tmp/cloudpc/windows-start.log 2>&1
+      sleep 3
+      exit 0
+    fi
   else
-    # Started from the desktop: show the installer in a terminal window.
-    exec xfce4-terminal --title "Windows program support" --hold -x /opt/cloudpc/bin/cloudpc-windows "$@"
+    # Started from the desktop: show the installer in a terminal window. It
+    # closes by itself when done; on errors it waits for Enter.
+    exec xfce4-terminal --title "Windows program support" -x env CPC_FROM_DESKTOP=1 /opt/cloudpc/bin/cloudpc-windows "$@"
   fi
 fi
 
+start_server
 if [ $# -eq 0 ]; then
   wine_cmd explorer
 else

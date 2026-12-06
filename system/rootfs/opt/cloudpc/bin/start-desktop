@@ -50,12 +50,22 @@ export MOZ_DISABLE_UTILITY_SANDBOX=1
 export MOZ_DISABLE_GPU_SANDBOX=1
 export MOZ_DISABLE_VR_SANDBOX=1
 export MOZ_ENABLE_WAYLAND=0
+# No crash reporter: it would add a background process to every Firefox.
+export MOZ_CRASHREPORTER_DISABLE=1
 # LibreOffice: no Java, plain X11 rendering.
 export SAL_USE_VCLPLUGIN=gtk3
 
 mkdir -p "$LOGDIR" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 chmod 1777 /tmp 2>/dev/null
+
+# Firefox settings; newer app versions ship updated copies in /opt/cloudpc/share.
+if [ -d /usr/lib/firefox-esr ]; then
+  mkdir -p /usr/lib/firefox-esr/defaults/pref /usr/lib/firefox-esr/distribution /etc/firefox/policies
+  cp -f /opt/cloudpc/share/firefox-prefs.js /usr/lib/firefox-esr/defaults/pref/cloudpc.js 2>/dev/null
+  cp -f /opt/cloudpc/share/firefox-policies.json /usr/lib/firefox-esr/distribution/policies.json 2>/dev/null
+  cp -f /opt/cloudpc/share/firefox-policies.json /etc/firefox/policies/policies.json 2>/dev/null
+fi
 
 # Timezone of the phone.
 if [ -n "${CPC_TZ:-}" ] && [ -f "/usr/share/zoneinfo/$CPC_TZ" ]; then
@@ -73,6 +83,7 @@ mkdir -p /var/lib/dbus
 
 # Leftovers from a previous run.
 pkill -x Xvnc 2>/dev/null
+pkill -x dbus-daemon 2>/dev/null
 pkill -f "websockify.*$WEB_PORT" 2>/dev/null
 rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
 mkdir -p /tmp/.X11-unix /tmp/.ICE-unix
@@ -118,19 +129,24 @@ if [ ! -S /tmp/.X11-unix/X1 ]; then
 fi
 xset s off -dpms 2>/dev/null
 
-log "starting desktop session"
-(
-  fails=0
-  while true; do
-    started=$(date +%s)
-    dbus-launch --exit-with-session /opt/cloudpc/bin/cloudpc-session >> "$LOGDIR/session.log" 2>&1
-    if [ $(( $(date +%s) - started )) -lt 10 ]; then fails=$((fails + 1)); else fails=0; fi
-    if [ "$fails" -ge 10 ]; then log "desktop session keeps crashing; see $LOGDIR/session.log"; sleep 30; fails=0; fi
-    log "desktop session ended, restarting it"
-    sleep 1
-  done
-) &
+# One session bus for the whole run (started directly: dbus-launch would keep
+# an extra watcher process around, and Android limits how many an app runs).
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+rm -f "$XDG_RUNTIME_DIR/bus"
+dbus-daemon --session --nofork --nopidfile --address="$DBUS_SESSION_BUS_ADDRESS" > "$LOGDIR/dbus.log" 2>&1 &
 PIDS+=("$!")
+for _ in $(seq 1 50); do [ -S "$XDG_RUNTIME_DIR/bus" ] && break; sleep 0.1; done
+
+log "starting desktop session"
+SESSION_PID=0
+SESSION_STARTED=0
+SESSION_FAILS=0
+start_session() {
+  SESSION_STARTED=$(date +%s)
+  /opt/cloudpc/bin/cloudpc-session >> "$LOGDIR/session.log" 2>&1 &
+  SESSION_PID=$!
+}
+start_session
 
 log "starting web client on $BIND:$WEB_PORT"
 websockify --web /opt/novnc "$BIND:$WEB_PORT" "127.0.0.1:$VNC_PORT" > "$LOGDIR/websockify.log" 2>&1 &
@@ -138,8 +154,24 @@ WS_PID=$!
 PIDS+=("$WS_PID")
 
 log "ready"
-wait -n "$XVNC_PID" "$WS_PID"
-code=$?
-log "a core service stopped (exit $code); shutting down"
-tail -n 30 "$LOGDIR/xvnc.log" "$LOGDIR/websockify.log" 2>/dev/null
-cleanup
+# Watch the core services and restart the desktop session if it ends.
+while true; do
+  wait -n "$XVNC_PID" "$WS_PID" "$SESSION_PID"
+  code=$?
+  if ! kill -0 "$XVNC_PID" 2>/dev/null || ! kill -0 "$WS_PID" 2>/dev/null; then
+    log "a core service stopped (exit $code); shutting down"
+    tail -n 30 "$LOGDIR/xvnc.log" "$LOGDIR/websockify.log" 2>/dev/null
+    cleanup
+  fi
+  if ! kill -0 "$SESSION_PID" 2>/dev/null; then
+    if [ $(( $(date +%s) - SESSION_STARTED )) -lt 10 ]; then SESSION_FAILS=$((SESSION_FAILS + 1)); else SESSION_FAILS=0; fi
+    if [ "$SESSION_FAILS" -ge 10 ]; then
+      log "desktop session keeps crashing; see $LOGDIR/session.log"
+      sleep 30
+      SESSION_FAILS=0
+    fi
+    log "desktop session ended, restarting it"
+    sleep 1
+    start_session
+  fi
+done

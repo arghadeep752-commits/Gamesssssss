@@ -41,3 +41,18 @@ pref("network.process.enabled", false);
 pref("layers.gpu-process.enabled", false);
 pref("dom.ipc.keepProcessesAlive.web", 0);
 pref("browser.tabs.remote.separatedMozillaDomains", "");
+// Fewer background processes (Android stops apps that run more than 32):
+// no fork server, no separate JavaScript checker, no preloaded new-tab page,
+// no local AI features and no DRM/codec plugin processes.
+pref("dom.ipc.forkserver.enable", false);
+pref("browser.opaqueResponseBlocking.javascriptValidator", false);
+pref("browser.tabs.remote.separateFileUriProcess", false);
+pref("browser.newtab.preload", false);
+pref("browser.newtabpage.enabled", false);
+pref("browser.ml.enable", false);
+pref("browser.ml.chat.enabled", false);
+pref("browser.ml.linkPreview.enabled", false);
+pref("browser.tabs.groups.smart.enabled", false);
+pref("media.eme.enabled", false);
+pref("media.gmp-gmpopenh264.enabled", false);
+pref("media.gmp-widevinecdm.enabled", false);

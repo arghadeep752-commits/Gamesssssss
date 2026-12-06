@@ -3,6 +3,7 @@ build/
 android/
 android_overlay/jniLibs/
 assets/desktop/desktop.html
+assets/overlay/overlay.tar.zst
 .flutter-plugins*
 .metadata
 pubspec.lock

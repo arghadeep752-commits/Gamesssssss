@@ -57,6 +57,11 @@ try {
   record('window manager running', sh('pgrep -x xfwm4 >/dev/null && echo yes') === 'yes', '', true);
   record('desktop icon layout', true, sh('cat /root/.config/xfce4/desktop/icons.screen*.yaml /root/.config/xfce4/desktop/icons.screen*.rc 2>/dev/null | head -60'));
   record('desktop files', true, sh('ls -la /root/Desktop'));
+  // Processes of the idle desktop (Android 12+ stops an app above 32).
+  const idle = sh("ps -eo comm --no-headers | grep -vE '^(ps|sh|bash|sort|uniq|grep|wc|head)$' | sort | uniq -c | sort -rn");
+  record('processes at idle', true, `${idle.split('\n').reduce((n, l) => n + (parseInt(l, 10) || 0), 0)} | ${idle.replace(/\s+/g, ' ')}`);
+  record('panel plugins in their own process', true, sh('pgrep -c -x wrapper-2.0 || true'));
+  record('session bus', sh('pgrep -x dbus-daemon >/dev/null && echo yes') === 'yes', sh('pgrep -a dbus || true').replace(/\n/g, ' | '), true);
 
   // Tap the first desktop icon like a user would (single-click launch).
   await page.mouse.click(48, 52);
@@ -139,7 +144,10 @@ try {
   record('firefox opens', ffMs >= 0, `${ffMs} ms`, true);
   await sleep(20000);
   await page.screenshot({ path: `${OUT}/05-firefox.png` });
-  record('firefox processes', true, sh('pgrep -c -f firefox-esr'));
+  record('firefox processes', true, `${sh('pgrep -c -f firefox-esr')} | ${sh("ps -eo comm,args --no-headers | grep -i '[f]irefox' | cut -c1-150").replace(/\n/g, ' | ')}`);
+  sh('setsid firefox-esr about:processes > /dev/null 2>&1 < /dev/null &');
+  await sleep(8000);
+  await page.screenshot({ path: `${OUT}/05b-firefox-processes.png` });
   sh('pkill -f firefox-esr; true');
   await sleep(3000);
 

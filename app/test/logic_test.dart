@@ -1,4 +1,5 @@
 import 'package:cloudpc/src/format.dart';
+import 'package:cloudpc/src/pc_controller.dart';
 import 'package:cloudpc/src/settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,5 +51,19 @@ void main() {
     final p = randomPassword();
     expect(p.length, 8);
     expect(RegExp(r'^[A-Za-z0-9]+$').hasMatch(p), isTrue);
+  });
+
+  group('process warning', () {
+    test('mentions the count and the limit', () {
+      final t = PcController.processWarning(28, 32);
+      expect(t, contains('28'));
+      expect(t, contains('32'));
+      expect(t.startsWith('Many programs'), isTrue);
+    });
+
+    test('is urgent right below the limit', () {
+      expect(PcController.processWarning(31, 32).startsWith('Almost at'), isTrue);
+      expect(PcController.processWarning(33, 32).startsWith('Almost at'), isTrue);
+    });
   });
 }

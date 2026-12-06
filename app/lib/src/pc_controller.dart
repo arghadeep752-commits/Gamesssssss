@@ -44,6 +44,10 @@ class PcController extends ChangeNotifier {
   String _serviceMessage = '';
   bool _cancel = false;
   StreamSubscription<Map<String, dynamic>>? _events;
+  final _notices = StreamController<String>.broadcast();
+
+  /// Short messages for the desktop screen (for example: too many processes).
+  Stream<String> get notices => _notices.stream;
 
   String get pcDir => '${device?.filesDir ?? ''}/pc';
   String get rootfs => '$pcDir/rootfs';
@@ -83,6 +87,7 @@ class PcController extends ChangeNotifier {
   @override
   void dispose() {
     _events?.cancel();
+    _notices.close();
     super.dispose();
   }
 
@@ -96,6 +101,12 @@ class PcController extends ChangeNotifier {
           detail = 'Installing… ${e['entries']} files';
           notifyListeners();
         }
+        break;
+      case 'procs':
+        final count = (e['count'] as num?)?.toInt() ?? 0;
+        final limit = (e['limit'] as num?)?.toInt() ?? 32;
+        _log('process warning $count/$limit');
+        _notices.add(processWarning(count, limit));
         break;
       case 'pc':
         _serviceState = e['state'] as String? ?? 'stopped';
@@ -338,6 +349,17 @@ class PcController extends ChangeNotifier {
   static String _tail(String text, int lines) {
     final all = text.trim().split('\n');
     return all.sublist(all.length > lines ? all.length - lines : 0).join('\n');
+  }
+
+  /// Text shown on the desktop when the PC gets close to Android's limit on
+  /// background processes per app.
+  static String processWarning(int count, int limit) {
+    if (count >= limit - 1) {
+      return 'Almost at Android\'s limit: $count of $limit background processes. '
+          'Close a window now, or Android may stop your PC.';
+    }
+    return 'Many programs are open: $count of the $limit background processes Android allows. '
+        'Close windows you are not using.';
   }
 
   static void _log(String message) => debugPrint('CPC: $message');

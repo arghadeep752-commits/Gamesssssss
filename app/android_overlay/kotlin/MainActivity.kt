@@ -31,6 +31,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         autostart = intent?.getBooleanExtra("autostart", false) == true
+        intent?.getIntExtra("procwarn", 0)?.let { if (it > 0) PcService.warnAt = it }
         super.onCreate(savedInstanceState)
     }
 
