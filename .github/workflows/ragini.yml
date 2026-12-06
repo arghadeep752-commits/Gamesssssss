@@ -189,7 +189,7 @@ jobs:
           curl -fsSL --retry 3 -o assets/models/moulika.glb "https://github.com/$GITHUB_REPOSITORY/releases/download/ragini-ci/moulika_rigged.glb"
           # the girl you play, seen in the cutscenes (Hyper3D Rodin, rigged and animated by Rodin)
           curl -fsSL --retry 3 -o assets/models/girl.glb "https://github.com/$GITHUB_REPOSITORY/releases/download/ragini-ci/girl_rigged.glb" || rm -f assets/models/girl.glb
-          ls assets/downloaded/voice 2>/dev/null | wc -l
+          mkdir -p assets/downloaded/voice && echo "voice recordings: $(ls assets/downloaded/voice | grep -c ogg || true)"
           cp build/school/school.glb build/school/school_meta.json assets/models/
           cp -r build/school/lightmaps assets/models/
           for f in assets/models/lightmaps/*.png; do

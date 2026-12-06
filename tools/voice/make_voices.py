@@ -344,6 +344,8 @@ def main():
             if os.environ.get("GITHUB_ACTIONS"):
                 subprocess.run(["gh", "release", "upload", "ragini-ci", zpath, "-R", REPO, "--clobber"], check=False)
                 log("voice_pack.zip updated on the release")
+    if not os.path.exists(mpath):
+        json.dump(man, open(mpath, "w"), ensure_ascii=False, indent=1)     # so the build always has a voice artifact
     n = len([f for f in os.listdir(out) if f.endswith(".ogg")])
     log("recordings for the game: %d of %d" % (n, len(want)))
     return 0
