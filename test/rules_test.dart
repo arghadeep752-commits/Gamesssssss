@@ -94,6 +94,35 @@ void main() {
       expect(go('/welcome', signedIn: true), '/');
     });
 
+    test('signed-in people reach every part of the app', () {
+      for (final location in [
+        '/explore',
+        '/nano',
+        '/profile',
+        '/p/7d3c',
+        '/u/mira.sen',
+        '/u/mira.sen/followers',
+        '/tag/sunset',
+        '/create/post',
+        '/notifications',
+        '/requests',
+        '/messages',
+        '/messages/new',
+        '/messages/7d3c',
+        '/settings',
+        '/settings/edit-profile',
+        '/settings/blocked',
+      ]) {
+        expect(go(location, signedIn: true), isNull, reason: location);
+      }
+    });
+
+    test('the app needs a session', () {
+      expect(go('/u/mira.sen'), '/welcome');
+      expect(go('/messages/7d3c'), '/welcome');
+      expect(go('/create/nano'), '/welcome');
+    });
+
     test('a password reset link leads only to the new-password screen', () {
       expect(go('/', signedIn: true, recovering: true), '/reset-password');
       expect(go('/reset-password', signedIn: true, recovering: true), isNull);
@@ -101,6 +130,8 @@ void main() {
 
     test('unknown places fall back home', () {
       expect(go('/auth-callback'), '/');
+      expect(go('/explorer', signedIn: true), '/');
+      expect(go('/nanosaurus', signedIn: true), '/');
     });
   });
 

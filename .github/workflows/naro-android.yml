@@ -70,7 +70,8 @@ jobs:
           code=$?
           tail -n 200 logs/analyze.txt
           echo "### flutter analyze (exit $code)" >> "$GITHUB_STEP_SUMMARY"
-          exit 0
+          # Errors mean the app can't compile; stop here instead of building.
+          exit $code
 
       - name: Unit tests
         run: |
@@ -136,7 +137,7 @@ jobs:
           done
           sha256sum NARO-*.apk > SHA256SUMS.txt
           cat > notes.md <<EOF
-          NARO 1.0 build $BUILD from ${GITHUB_SHA::7}: welcome, sign-up, login and password reset.
+          NARO 1.0 build $BUILD from ${GITHUB_SHA::7}: home feed with stories, Nano videos, Explore and search, profiles, follows, likes, comments, saves, notifications, messages and settings.
 
           - **NARO-1.0.$BUILD-arm64-v8a.apk**: most Android phones from 2017 on, including the Galaxy A21s
           - **NARO-1.0.$BUILD-armeabi-v7a.apk**: older 32-bit phones

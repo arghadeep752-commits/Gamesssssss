@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:naro/core/theme/naro_theme.dart';
 import 'package:naro/core/theme/theme_mode_controller.dart';
-import 'package:naro/features/account/account_screen.dart';
 import 'package:naro/features/auth/application/auth_session.dart';
 import 'package:naro/features/auth/data/auth_repository.dart';
 import 'package:naro/features/auth/domain/signup_draft.dart';
@@ -145,10 +144,6 @@ void main() {
           await tester.pump(const Duration(seconds: 18));
         },
       );
-    });
-
-    testWidgets('account $suffix', (tester) async {
-      await _shoot(tester, '09_account_$suffix', const AccountScreen(), mode: mode);
     });
   }
 

@@ -20,6 +20,13 @@ dependencies:
   shared_preferences: ^2.5.6
   flutter_secure_storage: ^9.2.4
 
+  # Photos, video and sharing
+  cached_network_image: ^3.4.1
+  image_picker: ^1.1.2
+  video_player: ^2.9.0
+  fc_native_video_thumbnail: ^4.0.0
+  share_plus: ">=11.0.0 <14.0.0"
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
