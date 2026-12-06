@@ -75,19 +75,20 @@ class TimeRingPainter extends CustomPainter {
     }
     final left = remaining.clamp(0.0, 1.0);
     if (left <= 0) return;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.butt
+      ..isAntiAlias = true;
+    // A whole day left is a closed ring; an arc that meets itself leaves a
+    // hairline seam at twelve o'clock.
+    if (left >= 0.999) {
+      canvas.drawCircle(rect.center, rect.width / 2, paint);
+      return;
+    }
     final start = -math.pi / 2 + (1 - left) * math.pi * 2;
-    canvas.drawArc(
-      rect,
-      start,
-      left * math.pi * 2,
-      false,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.butt
-        ..isAntiAlias = true,
-    );
+    canvas.drawArc(rect, start, left * math.pi * 2, false, paint);
   }
 
   @override
