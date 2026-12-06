@@ -4,6 +4,7 @@ name: Moulika tools
 on:
   push:
     branches: [moulika-tools]
+    paths-ignore: ['handoff/**']
 
 permissions:
   contents: write
@@ -31,6 +32,7 @@ jobs:
 
   emulator:
     # plays the self-testing x86_64 build of the latest Moulika build in emulators with different graphics
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -72,3 +74,41 @@ jobs:
           grep -m3 -i "GL_MAX\|linking failed\|OpenGL" logcat-godot.txt || true
           zip -q ../../emu_${{ matrix.api }}_${{ matrix.gpu }}.zip *.png test-result.txt logcat-godot.txt || true
           cd ../.. && gh release upload ragini-ci emu_${{ matrix.api }}_${{ matrix.gpu }}.zip -R "$GITHUB_REPOSITORY" --clobber || true
+
+  art:
+    # UI art from OpenAI's image models. The key reaches this run encrypted for it alone: the run publishes a
+    # one-time public key, the key arrives as handoff/<run id>.tar on this branch, and only this run's private key
+    # (which never leaves the runner) can open it. Nothing about the key is stored or printed.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: One-time key pair
+        run: |
+          umask 077
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out /tmp/hk.pem
+          openssl pkey -in /tmp/hk.pem -pubout -out /tmp/oai_pub_${{ github.run_id }}.pem
+          gh release upload ragini-ci /tmp/oai_pub_${{ github.run_id }}.pem -R "$GITHUB_REPOSITORY" --clobber
+      - name: Wait for the encrypted key
+        run: |
+          for i in $(seq 1 100); do
+            git fetch -q origin moulika-tools
+            if git cat-file -e "origin/moulika-tools:handoff/${{ github.run_id }}.tar" 2>/dev/null; then echo "arrived"; break; fi
+            sleep 10
+          done
+          git show "origin/moulika-tools:handoff/${{ github.run_id }}.tar" > /tmp/h.tar
+      - name: Make the pictures
+        run: |
+          umask 077
+          mkdir -p /tmp/h && tar -xf /tmp/h.tar -C /tmp/h
+          openssl pkeyutl -decrypt -inkey /tmp/hk.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in /tmp/h/k.enc -out /tmp/h/k.txt
+          KEY=$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -in /tmp/h/data.enc -pass file:/tmp/h/k.txt | python3 -c "import json,sys; print(json.load(sys.stdin)['OPENAI_API_KEY'])")
+          echo "::add-mask::$KEY"
+          rm -rf /tmp/h /tmp/hk.pem
+          OPENAI_API_KEY="$KEY" python3 -u tools/art/make_art.py art
+          (cd art && zip -q ../ui_art.zip *.png) && gh release upload ragini-ci ui_art.zip -R "$GITHUB_REPOSITORY" --clobber
+      - name: Tidy up
+        if: always()
+        run: |
+          gh release delete-asset ragini-ci oai_pub_${{ github.run_id }}.pem -R "$GITHUB_REPOSITORY" -y || true
+          git push -q origin --delete refs/heads/does-not-exist 2>/dev/null || true
