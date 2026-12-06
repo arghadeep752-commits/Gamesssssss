@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:naro/app/splash.dart';
 import 'package:naro/core/theme/naro_theme.dart';
 import 'package:naro/core/theme/theme_mode_controller.dart';
 import 'package:naro/features/auth/application/auth_session.dart';
@@ -111,6 +112,26 @@ Future<void> _toUsernameStep(WidgetTester tester) async {
 
 void main() {
   setUpAll(_loadFonts);
+
+  // The splash animation at a few moments, from the frame that matches
+  // Android's own splash to the finished logo.
+  for (final ms in [0, 300, 600, 900, 1400]) {
+    testWidgets('splash ${ms}ms', (tester) async {
+      tester.view.physicalSize = const Size(720, 1600);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(RepaintBoundary(
+        key: _root,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: SplashView(ready: false, failed: false, onDone: () {}),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: ms));
+      await expectLater(find.byKey(_root), matchesGoldenFile('goldens/00_splash_${ms.toString().padLeft(4, '0')}.png'));
+    });
+  }
 
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     final suffix = mode.name;

@@ -543,7 +543,7 @@ class _MessageView extends StatelessWidget {
           onLongPress: onLongPress,
           onTap: post == null ? null : () => onOpenPost(post),
           child: post == null
-              ? _Unavailable(text: 'This post is no longer available')
+              ? const _Unavailable(text: 'This post is no longer available')
               : _PostCardMini(post: post),
         );
       case MessageKind.storyReply:
