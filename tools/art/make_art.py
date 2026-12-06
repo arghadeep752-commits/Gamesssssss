@@ -66,7 +66,6 @@ def gen(prompt, size, quality, model):
     if model == "dall-e-3":
         body["size"] = {"1536x1024": "1792x1024", "1024x1536": "1024x1792"}.get(size, size)
         body["quality"] = "hd" if quality == "high" else "standard"
-        body["response_format"] = "b64_json"
     else:
         body["size"] = size
         body["quality"] = quality
@@ -76,7 +75,11 @@ def gen(prompt, size, quality, model):
         try:
             with urllib.request.urlopen(req, timeout=300) as r:
                 d = json.loads(r.read())
-                return base64.b64decode(d["data"][0]["b64_json"]), 200, ""
+                item = d["data"][0]
+                if item.get("b64_json"):
+                    return base64.b64decode(item["b64_json"]), 200, ""
+                with urllib.request.urlopen(item["url"], timeout=300) as r2:
+                    return r2.read(), 200, ""
         except urllib.error.HTTPError as e:
             msg = e.read().decode("utf-8", "replace")[:400]
             if e.code in (429, 500, 502, 503) and attempt < 2:
@@ -109,8 +112,9 @@ def main():
                 good_model = m
                 made += 1
                 break
-            log("%-12s %s -> %s %s" % (name, m, st, msg))
-            if st == 401:
+            log("%-12s %s -> %s %s" % (name, m, st, " ".join(msg.split())))
+            if st == 401 or "credit_balance_exhausted" in msg or "billing_hard_limit" in msg:
+                log("the OpenAI account cannot pay for images right now: stopping")
                 return 1
     log("pictures made: %d of %d" % (made, len(ART)))
     return 0 if made else 1
