@@ -1,7 +1,8 @@
 class_name Level
 extends Node3D
 ## The school: loads the Blender-built model, dresses it with photo textures and baked lightmaps, builds collisions,
-## doors, items, hiding places and the walk grid Ragini uses.
+## doors, items, hiding places, the diary pages and the walk grid Moulika uses. Hanging bulbs get a soft cone of
+## light and a glow (a few of them flicker), and dust drifts in the air where the torch shines.
 
 signal noise(pos: Vector3, radius: float)
 signal escaped
@@ -26,6 +27,10 @@ var grid_cell := 0.4
 var room_light := {}
 var audio = null
 var rng := RandomNumberGenerator.new()
+var pages: Array = []          # {"node", "pos", "taken", "index"}
+var lamps: Array = []          # {"pos", "cone", "glow", "omni", "flicker", "t", "on", "snd"}
+var effects := true            # light cones and dust (off on low graphics)
+var gate_node: Node3D = null
 
 
 func build() -> bool:
@@ -43,7 +48,7 @@ func build() -> bool:
 	model = ps.instantiate()
 	add_child(model)
 	_collect(model)
-	var gain: float = float(meta.get("lm_scale", 4.0)) * 0.62
+	var gain: float = float(meta.get("lm_scale", 4.0)) * 0.5
 	var lms: Dictionary = meta.get("lightmaps", {})
 	for r in meta["rooms"]:
 		var e = lms.get("arch_" + r["name"], null)
@@ -199,6 +204,7 @@ func _process(dt: float) -> void:
 				lf[0].rotation.y = lf[1] * e
 	for r in rotors:
 		r.rotate_y(dt * 2.2)
+	_lamps(dt)
 
 
 # ---------------------------------------------------------------------------------------------- items
@@ -297,7 +303,8 @@ func find_path(from: Vector3, to: Vector3) -> Array:
 
 
 func _build_lights() -> void:
-	# real lights only matter for Ragini and other lit meshes; the school itself uses its baked lightmaps
+	# real lights only matter for Moulika and other lit meshes; the school itself uses its baked lightmaps
+	var bulbs := 0
 	for lt in meta["lights"]:
 		if lt["kind"] == "dead":
 			continue
@@ -308,6 +315,292 @@ func _build_lights() -> void:
 		o.light_color = Color(0.85, 0.92, 1.0) if lt["kind"] == "tube" else Color(1.0, 0.75, 0.5)
 		o.shadow_enabled = false
 		add_child(o)
+		var lamp := {"pos": v3(lt["pos"]), "omni": o, "cone": null, "glow": null, "flicker": false, "t": rng.randf_range(2.0, 9.0),
+			"on": 1.0, "snd": null, "kind": lt["kind"], "room": lt.get("room", "")}
+		if lt["kind"] == "bulb" and effects:
+			_lamp_effects(lamp)
+			bulbs += 1
+		lamps.append(lamp)
+	# two bulbs flicker
+	var cands: Array = lamps.filter(func(l): return l["cone"] != null)
+	cands.shuffle()
+	for i in mini(2, cands.size()):
+		set_flicker(cands[i], true)
+
+
+const CONE_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec3 col = vec3(1.0, 0.72, 0.45);
+uniform float strength = 0.05;
+uniform float flick = 1.0;
+uniform float half_h = 1.5;
+varying float h;
+void vertex() { h = VERTEX.y; }
+void fragment() {
+	float t = clamp((h + half_h) / (2.0 * half_h), 0.0, 1.0);
+	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float a = pow(facing, 1.6) * pow(t, 1.3) * strength * flick;
+	ALBEDO = col * a;
+}
+"""
+const GLOW_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec3 col = vec3(1.0, 0.78, 0.52);
+uniform float strength = 0.5;
+uniform float flick = 1.0;
+void vertex() {
+	vec4 vc = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0);
+	vc.xyz += vec3(VERTEX.xy, 0.25);
+	POSITION = PROJECTION_MATRIX * vc;
+}
+void fragment() {
+	float r = length(UV - 0.5) * 2.0;
+	float a = pow(max(1.0 - r, 0.0), 2.6) * strength * flick;
+	ALBEDO = col * a;
+}
+"""
+static var _cone_sh: Shader
+static var _glow_sh: Shader
+
+
+func _lamp_effects(lamp: Dictionary) -> void:
+	if _cone_sh == null:
+		_cone_sh = Shader.new()
+		_cone_sh.code = CONE_SHADER
+		_glow_sh = Shader.new()
+		_glow_sh.code = GLOW_SHADER
+	var top: Vector3 = lamp["pos"] - Vector3(0, 0.12, 0)
+	var h := clampf(top.y - 0.05, 1.0, 3.6)
+	var cone := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.05
+	cm.bottom_radius = h * 0.52
+	cm.height = h
+	cm.radial_segments = 24
+	cm.rings = 1
+	cm.cap_top = false
+	cm.cap_bottom = false
+	cone.mesh = cm
+	var m := ShaderMaterial.new()
+	m.shader = _cone_sh
+	m.set_shader_parameter("half_h", h / 2.0)
+	cone.material_override = m
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cone.position = top - Vector3(0, h / 2.0, 0)
+	add_child(cone)
+	var glow := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.9, 0.9)
+	glow.mesh = qm
+	var gm := ShaderMaterial.new()
+	gm.shader = _glow_sh
+	glow.material_override = gm
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glow.position = top
+	add_child(glow)
+	lamp["cone"] = cone
+	lamp["glow"] = glow
+
+
+func set_flicker(lamp: Dictionary, on: bool) -> void:
+	lamp["flicker"] = on
+	if on and lamp["snd"] == null and audio and audio.has("sfx_flicker"):
+		var p := AudioStreamPlayer3D.new()
+		var st: AudioStream = audio.stream("sfx_flicker")
+		if st is AudioStreamOggVorbis:
+			st.loop = true
+		p.stream = st
+		p.volume_db = -14.0
+		p.unit_size = 3.0
+		p.max_distance = 14.0
+		p.bus = &"SFX"
+		p.position = lamp["pos"]
+		add_child(p)
+		p.play()
+		lamp["snd"] = p
+
+
+func lamp_near(p: Vector3) -> Dictionary:
+	var best := {}
+	var bd := 1e9
+	for l in lamps:
+		if l["cone"] == null:
+			continue
+		var d := Vector2(l["pos"].x - p.x, l["pos"].z - p.z).length()
+		if d < bd:
+			bd = d
+			best = l
+	return best
+
+
+func _lamps(dt: float) -> void:
+	for l in lamps:
+		if not l["flicker"]:
+			continue
+		l["t"] -= dt
+		if l["t"] <= 0.0:
+			# mostly on; now and then a stutter, sometimes a long dark spell
+			var r := rng.randf()
+			if l["on"] > 0.5:
+				l["on"] = rng.randf_range(0.0, 0.25)
+				l["t"] = rng.randf_range(0.04, 0.12) if r < 0.85 else rng.randf_range(0.6, 1.6)
+			else:
+				l["on"] = rng.randf_range(0.8, 1.0)
+				l["t"] = rng.randf_range(0.05, 0.2) if r < 0.6 else rng.randf_range(2.0, 7.0)
+		var v: float = l["on"]
+		(l["omni"] as OmniLight3D).light_energy = 1.1 * v
+		if l["cone"]:
+			(l["cone"].material_override as ShaderMaterial).set_shader_parameter("flick", v)
+			(l["glow"].material_override as ShaderMaterial).set_shader_parameter("flick", v)
+		if l["snd"]:
+			(l["snd"] as AudioStreamPlayer3D).volume_db = -14.0 if v > 0.5 else -24.0
+
+
+func set_effects(on: bool) -> void:
+	effects = on
+	for l in lamps:
+		if l["cone"]:
+			l["cone"].visible = on
+			l["glow"].visible = on
+
+
+# ---------------------------------------------------------------------------------------------- dust
+const DUST_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+global uniform vec4 torch_pos;
+global uniform vec4 torch_dir;
+varying float lit;
+void vertex() {
+	vec3 wp = MODEL_MATRIX[3].xyz;
+	vec3 to = wp - torch_pos.xyz;
+	float d = length(to);
+	float cone = smoothstep(torch_dir.w, mix(torch_dir.w, 1.0, 0.5), dot(to / max(d, 0.001), torch_dir.xyz));
+	lit = 0.035 + cone * torch_pos.w * 1.4 / (1.0 + 0.25 * d * d);
+	vec4 vc = VIEW_MATRIX * vec4(wp, 1.0);
+	vc.xy += VERTEX.xy;
+	POSITION = PROJECTION_MATRIX * vc;
+}
+void fragment() {
+	float r = length(UV - 0.5) * 2.0;
+	ALBEDO = vec3(1.0, 0.95, 0.86) * (1.0 - smoothstep(0.1, 1.0, r)) * lit * COLOR.a;
+}
+"""
+
+
+func make_dust() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 90
+	p.lifetime = 14.0
+	p.preprocess = 14.0
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(4.5, 1.6, 4.5)
+	p.direction = Vector3(0, 1, 0)
+	p.spread = 180.0
+	p.initial_velocity_min = 0.005
+	p.initial_velocity_max = 0.04
+	p.gravity = Vector3(0, -0.004, 0)
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.4
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0))
+	g.add_point(0.2, Color(1, 1, 1, 1))
+	g.add_point(0.8, Color(1, 1, 1, 1))
+	g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
+	p.color_ramp = g
+	var q := QuadMesh.new()
+	q.size = Vector2(0.014, 0.014)
+	var m := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = DUST_SHADER
+	m.shader = sh
+	q.material = m
+	p.mesh = q
+	return p
+
+
+# ---------------------------------------------------------------------------------------------- diary pages
+func _page_texture() -> ImageTexture:
+	## an old ruled exercise-book page with lines of handwriting
+	var w := 192
+	var h := 256
+	var img := Image.create(w, h, true, Image.FORMAT_RGB8)
+	var r := RandomNumberGenerator.new()
+	r.seed = 1998
+	for y in h:
+		for x in w:
+			var n := r.randf_range(-0.025, 0.025)
+			var age := 0.06 * (Vector2(x - w / 2.0, y - h / 2.0).length() / w)
+			img.set_pixel(x, y, Color(0.86 + n - age, 0.82 + n - age * 1.2, 0.7 + n - age * 1.6))
+	for y in range(30, h - 10, 14):
+		for x in w:
+			img.set_pixel(x, y, Color(0.62, 0.7, 0.8))
+	for x in range(0, h):
+		img.set_pixel(22, x, Color(0.8, 0.45, 0.45))
+	# handwriting: wobbly ink strokes on the lines
+	for y in range(28, h - 24, 14):
+		var x := 28.0 + r.randf_range(0, 6)
+		var end := w - r.randf_range(10, 60)
+		while x < end:
+			var word := r.randf_range(8, 26)
+			for k in int(word * 2.0):
+				var px := int(x + k * 0.5)
+				var py := int(y - 4 + sin((x + k) * 0.9) * 2.2 + r.randf_range(-0.8, 0.8))
+				if px < w and py > 0 and py < h:
+					img.set_pixel(px, py, Color(0.12, 0.13, 0.25))
+			x += word + r.randf_range(4, 8)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+func build_pages(count: int) -> void:
+	var used: Array = []
+	for id in items:
+		used.append((items[id]["node"] as Node3D).global_position)
+	var spots: Array = []
+	for id in meta["items"]:
+		for sp in meta["items"][id]["spots"]:
+			var p := v3(sp["pos"])
+			var free := true
+			for u in used:
+				if Vector2(u.x - p.x, u.z - p.z).length() < 1.2:
+					free = false
+			if free:
+				spots.append(p)
+	spots.shuffle()
+	var tex := _page_texture()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.17, 0.23)
+	for p in spots:
+		if pages.size() >= count:
+			break
+		var near := false
+		for q in pages:
+			if (q["pos"] as Vector3).distance_to(p) < 2.5:
+				near = true
+		if near:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = qm
+		mi.rotation = Vector3(-PI / 2, rng.randf_range(0, TAU), 0)
+		mi.position = p + Vector3(0, 0.006, 0)
+		var m := Mats.make("paper", null, Color(0.2, 0.2, 0.2), 1.0, tex)
+		mi.set_surface_override_material(0, m)
+		model.add_child(mi)
+		var page := {"node": mi, "pos": p + Vector3(0, 0.05, 0), "taken": false, "index": pages.size()}
+		pages.append(page)
+		var l := maxf(_light_at(p), 0.16) * 1.5
+		m.set_shader_parameter("flat_light", Vector3(l, l, l))
+
+
+func find_gate() -> Node3D:
+	for nm in nodes:
+		if String(nm).to_lower().contains("gate"):
+			return nodes[nm]
+	return null
 
 
 # ---------------------------------------------------------------------------------------------- what the player is looking at
@@ -329,6 +622,9 @@ func target(cam_pos: Vector3, fwd: Vector3, held: String) -> Dictionary:
 		cands.append({"kind": "door", "pos": d["pos"], "label": lab, "ref": d, "r": 2.4})
 	for h in hides:
 		cands.append({"kind": "hide", "pos": h["pos"] + Vector3(0, 1.1, 0), "label": "Hide", "ref": h, "r": 2.0})
+	for pg in pages:
+		if not pg["taken"]:
+			cands.append({"kind": "page", "pos": pg["pos"], "label": "Diary page", "ref": pg, "r": 2.2})
 	if doors.has("door_main") and doors["door_main"]["lock"] == "main":
 		for p in planks:
 			if not p["gone"]:
@@ -344,9 +640,11 @@ func target(cam_pos: Vector3, fwd: Vector3, held: String) -> Dictionary:
 			continue
 		var dot := fwd.dot(to / dist)
 		var need := 0.9 if c["kind"] != "door" else 0.8
+		if c["kind"] == "page":
+			need = 0.88
 		if dot < need:
 			continue
-		var score := dot - dist * 0.03 + (0.03 if c["kind"] == "item" else 0.0) + (0.02 if c["kind"] == "plank" else 0.0)
+		var score := dot - dist * 0.03 + (0.03 if c["kind"] in ["item", "page"] else 0.0) + (0.02 if c["kind"] == "plank" else 0.0)
 		if score > best_score:
 			best_score = score
 			best = c

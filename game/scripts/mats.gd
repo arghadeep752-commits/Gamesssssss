@@ -33,10 +33,20 @@ static var _leaf: ImageTexture
 static var base_colors := {}
 static var emit := {}
 
+# how shiny each surface looks under the torch (0 matte .. 1 polished)
+const GLOSS := {
+	"floor_terrazzo": 0.6, "floor_tiles": 0.65, "floor_kota": 0.5, "floor_veranda": 0.5, "floor_cement": 0.28,
+	"dado_green": 0.42, "dado_blue": 0.42, "dado_red": 0.42, "dado_brown": 0.42, "dado_tiles": 0.6, "wood": 0.3,
+	"wood_dark": 0.32, "wood_old": 0.18, "wood_painted_blue": 0.4, "wood_painted_green": 0.4, "wood_door_main": 0.25,
+	"metal_green": 0.5, "metal_grey": 0.5, "metal_white": 0.5, "steel": 0.75, "steel_face": 0.75, "aluminium": 0.65,
+	"brass": 0.7, "ceramic": 0.7, "chalkboard": 0.2, "concrete_wet": 0.5, "rust": 0.15, "iron_old": 0.2,
+}
+
 const SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, CULL;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D nor : filter_linear_mipmap, repeat_enable;
 uniform sampler2D lm : source_color, filter_linear, repeat_disable;
 uniform vec3 base = vec3(0.5);
 uniform float tint = 1.0;
@@ -46,6 +56,16 @@ uniform float use_lm = 1.0;
 uniform vec3 ambient = vec3(0.012, 0.014, 0.02);
 uniform float glow = 0.0;
 uniform float cutout = 0.0;
+uniform float has_nor = 0.0;
+uniform float gloss = 0.12;
+global uniform vec4 torch_pos;      // xyz: where the torch is, w: how bright (0 = off)
+global uniform vec4 torch_dir;      // xyz: where it points, w: cosine of the beam's edge
+global uniform vec4 torch_col;      // rgb: colour x strength, w: reach in metres
+global uniform float fx_detail;     // 0 on low graphics: no bumps or shine
+varying vec3 wpos;
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 void fragment() {
 	vec4 t4 = texture(tex, UV);
 	if (cutout > 0.5 && t4.a < 0.5) { discard; }
@@ -54,7 +74,31 @@ void fragment() {
 	float l = dot(t, vec3(0.3333)) / max(avg, 0.03);
 	vec3 c = mix(t, base * clamp(l, 0.0, 2.2), tint);
 	vec3 light = mix(flat_light, texture(lm, UV2).rgb * lm_gain, use_lm) + ambient;
-	ALBEDO = c * light + base * glow;
+	vec3 col = c * light;
+	if (torch_pos.w > 0.001) {
+		vec3 to = torch_pos.xyz - wpos;
+		float d = length(to);
+		vec3 L = to / max(d, 0.001);
+		float cs = dot(-L, torch_dir.xyz);
+		float cone = smoothstep(torch_dir.w, mix(torch_dir.w, 1.0, 0.6), cs);
+		cone *= 0.7 + 0.3 * smoothstep(0.975, 0.998, cs);
+		float fall = (1.0 - smoothstep(torch_col.w * 0.55, torch_col.w, d)) / (1.0 + 0.09 * d * d);
+		float k = cone * fall * torch_pos.w;
+		if (k > 0.0004) {
+			vec3 nv = NORMAL;
+			if (has_nor > 0.5 && fx_detail > 0.5) {
+				vec3 nm = texture(nor, UV).rgb * 2.0 - 1.0;
+				nv = normalize(TANGENT * nm.x + BINORMAL * nm.y + NORMAL * max(nm.z, 0.2));
+			}
+			vec3 N = normalize((INV_VIEW_MATRIX * vec4(nv, 0.0)).xyz);
+			float diff = max(dot(N, L), 0.0);
+			vec3 V = normalize(CAMERA_POSITION_WORLD - wpos);
+			vec3 H = normalize(L + V);
+			float sp = pow(max(dot(N, H), 0.0), mix(10.0, 90.0, gloss)) * gloss * (0.6 + 0.4 * clamp(l, 0.0, 1.5)) * fx_detail;
+			col += (c * diff * 1.15 + vec3(sp * 0.9)) * torch_col.rgb * k;
+		}
+	}
+	ALBEDO = col + base * glow;
 }
 """
 static var _shader_ds: Shader
@@ -114,6 +158,18 @@ static func photo(slot: String) -> Texture2D:
 	return t
 
 
+static var _nor := {}
+
+
+static func photo_nor(slot: String) -> Texture2D:
+	if _nor.has(slot):
+		return _nor[slot]
+	var p: String = TEX_DIR + slot + "/nor.jpg"
+	var t: Texture2D = load(p) if ResourceLoader.exists(p) else null
+	_nor[slot] = t
+	return t
+
+
 static func color_of(mat: String) -> Color:
 	var c = base_colors.get(mat, [0.5, 0.5, 0.5])
 	return Color(c[0], c[1], c[2])
@@ -146,6 +202,11 @@ static func make(mat: String, lightmap: Texture2D, flat: Color, gain: float, own
 		m.set_shader_parameter("tex", photo(info[0]) if info[0] != "" else _white)
 		m.set_shader_parameter("tint", info[1])
 		m.set_shader_parameter("base", Vector3(c.r, c.g, c.b))
+		var nt: Texture2D = photo_nor(info[0]) if info[0] != "" else null
+		if nt != null:
+			m.set_shader_parameter("nor", nt)
+			m.set_shader_parameter("has_nor", 1.0)
+	m.set_shader_parameter("gloss", float(GLOSS.get(mat, 0.1 if own == null else 0.22)))
 	if lightmap != null:
 		m.set_shader_parameter("lm", lightmap)
 		m.set_shader_parameter("use_lm", 1.0)

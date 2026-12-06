@@ -1,0 +1,251 @@
+{
+  "speakers": {
+    "moulika": {
+      "name": "Moulika ma'am",
+      "design": "An Indian woman in her fifties, a strict old-fashioned Hindi school teacher. Low, calm, cold and eerie voice, slow and deliberate, almost a whisper at times, with a soft Hindi accent. Clear studio recording.",
+      "search": {
+        "gender": "female",
+        "age": "middle_aged",
+        "language": "hi"
+      },
+      "settings": {
+        "stability": 0.38,
+        "similarity_boost": 0.85,
+        "style": 0.45,
+        "use_speaker_boost": true
+      },
+      "fx": "moulika"
+    },
+    "girl": {
+      "name": "You",
+      "design": "A young Indian schoolgirl speaking Hindi. Soft, breathy, frightened voice, trembling a little, speaking quietly as if hiding. Natural Hindi accent. Clear close-up recording.",
+      "search": {
+        "gender": "female",
+        "age": "young",
+        "language": "hi"
+      },
+      "settings": {
+        "stability": 0.32,
+        "similarity_boost": 0.8,
+        "style": 0.5,
+        "use_speaker_boost": true
+      },
+      "fx": "girl"
+    }
+  },
+  "lines": {
+    "m_intro": {
+      "speaker": "moulika",
+      "hi": "छुट्टी की घंटी बज चुकी है... फिर भी तुम यहाँ हो?",
+      "en": "The last bell has rung... and you are still here?"
+    },
+    "m_first": {
+      "speaker": "moulika",
+      "hi": "एक नई बच्ची... मेरी क्लास में।",
+      "en": "A new girl... in my class."
+    },
+    "m_spot1": {
+      "speaker": "moulika",
+      "hi": "मिल गई!",
+      "en": "Found you!"
+    },
+    "m_spot2": {
+      "speaker": "moulika",
+      "hi": "भागोगी कहाँ?",
+      "en": "Where will you run?"
+    },
+    "m_spot3": {
+      "speaker": "moulika",
+      "hi": "रुको! क्लास अभी ख़त्म नहीं हुई।",
+      "en": "Stop! Class is not over yet."
+    },
+    "m_patrol1": {
+      "speaker": "moulika",
+      "hi": "कहाँ छुपी हो, बेटा?",
+      "en": "Where are you hiding, child?"
+    },
+    "m_patrol2": {
+      "speaker": "moulika",
+      "hi": "मैं सब सुन सकती हूँ...",
+      "en": "I can hear everything..."
+    },
+    "m_patrol3": {
+      "speaker": "moulika",
+      "hi": "इस स्कूल से कोई नहीं जाता।",
+      "en": "No one leaves this school."
+    },
+    "m_patrol4": {
+      "speaker": "moulika",
+      "hi": "होमवर्क पूरा किया तुमने?",
+      "en": "Did you finish your homework?"
+    },
+    "m_patrol5": {
+      "speaker": "moulika",
+      "hi": "शोर मत करो... मुझे शोर पसंद नहीं।",
+      "en": "Don't make a sound... I don't like noise."
+    },
+    "m_search1": {
+      "speaker": "moulika",
+      "hi": "अभी तो यहीं थी...",
+      "en": "She was right here..."
+    },
+    "m_search2": {
+      "speaker": "moulika",
+      "hi": "छुपने से कुछ नहीं होगा।",
+      "en": "Hiding won't save you."
+    },
+    "m_hear": {
+      "speaker": "moulika",
+      "hi": "ये आवाज़ कैसी?",
+      "en": "What was that sound?"
+    },
+    "m_caught1": {
+      "speaker": "moulika",
+      "hi": "अब कहीं नहीं जाओगी।",
+      "en": "Now you are not going anywhere."
+    },
+    "m_caught2": {
+      "speaker": "moulika",
+      "hi": "बहुत शैतानी करती हो।",
+      "en": "You are a very naughty girl."
+    },
+    "m_gameover": {
+      "speaker": "moulika",
+      "hi": "अब तुम हमेशा यहीं रहोगी... मेरी क्लास में।",
+      "en": "Now you will stay here forever... in my class."
+    },
+    "m_escape": {
+      "speaker": "moulika",
+      "hi": "तुम वापस आओगी!",
+      "en": "You will come back!"
+    },
+    "m_menu": {
+      "speaker": "moulika",
+      "hi": "आओ... क्लास शुरू होने वाली है।",
+      "en": "Come... class is about to begin."
+    },
+    "g_intro1": {
+      "speaker": "girl",
+      "hi": "सब चले गए... मैं अकेली रह गई।",
+      "en": "Everyone's gone... I'm all alone."
+    },
+    "g_intro2": {
+      "speaker": "girl",
+      "hi": "दरवाज़ा बंद है! मुझे यहाँ से निकलना होगा।",
+      "en": "The door is locked! I have to get out of here."
+    },
+    "g_nailed": {
+      "speaker": "girl",
+      "hi": "तख़्ते ठोके हुए हैं... मुझे कुछ चाहिए।",
+      "en": "It's nailed shut... I need something."
+    },
+    "g_hammer": {
+      "speaker": "girl",
+      "hi": "हथौड़ा! इससे तख़्ते निकल सकते हैं।",
+      "en": "A hammer! I can pull the planks off with this."
+    },
+    "g_mainkey": {
+      "speaker": "girl",
+      "hi": "मेन दरवाज़े की चाबी!",
+      "en": "The main door key!"
+    },
+    "g_officekey": {
+      "speaker": "girl",
+      "hi": "ऑफ़िस की चाबी।",
+      "en": "The office key."
+    },
+    "g_storekey": {
+      "speaker": "girl",
+      "hi": "स्टोर रूम की चाबी।",
+      "en": "The store room key."
+    },
+    "g_planks": {
+      "speaker": "girl",
+      "hi": "सारे तख़्ते हट गए।",
+      "en": "All the planks are off."
+    },
+    "g_locked": {
+      "speaker": "girl",
+      "hi": "ताला लगा है...",
+      "en": "It's locked..."
+    },
+    "g_hide": {
+      "speaker": "girl",
+      "hi": "श्श्श... वो आ रही है।",
+      "en": "Shhh... she's coming."
+    },
+    "g_spotted": {
+      "speaker": "girl",
+      "hi": "नहीं, नहीं, नहीं!",
+      "en": "No, no, no!"
+    },
+    "g_day2": {
+      "speaker": "girl",
+      "hi": "मैं ज़िंदा हूँ... पर कब तक?",
+      "en": "I'm alive... but for how long?"
+    },
+    "g_day3": {
+      "speaker": "girl",
+      "hi": "आख़िरी मौका। आज रात निकलना ही होगा।",
+      "en": "Last chance. I have to get out tonight."
+    },
+    "g_page": {
+      "speaker": "girl",
+      "hi": "किसी की डायरी का पन्ना...",
+      "en": "A page from someone's diary..."
+    },
+    "g_escape_run": {
+      "speaker": "girl",
+      "hi": "बस थोड़ा और...",
+      "en": "Just a little more..."
+    },
+    "g_escape_end": {
+      "speaker": "girl",
+      "hi": "मैं... मैं बच गई।",
+      "en": "I... I made it."
+    }
+  },
+  "sounds": {
+    "sfx_breath": {
+      "text": "A frightened young girl breathing fast and heavily through her mouth, close microphone, no words.",
+      "secs": 6,
+      "loop": true
+    },
+    "sfx_pant": {
+      "text": "An exhausted girl panting hard after running, catching her breath, no words.",
+      "secs": 5
+    },
+    "sfx_run_steps": {
+      "text": "Fast running footsteps of one person on dry dirt and small stones outdoors at night.",
+      "secs": 6,
+      "loop": true
+    },
+    "sfx_gate": {
+      "text": "An old rusty iron gate creaking open slowly with a metallic groan.",
+      "secs": 3
+    },
+    "sfx_stinger": {
+      "text": "Sudden horror stinger: dissonant string hit with a deep boom and a short reverb tail.",
+      "secs": 3
+    },
+    "sfx_flicker": {
+      "text": "An old light bulb buzzing and flickering with electrical crackles.",
+      "secs": 4,
+      "loop": true
+    },
+    "sfx_torch": {
+      "text": "A small plastic flashlight switch clicking on.",
+      "secs": 1
+    },
+    "sfx_ui": {
+      "text": "A soft, short, subtle user interface tap click, clean and quiet.",
+      "secs": 0.6
+    }
+  },
+  "music": {
+    "music_chase": {
+      "text": "Intense Indian horror chase music: fast tabla and dhol rhythm, dissonant sarangi and string stabs, deep pounding drums, dark and urgent, instrumental, seamless loop.",
+      "secs": 32
+    }
+  }
+}

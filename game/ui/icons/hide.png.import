@@ -2,20 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bru2bmnxbichi"
-path="res://.godot/imported/stand.png-b29ea935e3604b87fb5aa5b1975eb897.ctex"
+uid="uid://csxofi3bn7smj"
+path.s3tc="res://.godot/imported/hide.png-641ddd03648f0c00b6cb205ae3256a73.s3tc.ctex"
+path.etc2="res://.godot/imported/hide.png-641ddd03648f0c00b6cb205ae3256a73.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://game/ui/stand.png"
-dest_files=["res://.godot/imported/stand.png-b29ea935e3604b87fb5aa5b1975eb897.ctex"]
+source_file="res://game/ui/icons/hide.png"
+dest_files=["res://.godot/imported/hide.png-641ddd03648f0c00b6cb205ae3256a73.s3tc.ctex", "res://.godot/imported/hide.png-641ddd03648f0c00b6cb205ae3256a73.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

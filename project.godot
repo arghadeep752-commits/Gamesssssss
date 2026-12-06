@@ -4,12 +4,12 @@ config_version=5
 [application]
 
 config/name="Moulika"
-config/description="RAGINI - The Indian Horror Game. MXYAN GAMES OFFICIAL."
+config/description="MOULIKA - The Indian Horror Game. A game by Arghadeep Das."
 run/main_scene="res://game/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/show_image=false
-config/icon="res://icon.svg"
+config/icon="res://game/icons/icon_192.png"
 config/quit_on_go_back=false
 
 [display]
@@ -38,4 +38,23 @@ environment/defaults/default_clear_color=Color(0, 0, 0, 1)
 texture={
 "compress/mode": 2,
 "mipmaps/generate": true
+}
+
+[shader_globals]
+
+torch_pos={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+torch_dir={
+"type": "vec4",
+"value": Vector4(0, 0, -1, 0.9)
+}
+torch_col={
+"type": "vec4",
+"value": Vector4(1, 0.9, 0.78, 14)
+}
+fx_detail={
+"type": "float",
+"value": 1.0
 }

@@ -1,7 +1,8 @@
 class_name Ragini
-extends Node3D
+extends RodinActor
 ## Moulika ma'am, the school's ghost (a Hyper3D Rodin character, rigged and animated by Rodin).
-## She patrols the school, follows noises, and chases you when she sees you.
+## She patrols the school, follows noises, notices a torch shone at her, and chases you when she sees you.
+## She talks while she hunts (Hindi voice-overs by ElevenLabs).
 
 const MODEL := "res://assets/models/moulika.glb"
 const HEIGHT := 1.68
@@ -13,6 +14,7 @@ const CLIPS := {
 	"attack": ["human_000064", 0.35, 1.25],  # raising a hand and striking down
 	"scream": ["human_000041", 1.3, 3.2],    # raising her arm and pointing at you
 }
+const LOOPS := ["idle", "walk", "run"]
 
 signal caught
 signal spotted
@@ -22,26 +24,23 @@ enum { PATROL, INVESTIGATE, CHASE, SEARCH, ATTACK, FROZEN }
 var level: Level
 var player: Player
 var audio = null
-var anim: AnimationPlayer
+var voice: VoiceOver = null
 var state := PATROL
 var path: Array = []
 var path_i := 0
 var repath_t := 0.0
 var wait_t := 0.0
-var lost_t := 0.0
-var see_t := 0.0                # time since she last saw the player
+var see_t := 99.0               # time since she last saw the player
 var last_seen := Vector3.ZERO
 var step_t := 0.0
 var walk_speed := 1.9
 var chase_speed := 3.3
 var hearing := 1.0
 var sight := 13.0
-var cur_anim := ""
-var laugh_t := 20.0
+var taunt_t := 14.0
 var eyes_light: OmniLight3D
-var walk_nat := 1.25            # metres per second the walk clip covers at speed 1 (measured from the clip)
-var run_nat := 3.3
 var eye_h := HEIGHT - 0.12
+var beam_t := 0.0
 
 
 func setup(mode: int) -> void:
@@ -52,20 +51,10 @@ func setup(mode: int) -> void:
 
 
 func build() -> bool:
-	if not ResourceLoader.exists(MODEL):
+	if not load_model(MODEL, HEIGHT, CLIPS, LOOPS):
 		return false
-	var m: Node3D = load(MODEL).instantiate()
-	# scale her to HEIGHT and stand her feet on the floor
-	var box := _mesh_box(m, m, Transform3D.IDENTITY)
-	var s := HEIGHT / maxf(box.size.y, 0.01)
-	m.scale = Vector3.ONE * s
-	m.position.y = -box.position.y * s
-	# Rodin characters face +Z; turn her so that she faces -Z like every other Godot character
-	m.rotation.y = PI
-	add_child(m)
-	anim = _find_anim(m)
-	if anim:
-		_make_clips(s)
+	native["walk"] = speed_of("walk", 1.25)
+	native["run"] = speed_of("run", 3.3)
 	# a faint cold glow, so she can be made out in the dark corridors
 	eyes_light = OmniLight3D.new()
 	eyes_light.light_color = Color(0.72, 0.8, 1.0)
@@ -77,122 +66,21 @@ func build() -> bool:
 	return true
 
 
-func _mesh_box(n: Node, top: Node, xf: Transform3D) -> AABB:
-	## bind-pose bounds of every mesh under `top`, in top's space
-	var t := xf if n == top else xf * (n as Node3D).transform if n is Node3D else xf
-	var box := AABB()
-	var have := false
-	if n is MeshInstance3D and (n as MeshInstance3D).mesh:
-		box = t * (n as MeshInstance3D).mesh.get_aabb()
-		have = true
-	for c in n.get_children():
-		var b := _mesh_box(c, top, t)
-		if b.size != Vector3.ZERO:
-			box = b if not have else box.merge(b)
-			have = true
-	return box
-
-
-func _make_clips(s: float) -> void:
-	## the game's moves, made from the Rodin clips: trimmed, looped, and walked in place (the code moves her)
-	var lib: AnimationLibrary = anim.get_animation_library("")
-	for move in CLIPS:
-		var c: Array = CLIPS[move]
-		if not anim.has_animation(c[0]):
-			continue
-		var src: Animation = anim.get_animation(c[0])
-		var a: Animation = _subclip(src, c[1], c[2]) if c[2] > c[1] else src.duplicate(true)
-		var d := _strip_root(a)
-		a.loop_mode = Animation.LOOP_LINEAR if move in ["idle", "walk", "run"] else Animation.LOOP_NONE
-		if move == "walk" and d > 0.1:
-			walk_nat = d / a.length * s
-		elif move == "run" and d > 0.1:
-			run_nat = d / a.length * s
-		lib.add_animation(move, a)
-
-
-func _subclip(src: Animation, t0: float, t1: float) -> Animation:
-	var a := Animation.new()
-	a.length = t1 - t0
-	for t in src.get_track_count():
-		var ty := src.track_get_type(t)
-		if ty != Animation.TYPE_POSITION_3D and ty != Animation.TYPE_ROTATION_3D and ty != Animation.TYPE_SCALE_3D:
-			continue
-		var nt := a.add_track(ty)
-		a.track_set_path(nt, src.track_get_path(t))
-		a.track_set_interpolation_type(nt, src.track_get_interpolation_type(t))
-		var times: Array = [t0]
-		for k in src.track_get_key_count(t):
-			var kt := src.track_get_key_time(t, k)
-			if kt > t0 + 0.001 and kt < t1 - 0.001:
-				times.append(kt)
-		times.append(t1)
-		for kt in times:
-			match ty:
-				Animation.TYPE_POSITION_3D:
-					a.position_track_insert_key(nt, kt - t0, src.position_track_interpolate(t, kt))
-				Animation.TYPE_ROTATION_3D:
-					a.rotation_track_insert_key(nt, kt - t0, src.rotation_track_interpolate(t, kt))
-				Animation.TYPE_SCALE_3D:
-					a.scale_track_insert_key(nt, kt - t0, src.scale_track_interpolate(t, kt))
-	return a
-
-
-func _strip_root(a: Animation) -> float:
-	## removes the forward travel from the hips track; returns how far the clip walked (model units)
-	for t in a.get_track_count():
-		if a.track_get_type(t) != Animation.TYPE_POSITION_3D:
-			continue
-		var n := a.track_get_key_count(t)
-		if n < 2:
-			continue
-		var p0: Vector3 = a.track_get_key_value(t, 0)
-		var p1: Vector3 = a.track_get_key_value(t, n - 1)
-		var d := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
-		var T := a.track_get_key_time(t, n - 1)
-		if d.length() < 0.05 or T <= 0.0:
-			return 0.0
-		for k in n:
-			var v: Vector3 = a.track_get_key_value(t, k)
-			a.track_set_key_value(t, k, v - d * (a.track_get_key_time(t, k) / T))
-		return d.length()
-	return 0.0
-
-
-func _find_anim(n: Node) -> AnimationPlayer:
-	if n is AnimationPlayer:
-		return n
-	for c in n.get_children():
-		var r := _find_anim(c)
-		if r:
-			return r
-	return null
-
-
-func play(a: String, blend := 0.25, speed := 1.0) -> void:
-	if anim == null or not anim.has_animation(a):
-		return
-	if cur_anim == a and anim.is_playing():
-		anim.speed_scale = speed
-		return
-	cur_anim = a
-	anim.play(a, blend, speed)
-
-
 func eyes() -> Vector3:
 	return global_position + Vector3(0, eye_h, 0)
 
 
 func _move_anim(speed: float) -> void:
 	## walk, or run once walking would look rushed
-	if speed / walk_nat <= 1.45:
-		play("walk", 0.3, speed / walk_nat)
+	if speed / native["walk"] <= 1.45:
+		play("walk", 0.3, speed / native["walk"])
 	else:
-		play("run", 0.3, speed / run_nat)
+		play("run", 0.3, speed / native["run"])
 
 
-func face_dir() -> Vector3:
-	return -global_transform.basis.z
+func _clear(from: Vector3, to: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func can_see_player() -> bool:
@@ -200,15 +88,24 @@ func can_see_player() -> bool:
 		return false
 	var to := player.head() - eyes()
 	var d := to.length()
-	var rng := sight * (0.5 if player.crouched else 1.0)
+	var rng := sight * (0.5 if player.crouched else 1.0) * (1.3 if player.torch_on else 1.0)
 	if d > rng:
 		return false
 	var flat := Vector3(to.x, 0, to.z).normalized()
 	if d > 1.8 and face_dir().dot(flat) < 0.25:
 		return false
-	var q := PhysicsRayQueryParameters3D.create(eyes(), player.head() - Vector3(0, 0.15, 0), 1)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	return hit.is_empty()
+	return _clear(eyes(), player.head() - Vector3(0, 0.15, 0))
+
+
+func _beam_on_me() -> bool:
+	## the torch shone into her face from not too far away
+	if player == null or not player.torch_on or player.hidden:
+		return false
+	var to := eyes() - player.head()
+	var d := to.length()
+	if d > 14.0 or d < 0.5:
+		return false
+	return player.forward().dot(to / d) > 0.94 and _clear(player.head(), eyes())
 
 
 func hear(pos: Vector3, radius: float) -> void:
@@ -216,9 +113,16 @@ func hear(pos: Vector3, radius: float) -> void:
 		return
 	if global_position.distance_to(pos) > radius * hearing * 2.2:
 		return
+	if state != INVESTIGATE and randf() < 0.4:
+		_say("m_hear")
 	state = INVESTIGATE
 	_go(pos)
 	wait_t = 0.0
+
+
+func _say(id: String, interrupt := false) -> void:
+	if voice and player and global_position.distance_to(player.global_position) < 26.0:
+		voice.say(id, eyes() + Vector3(0, 0.1, 0), 0.0, interrupt)
 
 
 func _go(pos: Vector3) -> void:
@@ -231,9 +135,8 @@ func _pick_patrol() -> void:
 	var pts: Array = level.meta["patrol"]
 	var best := Vector3.ZERO
 	# prefer points nearer the player a little, so the school never feels empty
-	var tries := 3
 	var best_d := 1e9
-	for k in tries:
+	for k in 3:
 		var p = pts[randi() % pts.size()]
 		var v := Vector3(p[0], 0, p[2])
 		var d := v.distance_to(player.global_position) if player else 0.0
@@ -287,6 +190,7 @@ func freeze(on: bool) -> void:
 	if not on:
 		path = []
 		path_i = 0
+		see_t = 99.0
 
 
 func _process(dt: float) -> void:
@@ -299,9 +203,18 @@ func _process(dt: float) -> void:
 	else:
 		see_t += dt
 	var dist := global_position.distance_to(player.global_position)
+	# a torch shone at her: she comes to look
+	if state in [PATROL, SEARCH] and _beam_on_me():
+		beam_t += dt
+		if beam_t > 0.35:
+			beam_t = 0.0
+			state = INVESTIGATE
+			_go(player.global_position)
+			wait_t = 0.0
+	else:
+		beam_t = maxf(0.0, beam_t - dt)
 	match state:
 		PATROL:
-			_move_anim(walk_speed)
 			if sees:
 				_start_chase()
 			elif _follow(dt, walk_speed):
@@ -310,13 +223,17 @@ func _process(dt: float) -> void:
 				if wait_t > 2.5:
 					wait_t = 0.0
 					_pick_patrol()
-			laugh_t -= dt
-			if laugh_t < 0.0:
-				laugh_t = randf_range(25.0, 50.0)
-				if audio and dist < 22.0:
-					audio.play3d(["laugh", "whisper"][randi() % 2], global_position + Vector3(0, 1.5, 0), -4.0)
+			else:
+				_move_anim(walk_speed)
+			taunt_t -= dt
+			if taunt_t < 0.0:
+				taunt_t = randf_range(18.0, 34.0)
+				if dist < 22.0:
+					if voice and randf() < 0.75:
+						_say(["m_patrol1", "m_patrol2", "m_patrol3", "m_patrol4", "m_patrol5"][randi() % 5])
+					elif audio:
+						audio.play3d(["laugh", "whisper"][randi() % 2], global_position + Vector3(0, 1.5, 0), -4.0)
 		INVESTIGATE:
-			_move_anim(walk_speed * 1.25)
 			if sees:
 				_start_chase()
 			elif _follow(dt, walk_speed * 1.25):
@@ -327,8 +244,10 @@ func _process(dt: float) -> void:
 					wait_t = 0.0
 					state = PATROL
 					_pick_patrol()
+			else:
+				_move_anim(walk_speed * 1.25)
 		CHASE:
-			play("run", 0.2, chase_speed / run_nat)
+			play("run", 0.2, chase_speed / native["run"])
 			repath_t -= dt
 			if repath_t <= 0.0:
 				_go(player.global_position if (sees or see_t < 1.5) else last_seen)
@@ -341,8 +260,8 @@ func _process(dt: float) -> void:
 			if see_t > 5.0 or (done and see_t > 1.5):
 				state = SEARCH
 				wait_t = 0.0
-				if audio:
-					audio.set_vol("heartbeat", -60.0)
+				if randf() < 0.6:
+					_say(["m_search1", "m_search2"][randi() % 2])
 		SEARCH:
 			play("idle")
 			rotation.y += dt * 1.6

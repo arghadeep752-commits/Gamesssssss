@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://b7l8t1u7lmxyb"
-path="res://.godot/imported/dk_midnight_chalker.otf-2b66c383b87aed881303ed167e51d251.fontdata"
+uid="uid://c7yj313idfe0k"
+path="res://.godot/imported/morning_breeze.otf-d2776b87ae499087c1766848c6f3ee2a.fontdata"
 
 [deps]
 
-source_file="res://game/fonts/dk_midnight_chalker.otf"
-dest_files=["res://.godot/imported/dk_midnight_chalker.otf-2b66c383b87aed881303ed167e51d251.fontdata"]
+source_file="res://game/fonts/morning_breeze.otf"
+dest_files=["res://.godot/imported/morning_breeze.otf-d2776b87ae499087c1766848c6f3ee2a.fontdata"]
 
 [params]
 

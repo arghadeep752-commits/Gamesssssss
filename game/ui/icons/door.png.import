@@ -2,20 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bf1lm60w08vqa"
-path="res://.godot/imported/ring.png-f2ef1e673a2bab8920eb4fdcb6a9b60d.ctex"
+uid="uid://dsuk28w32n4ih"
+path.s3tc="res://.godot/imported/door.png-adc0ae816d0bdcccc5a89a686c998505.s3tc.ctex"
+path.etc2="res://.godot/imported/door.png-adc0ae816d0bdcccc5a89a686c998505.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://game/ui/ring.png"
-dest_files=["res://.godot/imported/ring.png-f2ef1e673a2bab8920eb4fdcb6a9b60d.ctex"]
+source_file="res://game/ui/icons/door.png"
+dest_files=["res://.godot/imported/door.png-adc0ae816d0bdcccc5a89a686c998505.s3tc.ctex", "res://.godot/imported/door.png-adc0ae816d0bdcccc5a89a686c998505.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

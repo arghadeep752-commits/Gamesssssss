@@ -24,7 +24,7 @@ jobs:
     steps:
       - name: Which sound libraries answer from GitHub's servers
         run: |
-          A="RaginiGameBuild/1.0 (MXYAN GAMES OFFICIAL; contact via github.com/arghadeep752-commits)"
+          A="MoulikaGameBuild/2.0 (Arghadeep Das; contact via github.com/arghadeep752-commits)"
           for u in "https://api.openverse.org/v1/audio/?q=tanpura&license=cc0,by,by-sa&page_size=3" \
                    "https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch=tanpura&srnamespace=6&format=json" \
                    "https://upload.wikimedia.org/wikipedia/commons/c/c8/Example.ogg" \
@@ -146,9 +146,31 @@ jobs:
             build/school/school.blend
             build/school/preview_*.png
 
+  # ----------------------------------------------------------------------------------------- ElevenLabs voices and sounds
+  voice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+      - name: Hindi voice-overs, sound effects and chase music (only new or changed lines are made)
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: python3 -u tools/voice/make_voices.py build/voice
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice
+          path: |
+            build/voice/*.ogg
+            build/voice/manifest.json
+          if-no-files-found: warn
+
   # ----------------------------------------------------------------------------------------- Godot: import and export the APK
   apk:
-    needs: [assets, school_model]
+    needs: [assets, school_model, voice]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -157,11 +179,17 @@ jobs:
         with: { name: assets, path: . }
       - uses: actions/download-artifact@v4
         with: { name: school-model, path: build/school }
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: voice, path: assets/downloaded/voice }
       - name: Put the models in the project
         run: |
           mkdir -p assets/models
           # Moulika: the Hyper3D Rodin character, rigged and animated by Rodin (fetched by the Hyper3D models workflow)
           curl -fsSL --retry 3 -o assets/models/moulika.glb "https://github.com/$GITHUB_REPOSITORY/releases/download/ragini-ci/moulika_rigged.glb"
+          # the girl you play, seen in the cutscenes (Hyper3D Rodin, rigged and animated by Rodin)
+          curl -fsSL --retry 3 -o assets/models/girl.glb "https://github.com/$GITHUB_REPOSITORY/releases/download/ragini-ci/girl_rigged.glb" || rm -f assets/models/girl.glb
+          ls assets/downloaded/voice 2>/dev/null | wc -l
           cp build/school/school.glb build/school/school_meta.json assets/models/
           cp -r build/school/lightmaps assets/models/
           for f in assets/models/lightmaps/*.png; do
@@ -209,9 +237,13 @@ jobs:
           TAG="moulika-v${{ github.run_number }}"
           cat > build/CREDITS.md << 'EOT'
           # MOULIKA - The Indian Horror Game
-          Game by MXYAN GAMES OFFICIAL. Moulika, the furniture, doors, windows, items, pillars and the compound wall
+          A game by Arghadeep Das. Moulika, the furniture, doors, windows, items, pillars and the compound wall
           are Hyper3D Rodin models; the school building is built in Blender by the scripts in this repository
           (`tools/`). The school's .blend file is attached.
+
+          Hindi voice-overs, sound effects and chase music: ElevenLabs.
+          The girl you play: a Hyper3D Rodin character, rigged and animated by Rodin.
+          Fonts: Morning Breeze by Szymon Furjan (SIL Open Font License, game/fonts/OFL.txt); Baby Doll for the game's name.
 
           Real photographed textures, recorded sounds and fonts used:
           EOT
@@ -219,6 +251,6 @@ jobs:
           cat assets/downloaded/sounds/CREDITS_SOUNDS.md >> build/CREDITS.md 2>/dev/null || true
           cp build/school/school.blend build/moulika_school.blend || true
           gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "MOULIKA - The Indian Horror Game (build ${{ github.run_number }})" \
-            --notes "Download **Moulika.apk** and install it on Android (64-bit). Escape Moulika ma'am's school in 3 days: find the hammer for the planks and the main door key. Real recorded sound effects and music. Moulika and the props are Hyper3D Rodin models." \
+            --notes "Download **Moulika.apk** and install it on Android (64-bit). A game by Arghadeep Das. Escape Moulika ma'am's school in 3 days: find the hammer for the planks on the main door and the main door key, and hide from her. Hindi voice-overs by ElevenLabs with English subtitles, a torch, new cutscenes and a new menu. Moulika, the girl and the props are Hyper3D Rodin models." \
             build/Moulika.apk build/CREDITS.md build/moulika_school.blend
           gh release upload ragini-ci build/import_log.txt build/export_log.txt -R "$GITHUB_REPOSITORY" --clobber || true

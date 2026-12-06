@@ -2,20 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bv37ra2a6x37m"
-path="res://.godot/imported/crouch.png-ea9c117710a005f03162ad842ac9bd38.ctex"
+uid="uid://dfag8vvhgqqon"
+path.s3tc="res://.godot/imported/key.png-3d5ad33b4b55d670a9436a2871bc82d8.s3tc.ctex"
+path.etc2="res://.godot/imported/key.png-3d5ad33b4b55d670a9436a2871bc82d8.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://game/ui/crouch.png"
-dest_files=["res://.godot/imported/crouch.png-ea9c117710a005f03162ad842ac9bd38.ctex"]
+source_file="res://game/ui/icons/key.png"
+dest_files=["res://.godot/imported/key.png-3d5ad33b4b55d670a9436a2871bc82d8.s3tc.ctex", "res://.godot/imported/key.png-3d5ad33b4b55d670a9436a2871bc82d8.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1

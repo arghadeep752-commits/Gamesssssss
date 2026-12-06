@@ -2,20 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dv0sc8srs2mn8"
-path="res://.godot/imported/hand.png-055ab8a38e6e84eeb4f8fc5236e158c5.ctex"
+uid="uid://br8i4nfdpdnxn"
+path.s3tc="res://.godot/imported/lock.png-b1c38709e4edce2d9fe056d8d0722bd2.s3tc.ctex"
+path.etc2="res://.godot/imported/lock.png-b1c38709e4edce2d9fe056d8d0722bd2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://game/ui/hand.png"
-dest_files=["res://.godot/imported/hand.png-055ab8a38e6e84eeb4f8fc5236e158c5.ctex"]
+source_file="res://game/ui/icons/lock.png"
+dest_files=["res://.godot/imported/lock.png-b1c38709e4edce2d9fe056d8d0722bd2.s3tc.ctex", "res://.godot/imported/lock.png-b1c38709e4edce2d9fe056d8d0722bd2.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1
