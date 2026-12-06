@@ -48,7 +48,7 @@ class NaroPage extends StatelessWidget {
                     Expanded(
                       child: Semantics(
                         header: true,
-                        child: Text(title, style: t.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        child: Text(title, style: t.serifHeading, maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                     ),
                     ...actions,

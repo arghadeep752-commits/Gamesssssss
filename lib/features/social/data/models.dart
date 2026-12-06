@@ -94,6 +94,7 @@ class Post {
     required this.commentCount,
     required this.liked,
     required this.saved,
+    this.viewCount = 0,
   });
 
   factory Post.fromJson(Map<String, dynamic> json) => Post(
@@ -108,6 +109,7 @@ class Post {
         commentCount: _int(json['comment_count']),
         liked: json['liked'] == true,
         saved: json['saved'] == true,
+        viewCount: _int(json['view_count']),
       );
 
   final String id;
@@ -122,6 +124,9 @@ class Post {
   final bool liked;
   final bool saved;
 
+  /// People who watched a Nano for a couple of seconds, not counting the author.
+  final int viewCount;
+
   /// The picture for grids: the first photo, or a Nano's cover.
   String? get thumbUrl {
     if (media.isEmpty) return null;
@@ -130,11 +135,11 @@ class Post {
     return first.url;
   }
 
-  Post copyWith({int? likeCount, int? commentCount, bool? liked, bool? saved}) => Post(
+  Post copyWith({int? likeCount, int? commentCount, bool? liked, bool? saved, String? caption}) => Post(
         id: id,
         kind: kind,
         author: author,
-        caption: caption,
+        caption: caption ?? this.caption,
         altText: altText,
         createdAt: createdAt,
         media: media,
@@ -142,6 +147,7 @@ class Post {
         commentCount: commentCount ?? this.commentCount,
         liked: liked ?? this.liked,
         saved: saved ?? this.saved,
+        viewCount: viewCount,
       );
 }
 
@@ -154,6 +160,8 @@ class Comment {
     required this.author,
     required this.canDelete,
     this.parentId,
+    this.likeCount = 0,
+    this.liked = false,
   });
 
   factory Comment.fromJson(Map<String, dynamic> json) => Comment(
@@ -163,6 +171,19 @@ class Comment {
         author: ProfileCard.fromJson(_map(json['author'])),
         canDelete: json['can_delete'] == true,
         parentId: json['parent_id'] as String?,
+        likeCount: _int(json['like_count']),
+        liked: json['liked'] == true,
+      );
+
+  Comment copyWith({int? likeCount, bool? liked}) => Comment(
+        id: id,
+        body: body,
+        createdAt: createdAt,
+        author: author,
+        canDelete: canDelete,
+        parentId: parentId,
+        likeCount: likeCount ?? this.likeCount,
+        liked: liked ?? this.liked,
       );
 
   final String id;
@@ -171,6 +192,8 @@ class Comment {
   final ProfileCard author;
   final bool canDelete;
   final String? parentId;
+  final int likeCount;
+  final bool liked;
 }
 
 enum FollowState { none, pending, accepted }
@@ -284,7 +307,7 @@ class StoryGroup {
   double get remaining => stories.isEmpty ? 0 : stories.last.remaining;
 }
 
-enum NotificationType { like, comment, reply, follow, followRequest, followAccept }
+enum NotificationType { like, comment, reply, follow, followRequest, followAccept, mention, commentLike }
 
 @immutable
 class AppNotification {
@@ -309,6 +332,8 @@ class AppNotification {
           'reply' => NotificationType.reply,
           'follow_request' => NotificationType.followRequest,
           'follow_accept' => NotificationType.followAccept,
+          'mention' => NotificationType.mention,
+          'comment_like' => NotificationType.commentLike,
           _ => NotificationType.follow,
         },
         createdAt: _date(json['created_at']),
@@ -348,21 +373,75 @@ class UnreadCounts {
   final int requests;
 }
 
+enum MessageKind { text, post, storyReply, storyLike }
+
+MessageKind messageKindFrom(Object? value) => switch (value) {
+      'post' => MessageKind.post,
+      'story_reply' => MessageKind.storyReply,
+      'story_like' => MessageKind.storyLike,
+      _ => MessageKind.text,
+    };
+
+/// The story a reply or like points at. [path] is null once it has expired.
+@immutable
+class StoryRef {
+  const StoryRef({required this.id, required this.author, this.path});
+
+  factory StoryRef.fromJson(Map<String, dynamic> json) => StoryRef(
+        id: _str(json['id']),
+        author: ProfileCard.fromJson(_map(json['author'])),
+        path: json['path'] as String?,
+      );
+
+  final String id;
+  final ProfileCard author;
+  final String? path;
+
+  String? get url => path == null ? null : mediaUrl(path!);
+}
+
 @immutable
 class ChatMessage {
-  const ChatMessage({required this.id, required this.body, required this.senderId, required this.createdAt});
+  const ChatMessage({
+    required this.id,
+    required this.body,
+    required this.senderId,
+    required this.createdAt,
+    this.kind = MessageKind.text,
+    this.postId,
+    this.post,
+    this.story,
+  });
 
-  factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
-        id: _str(json['id']),
-        body: _str(json['body']),
-        senderId: _str(json['sender_id']),
-        createdAt: _date(json['created_at']),
-      );
+  factory ChatMessage.fromJson(Map<String, dynamic> json) {
+    final post = json['post'];
+    final story = json['story'];
+    return ChatMessage(
+      id: _str(json['id']),
+      body: _str(json['body']),
+      senderId: _str(json['sender_id']),
+      createdAt: _date(json['created_at']),
+      kind: messageKindFrom(json['kind']),
+      postId: json['post_id'] as String?,
+      post: post is Map ? Post.fromJson(Map<String, dynamic>.from(post)) : null,
+      story: story is Map ? StoryRef.fromJson(Map<String, dynamic>.from(story)) : null,
+    );
+  }
 
   final String id;
   final String body;
   final String senderId;
   final DateTime createdAt;
+  final MessageKind kind;
+  final String? postId;
+
+  /// The shared post, when the person reading can still see it.
+  final Post? post;
+  final StoryRef? story;
+
+  /// A live insert only carries the row; attachments are fetched afterwards.
+  bool get needsDetails => (kind == MessageKind.post && post == null && postId != null) ||
+      ((kind == MessageKind.storyReply || kind == MessageKind.storyLike) && story == null);
 }
 
 @immutable

@@ -9,6 +9,7 @@ import '../../core/theme/naro_text.dart';
 import '../../core/theme/tokens.dart';
 import '../../ui/auth_scaffold.dart';
 import '../../ui/formatting.dart';
+import '../../ui/glass.dart';
 import '../../ui/naro_icon.dart';
 import '../../ui/social_widgets.dart';
 import '../feed/post_menu.dart';
@@ -402,7 +403,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 SliverToBoxAdapter(
                   child: SizedBox(
-                    height: 72,
+                    height: 72 + (_isTab ? MediaQuery.paddingOf(context).bottom : 0),
                     child: Center(
                       child: active.loadingMore
                           ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -461,7 +462,7 @@ class _Header extends StatelessWidget {
       final content = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(compactCount(value), style: t.heading.merge(t.tabular)),
+          Text(compactCount(value), style: t.stat),
           const SizedBox(height: 2),
           Text(label, style: t.caption),
         ],
@@ -485,15 +486,15 @@ class _Header extends StatelessWidget {
         children: [
           Row(
             children: [
-              Avatar(profile: card, size: 84),
+              Avatar(profile: card, size: 88),
               const SizedBox(width: Space.x4),
               stat('Posts', profile.postCount + profile.nanoCount, null),
               stat('Followers', profile.followerCount, canOpenLists ? '/u/${card.username}/followers' : null),
               stat('Following', profile.followingCount, canOpenLists ? '/u/${card.username}/following' : null),
             ],
           ),
-          const SizedBox(height: Space.x3),
-          if (card.fullName.trim().isNotEmpty) Text(card.fullName.trim(), style: t.bodyStrong),
+          const SizedBox(height: Space.x4),
+          Text(card.displayName, style: t.screenTitle.copyWith(fontSize: 30, height: 34 / 30)),
           if (profile.bio.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(profile.bio, style: t.body),
@@ -605,11 +606,8 @@ class _TabsDelegate extends SliverPersistentHeaderDelegate {
       (NaroGlyph.nano, 'Nanos'),
       if (showSaved) (NaroGlyph.bookmark, 'Saved'),
     ];
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.background,
-        border: Border(bottom: BorderSide(color: colors.hairline, width: 0.5)),
-      ),
+    return Glass(
+      border: Border(bottom: BorderSide(color: colors.hairline, width: 0.5)),
       child: Row(
         children: [
           for (var i = 0; i < tabs.length; i++)

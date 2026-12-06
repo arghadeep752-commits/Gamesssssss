@@ -27,6 +27,9 @@ dependencies:
   fc_native_video_thumbnail: ^4.0.0
   share_plus: ">=11.0.0 <14.0.0"
 
+  # Encodes edited photos as JPEG on the phone
+  image: ^4.2.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

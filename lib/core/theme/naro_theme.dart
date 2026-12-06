@@ -133,7 +133,7 @@ ThemeData buildNaroTheme(Brightness brightness) {
   );
 }
 
-/// A short fade with a few pixels of travel, on the app's one easing curve.
+/// A short fade and slide on the app's one easing curve.
 class NaroPageTransitionsBuilder extends PageTransitionsBuilder {
   const NaroPageTransitionsBuilder();
 
@@ -150,11 +150,21 @@ class NaroPageTransitionsBuilder extends PageTransitionsBuilder {
       curve: Motion.ease,
       reverseCurve: Curves.easeInCubic,
     );
-    return FadeTransition(
-      opacity: curved,
-      child: SlideTransition(
-        position: Tween<Offset>(begin: const Offset(0.04, 0), end: Offset.zero).animate(curved),
-        child: child,
+    // The screen underneath steps back a little as the new one arrives, so
+    // the two read as one layer on top of another.
+    final behind = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Motion.ease,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return SlideTransition(
+      position: Tween<Offset>(begin: Offset.zero, end: const Offset(-0.06, 0)).animate(behind),
+      child: FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0.08, 0), end: Offset.zero).animate(curved),
+          child: child,
+        ),
       ),
     );
   }

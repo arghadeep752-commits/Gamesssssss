@@ -46,7 +46,7 @@ class _NanoScreenState extends ConsumerState<NanoScreen> {
           onRefresh: _pager.refresh,
           leading: Padding(
             padding: const EdgeInsets.only(left: Space.page),
-            child: Text('Nano', style: t.heading.copyWith(color: Colors.white)),
+            child: Text('Nano', style: t.serifHeading.copyWith(color: Colors.white, shadows: const [Shadow(color: Color(0x66000000), blurRadius: 8)])),
           ),
           empty: NanoEmpty(
             title: 'No Nanos yet',

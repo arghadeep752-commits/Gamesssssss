@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../core/theme/effects.dart';
 import '../core/theme/naro_colors.dart';
 import '../core/theme/naro_text.dart';
 import '../core/theme/tokens.dart';
@@ -96,12 +98,18 @@ class StoryAvatar extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           if (remaining > 0)
-            TimeRing(
-              remaining: seen ? 1 : remaining,
-              color: seen ? c.hairline : c.textPrimary,
-              trackColor: seen ? null : c.hairline,
-              size: size,
-              strokeWidth: seen ? 1.5 : ring.clamp(2.0, 3.5).toDouble(),
+            // The ring draws itself in from twelve o'clock the first time.
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: NaroEffects.of(context) ? 0.0 : (seen ? 1.0 : remaining), end: seen ? 1.0 : remaining),
+              duration: const Duration(milliseconds: 700),
+              curve: Motion.ease,
+              builder: (context, value, _) => TimeRing(
+                remaining: value,
+                color: seen ? c.hairline : c.textPrimary,
+                trackColor: seen ? null : c.hairline,
+                size: size,
+                strokeWidth: seen ? 1.5 : ring.clamp(2.0, 3.5).toDouble(),
+              ),
             ),
           Avatar(profile: profile, size: size - ring * 2 - 6),
           if (showAdd)
@@ -288,14 +296,21 @@ class FollowButton extends StatelessWidget {
       FollowState.pending => 'Requested',
       FollowState.accepted => 'Following',
     };
-    final button = Material(
-      color: primary ? c.ink : c.surface,
-      shape: RoundedRectangleBorder(
+    final button = AnimatedContainer(
+      duration: Motion.quick,
+      curve: Motion.ease,
+      decoration: BoxDecoration(
+        color: primary ? c.ink : c.surface,
         borderRadius: BorderRadius.circular(8),
-        side: primary ? BorderSide.none : BorderSide(color: c.hairline),
+        border: Border.all(color: primary ? c.ink : c.hairline),
       ),
       child: InkWell(
-        onTap: busy ? null : onPressed,
+        onTap: busy || onPressed == null
+            ? null
+            : () {
+                HapticFeedback.lightImpact();
+                onPressed!();
+              },
         borderRadius: BorderRadius.circular(8),
         splashFactory: NoSplash.splashFactory,
         child: Container(
@@ -403,6 +418,74 @@ class SmallButton extends StatelessWidget {
                 : Text(label, style: t.label.copyWith(fontSize: 14, color: foreground)),
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// An icon button that pops when it turns on, like a like or a save, with a
+/// small tap of the phone's motor.
+class ToggleIconTap extends StatefulWidget {
+  const ToggleIconTap({
+    super.key,
+    required this.on,
+    required this.onGlyph,
+    required this.offGlyph,
+    required this.onLabel,
+    required this.offLabel,
+    required this.onTap,
+    this.color,
+    this.size = 24,
+  });
+
+  final bool on;
+  final NaroGlyph onGlyph;
+  final NaroGlyph offGlyph;
+
+  /// Read out when [on] is true, so it names what tapping does next.
+  final String onLabel;
+  final String offLabel;
+  final VoidCallback onTap;
+  final Color? color;
+  final double size;
+
+  @override
+  State<ToggleIconTap> createState() => _ToggleIconTapState();
+}
+
+class _ToggleIconTapState extends State<ToggleIconTap> with SingleTickerProviderStateMixin {
+  late final AnimationController _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1, end: 1.24), weight: 40),
+    TweenSequenceItem(tween: Tween(begin: 1.24, end: 1), weight: 60),
+  ]).animate(CurvedAnimation(parent: _pop, curve: Motion.ease));
+
+  @override
+  void didUpdateWidget(ToggleIconTap old) {
+    super.didUpdateWidget(old);
+    if (widget.on && !old.on && NaroEffects.of(context)) _pop.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scale,
+      child: IconTap(
+        glyph: widget.on ? widget.onGlyph : widget.offGlyph,
+        label: widget.on ? widget.onLabel : widget.offLabel,
+        color: widget.color,
+        size: widget.size,
+        onTap: () {
+          HapticFeedback.lightImpact();
+          widget.onTap();
+        },
       ),
     );
   }

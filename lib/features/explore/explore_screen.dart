@@ -10,14 +10,17 @@ import '../../core/theme/naro_text.dart';
 import '../../core/theme/tokens.dart';
 import '../../ui/auth_scaffold.dart';
 import '../../ui/formatting.dart';
+import '../../ui/glass.dart';
 import '../../ui/naro_icon.dart';
 import '../../ui/social_widgets.dart';
 import '../social/application/post_pager.dart';
 import '../social/data/models.dart';
 import '../social/data/social_repository.dart';
 import '../social/presentation/post_grid.dart';
+import 'recent_searches.dart';
 
-/// Search for people and hashtags, and browse recent public posts.
+/// Search for people and hashtags, and browse recent public posts. The
+/// header is frosted glass, and the grid scrolls under it.
 class ExploreScreen extends ConsumerStatefulWidget {
   const ExploreScreen({super.key});
 
@@ -26,6 +29,8 @@ class ExploreScreen extends ConsumerStatefulWidget {
 }
 
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
+  static const _headerHeight = 112.0;
+
   late final PostPager _grid = PostPager((before) => ref.read(socialRepositoryProvider).exploreFeed(before: before));
   final _search = TextEditingController();
   final _focus = FocusNode();
@@ -118,91 +123,134 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     _focus.unfocus();
   }
 
+  void _openPerson(ProfileCard card) {
+    ref.read(recentSearchesProvider.notifier).add(RecentSearch.person(card));
+    context.push('/u/${card.username}');
+  }
+
+  void _openTag(String tag) {
+    ref.read(recentSearchesProvider.notifier).add(RecentSearch.tag(tag));
+    context.push('/tag/$tag');
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.naro;
     final t = NaroText.of(context);
+    final top = MediaQuery.paddingOf(context).top;
+    final contentTop = top + _headerHeight;
     ref.listen(contentVersionProvider, (_, _) => _grid.refresh());
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: naroSystemBars(Theme.of(context).brightness),
       child: Scaffold(
         backgroundColor: c.background,
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Space.x4, Space.x2, Space.x2, Space.x2),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 40,
-                        child: TextField(
-                          controller: _search,
-                          focusNode: _focus,
-                          onChanged: _onChanged,
-                          textInputAction: TextInputAction.search,
-                          style: t.body,
-                          autocorrect: false,
-                          decoration: InputDecoration(
-                            hintText: 'Search people and #hashtags',
-                            hintStyle: t.body.copyWith(color: c.textMuted),
-                            filled: true,
-                            fillColor: c.surface,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                            prefixIcon: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: Space.x3),
-                              child: NaroIcon(NaroGlyph.search, color: c.textMuted, size: 18),
-                            ),
-                            prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                            suffixIcon: _query.isEmpty
-                                ? null
-                                : IconTap(
-                                    glyph: NaroGlyph.close,
-                                    label: 'Clear search',
-                                    size: 16,
-                                    color: c.textMuted,
-                                    onTap: () {
-                                      _search.clear();
-                                      _onChanged('');
-                                    },
-                                  ),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(Radii.control),
-                              borderSide: BorderSide(color: c.hairline),
-                            ),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            _inSearch ? _results(context, contentTop) : _gridView(context, contentTop),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Glass(
+                border: Border(bottom: BorderSide(color: c.hairline, width: 0.5)),
+                child: Padding(
+                  padding: EdgeInsets.only(top: top),
+                  child: SizedBox(
+                    height: _headerHeight,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(Space.page, Space.x3, Space.page, 0),
+                          child: Semantics(header: true, child: Text('Explore', style: t.screenTitle)),
+                        ),
+                        const Spacer(),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(Space.x4, 0, Space.x2, Space.x3),
+                          child: Row(
+                            children: [
+                              Expanded(child: _searchField(context)),
+                              AnimatedSwitcher(
+                                duration: Motion.quick,
+                                child: _inSearch
+                                    ? TextButton(
+                                        key: const ValueKey('cancel'),
+                                        onPressed: _cancelSearch,
+                                        child: Text('Cancel', style: t.link),
+                                      )
+                                    : const SizedBox(key: ValueKey('none'), width: Space.x2),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                    if (_inSearch)
-                      TextButton(
-                        onPressed: _cancelSearch,
-                        child: Text('Cancel', style: t.link),
-                      )
-                    else
-                      const SizedBox(width: Space.x2),
-                  ],
+                  ),
                 ),
               ),
-              Expanded(child: _inSearch ? _results(context) : _gridView(context)),
-            ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _searchField(BuildContext context) {
+    final c = context.naro;
+    final t = NaroText.of(context);
+    return SizedBox(
+      height: 40,
+      child: TextField(
+        controller: _search,
+        focusNode: _focus,
+        onChanged: _onChanged,
+        textInputAction: TextInputAction.search,
+        style: t.body,
+        autocorrect: false,
+        decoration: InputDecoration(
+          hintText: 'Search people and #hashtags',
+          hintStyle: t.body.copyWith(color: c.textMuted),
+          filled: true,
+          fillColor: c.surface.withValues(alpha: 0.9),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+          prefixIcon: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.x3),
+            child: NaroIcon(NaroGlyph.search, color: c.textMuted, size: 18),
+          ),
+          prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          suffixIcon: _query.isEmpty
+              ? null
+              : IconTap(
+                  glyph: NaroGlyph.close,
+                  label: 'Clear search',
+                  size: 16,
+                  color: c.textMuted,
+                  onTap: () {
+                    _search.clear();
+                    _onChanged('');
+                  },
+                ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(Radii.control),
+            borderSide: BorderSide(color: c.hairline),
           ),
         ),
       ),
     );
   }
 
-  Widget _gridView(BuildContext context) {
+  Widget _gridView(BuildContext context, double contentTop) {
     final c = context.naro;
+    final bottom = MediaQuery.paddingOf(context).bottom;
     return RefreshIndicator(
       color: c.textPrimary,
       backgroundColor: c.background,
+      edgeOffset: contentTop,
       onRefresh: _grid.refresh,
       child: ListenableBuilder(
         listenable: _grid,
@@ -212,6 +260,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
+              SliverToBoxAdapter(child: SizedBox(height: contentTop)),
               if (!_grid.loaded && _grid.loading)
                 const SliverGridSkeleton()
               else if (items.isEmpty && _grid.error != null)
@@ -244,6 +293,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   ),
                 ),
               ],
+              SliverToBoxAdapter(child: SizedBox(height: bottom)),
             ],
           );
         },
@@ -251,26 +301,68 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     );
   }
 
-  Widget _results(BuildContext context) {
+  Widget _results(BuildContext context, double contentTop) {
     final t = NaroText.of(context);
+    final c = context.naro;
+    final padding = EdgeInsets.only(top: contentTop + Space.x2, bottom: MediaQuery.paddingOf(context).bottom + Space.x8);
     if (_query.isEmpty) {
+      final recent = ref.watch(recentSearchesProvider);
       return ListView(
+        padding: padding,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
-          if (_suggested.isNotEmpty)
+          if (recent.isNotEmpty) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(Space.page, Space.x3, Space.page, Space.x2),
+              padding: const EdgeInsets.fromLTRB(Space.page, Space.x2, Space.x2, Space.x1),
+              child: Row(
+                children: [
+                  Expanded(child: Text('Recent', style: t.bodyStrong)),
+                  TextButton(
+                    onPressed: () => ref.read(recentSearchesProvider.notifier).clear(),
+                    child: Text('Clear all', style: t.link.copyWith(color: c.textSecondary)),
+                  ),
+                ],
+              ),
+            ),
+            for (final item in recent)
+              item.person != null
+                  ? PersonRow(
+                      profile: item.person!,
+                      onTap: () => _openPerson(item.person!),
+                      trailing: IconTap(
+                        glyph: NaroGlyph.close,
+                        label: 'Remove from recent',
+                        size: 16,
+                        color: c.textMuted,
+                        onTap: () => ref.read(recentSearchesProvider.notifier).remove(item),
+                      ),
+                    )
+                  : _TagRow(
+                      tag: item.tag!,
+                      onTap: () => _openTag(item.tag!),
+                      trailing: IconTap(
+                        glyph: NaroGlyph.close,
+                        label: 'Remove from recent',
+                        size: 16,
+                        color: c.textMuted,
+                        onTap: () => ref.read(recentSearchesProvider.notifier).remove(item),
+                      ),
+                    ),
+          ],
+          if (_suggested.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.page, Space.x4, Space.page, Space.x2),
               child: Text('Suggested for you', style: t.bodyStrong),
             ),
-          for (final card in _suggested)
-            PersonRow(profile: card, onTap: () => context.push('/u/${card.username}')),
+            for (final card in _suggested) PersonRow(profile: card, onTap: () => _openPerson(card)),
+          ],
         ],
       );
     }
     final nothing = !_searching && _searchError == null && _people.isEmpty && _tags.isEmpty;
     return ListView(
+      padding: padding,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.only(bottom: Space.x8),
       children: [
         if (_searching && _people.isEmpty && _tags.isEmpty)
           const Padding(
@@ -280,37 +372,53 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         if (_searchError != null)
           EmptyState(title: "Couldn't search", message: _searchError!, actionLabel: 'Try again', onAction: () => _runSearch(_query)),
         if (nothing) EmptyState(title: 'No results', message: 'Nothing matches "$_query"'),
-        for (final tag in _tags)
-          InkWell(
-            onTap: () => context.push('/tag/${tag.tag}'),
-            splashFactory: NoSplash.splashFactory,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.page, vertical: Space.x2),
-              child: Row(
+        for (final tag in _tags) _TagRow(tag: tag.tag, count: tag.count, onTap: () => _openTag(tag.tag)),
+        for (final card in _people) PersonRow(profile: card, onTap: () => _openPerson(card)),
+      ],
+    );
+  }
+}
+
+class _TagRow extends StatelessWidget {
+  const _TagRow({required this.tag, required this.onTap, this.count, this.trailing});
+
+  final String tag;
+  final int? count;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = NaroText.of(context);
+    final n = count;
+    return InkWell(
+      onTap: onTap,
+      splashFactory: NoSplash.splashFactory,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.page, vertical: Space.x2),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: context.naro.hairline)),
+              alignment: Alignment.center,
+              child: Text('#', style: t.serifHeading),
+            ),
+            const SizedBox(width: Space.x3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: context.naro.hairline)),
-                    alignment: Alignment.center,
-                    child: Text('#', style: t.heading),
-                  ),
-                  const SizedBox(width: Space.x3),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('#${tag.tag}', style: t.bodyStrong),
-                        Text(plural(tag.count, 'post', 'posts'), style: t.caption),
-                      ],
-                    ),
-                  ),
+                  Text('#$tag', style: t.bodyStrong),
+                  if (n != null) Text(plural(n, 'post', 'posts'), style: t.caption),
                 ],
               ),
             ),
-          ),
-        for (final card in _people) PersonRow(profile: card, onTap: () => context.push('/u/${card.username}')),
-      ],
+            if (trailing != null) trailing!,
+          ],
+        ),
+      ),
     );
   }
 }

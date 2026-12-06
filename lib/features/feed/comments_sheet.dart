@@ -6,6 +6,7 @@ import '../../core/theme/naro_colors.dart';
 import '../../core/theme/naro_text.dart';
 import '../../core/theme/tokens.dart';
 import '../../ui/formatting.dart';
+import '../../ui/glass.dart';
 import '../../ui/naro_icon.dart';
 import '../../ui/social_widgets.dart';
 import '../social/data/models.dart';
@@ -14,13 +15,9 @@ import 'post_menu.dart';
 
 /// Opens the comments for [post]; [onCount] hears about every change.
 Future<void> showCommentsSheet(BuildContext context, Post post, {ValueChanged<int>? onCount}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: context.naro.background,
-    showDragHandle: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet))),
+  return showNaroSheet<void>(
+    context,
+    scrollControlled: true,
     builder: (sheet) => _CommentsSheet(post: post, onCount: onCount),
   );
 }
@@ -85,6 +82,23 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     }
   }
 
+  Future<void> _like(Comment comment) async {
+    final liked = !comment.liked;
+    void put(Comment next) {
+      setState(() => _comments = [for (final c in _comments ?? const <Comment>[]) c.id == next.id ? next : c]);
+    }
+
+    put(comment.copyWith(liked: liked, likeCount: comment.likeCount + (liked ? 1 : -1)));
+    try {
+      final count = await ref.read(socialRepositoryProvider).setCommentLike(comment.id, liked);
+      if (mounted) put(comment.copyWith(liked: liked, likeCount: count));
+    } on SocialFailure catch (failure) {
+      if (!mounted) return;
+      put(comment);
+      showNaroMessage(context, failure.message);
+    }
+  }
+
   Future<void> _options(Comment comment) async {
     final mine = comment.author.id == ref.read(socialRepositoryProvider).currentUserId;
     final action = await showActionSheet<String>(
@@ -146,14 +160,14 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                             padding: const EdgeInsets.symmetric(vertical: Space.x2),
                             children: [
                               for (final comment in top) ...[
-                                _CommentRow(comment: comment, onLongPress: () => _options(comment), onReply: () {
+                                _CommentRow(comment: comment, onLike: () => _like(comment), onLongPress: () => _options(comment), onReply: () {
                                   setState(() => _replyTo = comment);
                                   _focus.requestFocus();
                                 }),
                                 for (final reply in comments.where((x) => x.parentId == comment.id))
                                   Padding(
                                     padding: const EdgeInsets.only(left: 44),
-                                    child: _CommentRow(comment: reply, onLongPress: () => _options(reply), onReply: () {
+                                    child: _CommentRow(comment: reply, onLike: () => _like(reply), onLongPress: () => _options(reply), onReply: () {
                                       setState(() => _replyTo = reply);
                                       _focus.requestFocus();
                                     }),
@@ -217,9 +231,10 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
 }
 
 class _CommentRow extends StatelessWidget {
-  const _CommentRow({required this.comment, required this.onLongPress, required this.onReply});
+  const _CommentRow({required this.comment, required this.onLike, required this.onLongPress, required this.onReply});
 
   final Comment comment;
+  final VoidCallback onLike;
   final VoidCallback onLongPress;
   final VoidCallback onReply;
 
@@ -258,6 +273,24 @@ class _CommentRow extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            Column(
+              children: [
+                ToggleIconTap(
+                  on: comment.liked,
+                  onGlyph: NaroGlyph.heartFilled,
+                  offGlyph: NaroGlyph.heart,
+                  onLabel: 'Unlike comment',
+                  offLabel: 'Like comment',
+                  size: 16,
+                  onTap: onLike,
+                ),
+                if (comment.likeCount > 0)
+                  Transform.translate(
+                    offset: const Offset(0, -10),
+                    child: Text(compactCount(comment.likeCount), style: t.meta),
+                  ),
+              ],
             ),
           ],
         ),

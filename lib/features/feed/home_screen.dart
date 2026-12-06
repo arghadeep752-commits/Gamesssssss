@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/naro_colors.dart';
 import '../../core/theme/naro_text.dart';
 import '../../core/theme/tokens.dart';
+import '../../ui/glass.dart';
 import '../../ui/naro_icon.dart';
 import '../../ui/naro_mark.dart';
 import '../../ui/social_widgets.dart';
@@ -73,13 +74,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final unread = ref.watch(unreadCountsProvider).valueOrNull ?? const UnreadCounts();
     final me = ref.watch(myProfileProvider).valueOrNull;
 
+    final insets = MediaQuery.paddingOf(context);
     return Scaffold(
       backgroundColor: c.background,
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
+      body: RefreshIndicator(
           color: c.textPrimary,
           backgroundColor: c.background,
+          edgeOffset: insets.top,
           onRefresh: _refresh,
           child: ListenableBuilder(
             listenable: _feed,
@@ -89,16 +90,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 controller: _scroll,
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
+                  // Frosted so the feed shows through as it scrolls under.
                   SliverAppBar(
                     floating: true,
                     snap: true,
-                    backgroundColor: c.background,
+                    backgroundColor: Colors.transparent,
                     surfaceTintColor: Colors.transparent,
                     scrolledUnderElevation: 0,
                     elevation: 0,
+                    flexibleSpace: Glass(
+                      border: Border(bottom: BorderSide(color: c.hairline, width: 0.5)),
+                      child: const SizedBox.expand(),
+                    ),
                     titleSpacing: Space.page,
                     toolbarHeight: 56,
-                    title: const Align(alignment: Alignment.centerLeft, child: NaroMark(size: 18)),
+                    title: const Align(alignment: Alignment.centerLeft, child: NaroMark(size: 20)),
                     actions: [
                       IconTap(
                         glyph: NaroGlyph.heart,
@@ -168,11 +174,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         );
                       },
                     ),
+                  // Room to scroll the last post clear of the tab bar.
+                  SliverToBoxAdapter(child: SizedBox(height: insets.bottom + Space.x4)),
                 ],
               );
             },
           ),
-        ),
       ),
     );
   }

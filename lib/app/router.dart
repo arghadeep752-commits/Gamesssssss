@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,6 +15,7 @@ import '../features/create/create_story_screen.dart';
 import '../features/explore/explore_screen.dart';
 import '../features/explore/hashtag_screen.dart';
 import '../features/feed/home_screen.dart';
+import '../features/feed/photo_viewer.dart';
 import '../features/feed/post_detail_screen.dart';
 import '../features/legal/legal_screen.dart';
 import '../features/legal/legal_texts.dart';
@@ -38,6 +39,7 @@ const _appRoots = [
   '/explore',
   '/nano',
   '/nanos',
+  '/photo',
   '/profile',
   '/p',
   '/u',
@@ -97,6 +99,21 @@ final routerProvider = Provider<GoRouter>((ref) {
           final extra = state.extra;
           return PostDetailScreen(postId: state.pathParameters['id']!, initial: extra is Post ? extra : null);
         },
+      ),
+      // Full-screen photos sit over the post, so swiping down reveals it.
+      GoRoute(
+        path: '/photo',
+        redirect: (context, state) => state.extra is PhotoViewerArgs ? null : '/',
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          opaque: false,
+          barrierColor: null,
+          transitionDuration: const Duration(milliseconds: 260),
+          reverseTransitionDuration: const Duration(milliseconds: 200),
+          child: PhotoViewerScreen(args: state.extra as PhotoViewerArgs),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+              FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut), child: child),
+        ),
       ),
       GoRoute(
         path: '/nanos',

@@ -12,6 +12,7 @@ import '../../ui/naro_icon.dart';
 import '../../ui/naro_page.dart';
 import '../../ui/social_widgets.dart';
 import '../social/data/models.dart';
+import '../social/data/presence.dart';
 import '../social/data/social_repository.dart';
 
 /// Your direct message threads, most recent first.
@@ -54,6 +55,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     final t = NaroText.of(context);
     final c = context.naro;
     final me = ref.read(socialRepositoryProvider).currentUserId;
+    final online = ref.watch(presenceProvider);
     final items = _items;
 
     Widget body;
@@ -83,7 +85,18 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
           itemBuilder: (context, index) {
             final conversation = items[index];
             final last = conversation.lastMessage;
-            final preview = last == null ? 'Say hi' : '${last.senderId == me ? 'You: ' : ''}${last.body.replaceAll('\n', ' ')}';
+            final fromMe = last?.senderId == me;
+            final preview = last == null
+                ? 'Say hi'
+                : switch (last.kind) {
+                    MessageKind.post => fromMe ? 'You sent a post' : 'Sent a post',
+                    MessageKind.storyReply => fromMe
+                        ? 'You replied to their story'
+                        : 'Replied to your story${last.body.isEmpty ? '' : ': ${last.body.replaceAll('\n', ' ')}'}',
+                    MessageKind.storyLike => fromMe ? 'You liked their story' : 'Liked your story',
+                    MessageKind.text => '${fromMe ? 'You: ' : ''}${last.body.replaceAll('\n', ' ')}',
+                  };
+            final active = online.contains(conversation.other.id);
             final unread = conversation.unread;
             return InkWell(
               onTap: () => _open('/messages/${conversation.id}'),
@@ -92,7 +105,26 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: Space.page, vertical: Space.x2),
                 child: Row(
                   children: [
-                    Avatar(profile: conversation.other, size: 52),
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Avatar(profile: conversation.other, size: 52),
+                        if (active)
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              width: 14,
+                              height: 14,
+                              decoration: BoxDecoration(
+                                color: c.textPrimary,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: c.background, width: 2.5),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                     const SizedBox(width: Space.x3),
                     Expanded(
                       child: Column(

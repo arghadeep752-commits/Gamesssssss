@@ -137,7 +137,7 @@ jobs:
           done
           sha256sum NARO-*.apk > SHA256SUMS.txt
           cat > notes.md <<EOF
-          NARO 1.0 build $BUILD from ${GITHUB_SHA::7}: home feed with stories, Nano videos, Explore and search, profiles, follows, likes, comments, saves, notifications, messages and settings.
+          NARO 1.0 build $BUILD from ${GITHUB_SHA::7}: animated splash, frosted glass bars, 3D story cube, photo editor with black-and-white looks, share to chat, story replies, live chat with typing and unsend, comment likes, mentions, Nano views, plus the feed, Nano, Explore, profiles, messages and settings.
 
           - **NARO-1.0.$BUILD-arm64-v8a.apk**: most Android phones from 2017 on, including the Galaxy A21s
           - **NARO-1.0.$BUILD-armeabi-v7a.apk**: older 32-bit phones

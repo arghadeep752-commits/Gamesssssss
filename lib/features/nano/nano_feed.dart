@@ -7,10 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../core/theme/effects.dart';
 import '../../core/theme/naro_text.dart';
 import '../../core/theme/tokens.dart';
 import '../../ui/auth_scaffold.dart';
 import '../../ui/formatting.dart';
+import '../../ui/glass.dart';
 import '../../ui/naro_icon.dart';
 import '../../ui/social_widgets.dart';
 import '../feed/post_actions.dart';
@@ -18,14 +20,18 @@ import '../feed/post_card.dart';
 import '../feed/post_menu.dart';
 import '../social/application/post_pager.dart';
 import '../social/data/models.dart';
+import '../social/data/social_repository.dart';
 
 /// Sound on or off for every Nano, remembered while the app is open.
 final nanoMutedProvider = StateProvider<bool>((ref) => false);
 
+const _shadow = [Shadow(color: Color(0x99000000), blurRadius: 6)];
+
 /// Full-screen vertical Nanos. Plays the one on screen and keeps at most
 /// three players alive (previous, current, next) so low-memory phones cope.
 /// Playback pauses when another screen covers it, when its tab is hidden,
-/// and when the app goes to the background.
+/// and when the app goes to the background. Swiping up slides the next Nano
+/// over the current one, which sinks back into the stack.
 class NanoFeed extends ConsumerStatefulWidget {
   const NanoFeed({
     super.key,
@@ -53,7 +59,9 @@ class _NanoFeedState extends ConsumerState<NanoFeed> with WidgetsBindingObserver
   late int _current = widget.initialIndex;
   final Map<String, VideoPlayerController> _players = {};
   final Set<String> _failed = {};
+  final Set<String> _counted = {};
   ValueListenable<bool>? _ticker;
+  Timer? _viewTimer;
   bool _foreground = true;
   bool _userPaused = false;
 
@@ -91,6 +99,7 @@ class _NanoFeedState extends ConsumerState<NanoFeed> with WidgetsBindingObserver
     WidgetsBinding.instance.removeObserver(this);
     widget.pager.removeListener(_onPager);
     _ticker?.removeListener(_sync);
+    _viewTimer?.cancel();
     for (final player in _players.values) {
       player.dispose();
     }
@@ -132,6 +141,7 @@ class _NanoFeedState extends ConsumerState<NanoFeed> with WidgetsBindingObserver
       unawaited(_start(id, player));
     }
     _sync();
+    _countView();
   }
 
   Future<void> _start(String id, VideoPlayerController player) async {
@@ -164,6 +174,27 @@ class _NanoFeedState extends ConsumerState<NanoFeed> with WidgetsBindingObserver
     });
   }
 
+  /// A view counts once someone has watched for two seconds.
+  void _countView() {
+    _viewTimer?.cancel();
+    final posts = _posts;
+    if (_current >= posts.length) return;
+    final post = posts[_current];
+    if (_counted.contains(post.id)) return;
+    _viewTimer = Timer(const Duration(seconds: 2), () {
+      if (!mounted) return;
+      final stillHere = _current < _posts.length && _posts[_current].id == post.id;
+      if (!stillHere) return;
+      final player = _players[post.id];
+      if (player != null && player.value.isPlaying) {
+        _counted.add(post.id);
+        ref.read(socialRepositoryProvider).markPostViewed(post.id).catchError((Object _) {});
+      } else {
+        _countView();
+      }
+    });
+  }
+
   void _onPage(int index) {
     final posts = _posts;
     if (index >= posts.length) return;
@@ -173,6 +204,7 @@ class _NanoFeedState extends ConsumerState<NanoFeed> with WidgetsBindingObserver
       _userPaused = false;
     });
     if (previous != index) {
+      HapticFeedback.selectionClick();
       final player = _players[posts[index].id];
       if (player != null && player.value.isInitialized) player.seekTo(Duration.zero);
     }
@@ -189,6 +221,7 @@ class _NanoFeedState extends ConsumerState<NanoFeed> with WidgetsBindingObserver
   Widget build(BuildContext context) {
     final t = NaroText.of(context);
     final muted = ref.watch(nanoMutedProvider);
+    final effects = NaroEffects.of(context);
     ref.listen<bool>(nanoMutedProvider, (_, value) {
       for (final player in _players.values) {
         player.setVolume(value ? 0 : 1);
@@ -215,24 +248,28 @@ class _NanoFeedState extends ConsumerState<NanoFeed> with WidgetsBindingObserver
         body = widget.empty ?? Center(child: Text('Nothing to play', style: white));
       }
     } else {
-      body = PageView.builder(
-        controller: _pages,
-        scrollDirection: Axis.vertical,
-        itemCount: posts.length,
-        onPageChanged: _onPage,
-        itemBuilder: (context, index) {
-          final post = posts[index];
-          return NanoView(
-            key: ValueKey(post.id),
-            post: post,
-            player: _players[post.id],
-            failed: _failed.contains(post.id),
-            paused: index == _current && _userPaused,
-            onTogglePause: index == _current ? _togglePause : null,
-            onChanged: pager.replace,
-            onRemoved: pager.remove,
-          );
-        },
+      body = LayoutBuilder(
+        builder: (context, constraints) => PageView.builder(
+          controller: _pages,
+          scrollDirection: Axis.vertical,
+          itemCount: posts.length,
+          onPageChanged: _onPage,
+          itemBuilder: (context, index) {
+            final post = posts[index];
+            final view = NanoView(
+              key: ValueKey(post.id),
+              post: post,
+              player: _players[post.id],
+              failed: _failed.contains(post.id),
+              paused: index == _current && _userPaused,
+              onTogglePause: index == _current ? _togglePause : null,
+              onChanged: pager.replace,
+              onRemoved: pager.remove,
+            );
+            if (!effects) return view;
+            return _DepthPage(controller: _pages, index: index, height: constraints.maxHeight, child: view);
+          },
+        ),
       );
     }
     if (widget.onRefresh != null) {
@@ -240,6 +277,7 @@ class _NanoFeedState extends ConsumerState<NanoFeed> with WidgetsBindingObserver
         onRefresh: widget.onRefresh!,
         color: Colors.black,
         backgroundColor: Colors.white,
+        edgeOffset: MediaQuery.paddingOf(context).top,
         child: body,
       );
     }
@@ -263,13 +301,17 @@ class _NanoFeedState extends ConsumerState<NanoFeed> with WidgetsBindingObserver
                     if (widget.leading != null) widget.leading!,
                     const Spacer(),
                     if (posts.isNotEmpty)
-                      IconTap(
-                        glyph: muted ? NaroGlyph.soundOff : NaroGlyph.soundOn,
-                        label: muted ? 'Turn sound on' : 'Turn sound off',
-                        color: Colors.white,
-                        onTap: () => ref.read(nanoMutedProvider.notifier).state = !muted,
+                      DarkGlass(
+                        borderRadius: BorderRadius.circular(22),
+                        child: IconTap(
+                          glyph: muted ? NaroGlyph.soundOff : NaroGlyph.soundOn,
+                          label: muted ? 'Turn sound on' : 'Turn sound off',
+                          color: Colors.white,
+                          size: 20,
+                          onTap: () => ref.read(nanoMutedProvider.notifier).state = !muted,
+                        ),
                       ),
-                    const SizedBox(width: Space.x2),
+                    const SizedBox(width: Space.x3),
                   ],
                 ),
               ),
@@ -277,6 +319,45 @@ class _NanoFeedState extends ConsumerState<NanoFeed> with WidgetsBindingObserver
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The Nano scrolling away holds its place and sinks back while the next
+/// one slides over it, so the feed reads as a stack of clips.
+class _DepthPage extends StatelessWidget {
+  const _DepthPage({required this.controller, required this.index, required this.height, required this.child});
+
+  final PageController controller;
+  final int index;
+  final double height;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      child: child,
+      builder: (context, child) {
+        var offset = 0.0;
+        if (controller.hasClients && controller.position.haveDimensions) {
+          offset = (controller.page ?? index.toDouble()) - index;
+        }
+        if (offset <= 0 || offset >= 1) return child!;
+        return Transform.translate(
+          offset: Offset(0, offset * height),
+          child: Transform.scale(
+            scale: 1 - 0.1 * offset,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                child!,
+                IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: 0.6 * offset))),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -333,7 +414,8 @@ class _NanoViewState extends ConsumerState<NanoView> with SingleTickerProviderSt
   }
 
   void _doubleTapLike() {
-    if (!MediaQuery.disableAnimationsOf(context)) _burst.forward(from: 0);
+    if (NaroEffects.of(context)) _burst.forward(from: 0);
+    HapticFeedback.lightImpact();
     toggleLike(true);
   }
 
@@ -344,9 +426,9 @@ class _NanoViewState extends ConsumerState<NanoView> with SingleTickerProviderSt
     final player = widget.player;
     final ready = player != null && player.value.isInitialized;
     final cover = post.media.isEmpty ? null : post.media.first.coverUrl;
-    const shadow = [Shadow(color: Color(0x99000000), blurRadius: 6)];
-    final strong = t.bodyStrong.copyWith(color: Colors.white, shadows: shadow);
-    final meta = t.meta.copyWith(color: Colors.white, shadows: shadow);
+    final strong = t.bodyStrong.copyWith(color: Colors.white, shadows: _shadow);
+    final meta = t.meta.copyWith(color: Colors.white, shadows: _shadow);
+    final bottom = MediaQuery.paddingOf(context).bottom;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -364,7 +446,15 @@ class _NanoViewState extends ConsumerState<NanoView> with SingleTickerProviderSt
               child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70)),
             ),
           if (widget.paused)
-            const Center(child: NaroIcon(NaroGlyph.play, color: Colors.white, size: 64, weight: 1.5)),
+            Center(
+              child: DarkGlass(
+                borderRadius: BorderRadius.circular(40),
+                child: const SizedBox.square(
+                  dimension: 80,
+                  child: Center(child: NaroIcon(NaroGlyph.play, color: Colors.white, size: 36)),
+                ),
+              ),
+            ),
           IgnorePointer(
             child: AnimatedBuilder(
               animation: _burst,
@@ -388,27 +478,52 @@ class _NanoViewState extends ConsumerState<NanoView> with SingleTickerProviderSt
           // Actions down the right side.
           Positioned(
             right: Space.x1,
-            bottom: Space.x6,
+            bottom: Space.x6 + bottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 _SideAction(
-                  glyph: post.liked ? NaroGlyph.heartFilled : NaroGlyph.heart,
-                  label: post.liked ? 'Unlike' : 'Like',
                   count: post.likeCount,
-                  onTap: () => toggleLike(!post.liked),
+                  onCountTap: post.likeCount > 0 ? openLikers : null,
+                  icon: ToggleIconTap(
+                    on: post.liked,
+                    onGlyph: NaroGlyph.heartFilled,
+                    offGlyph: NaroGlyph.heart,
+                    onLabel: 'Unlike',
+                    offLabel: 'Like',
+                    color: Colors.white,
+                    size: 28,
+                    onTap: () => toggleLike(!post.liked),
+                  ),
                 ),
-                _SideAction(glyph: NaroGlyph.comment, label: 'Comments', count: post.commentCount, onTap: openComments),
-                _SideAction(glyph: NaroGlyph.send, label: 'Share', onTap: sharePost),
                 _SideAction(
-                  glyph: post.saved ? NaroGlyph.bookmarkFilled : NaroGlyph.bookmark,
-                  label: post.saved ? 'Remove from saved' : 'Save',
-                  onTap: toggleSave,
+                  count: post.commentCount,
+                  onCountTap: openComments,
+                  icon: IconTap(glyph: NaroGlyph.comment, label: 'Comments', color: Colors.white, size: 28, onTap: openComments),
                 ),
                 _SideAction(
-                  glyph: NaroGlyph.more,
-                  label: 'More options',
-                  onTap: () => showPostMenu(context, ref, post, onRemoved: widget.onRemoved),
+                  icon: IconTap(glyph: NaroGlyph.send, label: 'Send', color: Colors.white, size: 28, onTap: sharePost),
+                ),
+                _SideAction(
+                  icon: ToggleIconTap(
+                    on: post.saved,
+                    onGlyph: NaroGlyph.bookmarkFilled,
+                    offGlyph: NaroGlyph.bookmark,
+                    onLabel: 'Remove from saved',
+                    offLabel: 'Save',
+                    color: Colors.white,
+                    size: 28,
+                    onTap: toggleSave,
+                  ),
+                ),
+                _SideAction(
+                  icon: IconTap(
+                    glyph: NaroGlyph.more,
+                    label: 'More options',
+                    color: Colors.white,
+                    size: 28,
+                    onTap: () => showPostMenu(context, ref, post, onRemoved: widget.onRemoved, onChanged: showPost),
+                  ),
                 ),
               ],
             ),
@@ -417,7 +532,7 @@ class _NanoViewState extends ConsumerState<NanoView> with SingleTickerProviderSt
           Positioned(
             left: Space.x4,
             right: 76,
-            bottom: Space.x6,
+            bottom: Space.x6 + bottom,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -437,14 +552,18 @@ class _NanoViewState extends ConsumerState<NanoView> with SingleTickerProviderSt
                 if (post.caption.isNotEmpty) ...[
                   const SizedBox(height: Space.x2),
                   DefaultTextStyle.merge(
-                    style: const TextStyle(shadows: shadow),
+                    style: const TextStyle(shadows: _shadow),
                     child: CaptionText(username: post.author.username, caption: post.caption, color: Colors.white),
                   ),
+                ],
+                if (post.viewCount > 0) ...[
+                  const SizedBox(height: Space.x1),
+                  Text(plural(post.viewCount, 'view', 'views'), style: meta),
                 ],
               ],
             ),
           ),
-          if (ready) Positioned(left: 0, right: 0, bottom: 0, child: _Progress(player: player)),
+          if (ready) Positioned(left: 0, right: 0, bottom: bottom, child: _Progress(player: player)),
         ],
       ),
     );
@@ -504,12 +623,11 @@ class _Progress extends StatelessWidget {
 }
 
 class _SideAction extends StatelessWidget {
-  const _SideAction({required this.glyph, required this.label, required this.onTap, this.count});
+  const _SideAction({required this.icon, this.count, this.onCountTap});
 
-  final NaroGlyph glyph;
-  final String label;
-  final VoidCallback onTap;
+  final Widget icon;
   final int? count;
+  final VoidCallback? onCountTap;
 
   @override
   Widget build(BuildContext context) {
@@ -520,11 +638,14 @@ class _SideAction extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconTap(glyph: glyph, label: label, color: Colors.white, size: 28, onTap: onTap),
+          icon,
           if (n != null)
-            Text(
-              n == 0 ? ' ' : compactCount(n),
-              style: t.meta.copyWith(color: Colors.white, shadows: const [Shadow(color: Color(0x99000000), blurRadius: 6)]),
+            GestureDetector(
+              onTap: onCountTap,
+              child: Text(
+                n == 0 ? ' ' : compactCount(n),
+                style: t.meta.copyWith(color: Colors.white, shadows: _shadow),
+              ),
             ),
         ],
       ),
@@ -549,7 +670,7 @@ class _DarkMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(title, style: t.heading.copyWith(color: Colors.white), textAlign: TextAlign.center),
+            Text(title, style: t.serifHeading.copyWith(color: Colors.white), textAlign: TextAlign.center),
             const SizedBox(height: Space.x2),
             Text(message, style: t.body.copyWith(color: Colors.white70), textAlign: TextAlign.center),
             if (action != null) ...[
@@ -613,31 +734,29 @@ class _NanoViewerScreenState extends State<NanoViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    void back() {
+      if (context.canPop()) context.pop();
+    }
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: naroSystemBars(Brightness.dark),
       child: Scaffold(
         backgroundColor: Colors.black,
-        body: SafeArea(
-          top: false,
-          child: NanoFeed(
-            pager: _pager,
-            initialIndex: widget.args.initialIndex.clamp(0, widget.args.posts.isEmpty ? 0 : widget.args.posts.length - 1),
-            leading: IconTap(
-              glyph: NaroGlyph.back,
-              label: 'Back',
-              color: Colors.white,
-              onTap: () {
-                if (context.canPop()) context.pop();
-              },
+        body: NanoFeed(
+          pager: _pager,
+          initialIndex: widget.args.initialIndex.clamp(0, widget.args.posts.isEmpty ? 0 : widget.args.posts.length - 1),
+          leading: Padding(
+            padding: const EdgeInsets.only(left: Space.x3),
+            child: DarkGlass(
+              borderRadius: BorderRadius.circular(22),
+              child: IconTap(glyph: NaroGlyph.back, label: 'Back', color: Colors.white, size: 20, onTap: back),
             ),
-            empty: NanoEmpty(
-              title: 'Nothing to play',
-              message: 'This Nano is no longer available',
-              action: 'Go back',
-              onAction: () {
-                if (context.canPop()) context.pop();
-              },
-            ),
+          ),
+          empty: NanoEmpty(
+            title: 'Nothing to play',
+            message: 'This Nano is no longer available',
+            action: 'Go back',
+            onAction: back,
           ),
         ),
       ),

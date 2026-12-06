@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'app/app.dart';
+import 'app/splash.dart';
 import 'core/config/env.dart';
 import 'core/secure_session_storage.dart';
-import 'core/theme/theme_mode_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +17,11 @@ Future<void> main() async {
     systemNavigationBarContrastEnforced: false,
   ));
 
+  // The splash animates while settings load and Supabase connects.
+  runApp(NaroRoot(boot: _boot()));
+}
+
+Future<SharedPreferences> _boot() async {
   final prefs = await SharedPreferences.getInstance();
   await Supabase.initialize(
     url: Env.supabaseUrl,
@@ -28,9 +31,5 @@ Future<void> main() async {
       localStorage: SecureSessionStorage(),
     ),
   );
-
-  runApp(ProviderScope(
-    overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-    child: const NaroApp(),
-  ));
+  return prefs;
 }

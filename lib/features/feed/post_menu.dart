@@ -5,43 +5,41 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/naro_colors.dart';
 import '../../core/theme/naro_text.dart';
 import '../../core/theme/tokens.dart';
+import '../../ui/glass.dart';
 import '../../ui/social_widgets.dart';
 import '../social/data/models.dart';
 import '../social/data/social_repository.dart';
+import 'edit_caption_screen.dart';
 
-/// A plain bottom sheet with a list of text actions.
+/// A glass bottom sheet with a list of text actions.
 Future<T?> showActionSheet<T>(BuildContext context, {String? title, required List<(String, T, bool)> actions}) {
-  return showModalBottomSheet<T>(
-    context: context,
-    backgroundColor: context.naro.background,
-    showDragHandle: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet))),
+  return showNaroSheet<T>(
+    context,
+    title: title,
     builder: (sheet) {
       final t = NaroText.of(sheet);
       final c = sheet.naro;
       return SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (title != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.x2),
-                child: Text(title, style: t.heading),
-              ),
-            for (final (label, value, destructive) in actions)
-              InkWell(
-                onTap: () => Navigator.of(sheet).pop(value),
-                splashFactory: NoSplash.splashFactory,
-                child: Container(
-                  height: Sizes.field,
-                  padding: const EdgeInsets.symmetric(horizontal: Space.page),
-                  alignment: Alignment.centerLeft,
-                  child: Text(label, style: t.body.copyWith(color: destructive ? c.error : c.textPrimary)),
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (label, value, destructive) in actions)
+                InkWell(
+                  onTap: () => Navigator.of(sheet).pop(value),
+                  splashFactory: NoSplash.splashFactory,
+                  child: Container(
+                    height: Sizes.field,
+                    padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                    alignment: Alignment.centerLeft,
+                    child: Text(label, style: t.body.copyWith(color: destructive ? c.error : c.textPrimary)),
+                  ),
                 ),
-              ),
-            const SizedBox(height: Space.x2),
-          ],
+              const SizedBox(height: Space.x2),
+            ],
+          ),
         ),
       );
     },
@@ -93,10 +91,16 @@ Future<void> reportFlow(BuildContext context, WidgetRef ref, {required String ta
   }
 }
 
-enum _PostAction { profile, delete, report, hide }
+enum _PostAction { profile, edit, delete, report, hide }
 
 /// The "more" menu on a post.
-Future<void> showPostMenu(BuildContext context, WidgetRef ref, Post post, {ValueChanged<String>? onRemoved}) async {
+Future<void> showPostMenu(
+  BuildContext context,
+  WidgetRef ref,
+  Post post, {
+  ValueChanged<String>? onRemoved,
+  ValueChanged<Post>? onChanged,
+}) async {
   final repo = ref.read(socialRepositoryProvider);
   final mine = post.author.id == repo.currentUserId;
   final action = await showActionSheet<_PostAction>(
@@ -105,6 +109,7 @@ Future<void> showPostMenu(BuildContext context, WidgetRef ref, Post post, {Value
       if (!mine) ('View @${post.author.username}', _PostAction.profile, false),
       if (!mine) ('Not interested', _PostAction.hide, false),
       if (!mine) ('Report', _PostAction.report, true),
+      if (mine) ('Edit caption', _PostAction.edit, false),
       if (mine) ('Delete', _PostAction.delete, true),
     ],
   );
@@ -112,6 +117,14 @@ Future<void> showPostMenu(BuildContext context, WidgetRef ref, Post post, {Value
   switch (action) {
     case _PostAction.profile:
       context.push('/u/${post.author.username}');
+    case _PostAction.edit:
+      final updated = await Navigator.of(context).push<Post>(
+        MaterialPageRoute(builder: (_) => EditCaptionScreen(post: post)),
+      );
+      if (updated != null) {
+        onChanged?.call(updated);
+        if (context.mounted) showNaroMessage(context, 'Caption saved');
+      }
     case _PostAction.report:
       await reportFlow(context, ref, targetType: 'post', targetId: post.id);
     case _PostAction.hide:

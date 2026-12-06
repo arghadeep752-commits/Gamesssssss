@@ -26,6 +26,36 @@ class NaroText {
         color: c.textPrimary,
       );
 
+  /// Big serif titles at the top of a screen, like Explore or a profile name.
+  TextStyle get screenTitle => TextStyle(
+        fontFamily: serif,
+        fontSize: 34,
+        height: 38 / 34,
+        letterSpacing: -0.3,
+        fontWeight: FontWeight.w400,
+        color: c.textPrimary,
+      );
+
+  /// Serif titles in top bars and sheets.
+  TextStyle get serifHeading => TextStyle(
+        fontFamily: serif,
+        fontSize: 26,
+        height: 30 / 26,
+        letterSpacing: -0.2,
+        fontWeight: FontWeight.w400,
+        color: c.textPrimary,
+      );
+
+  /// Counts on a profile: posts, followers, following.
+  TextStyle get stat => TextStyle(
+        fontFamily: sans,
+        fontSize: 20,
+        height: 24 / 20,
+        fontWeight: FontWeight.w500,
+        color: c.textPrimary,
+        fontFeatures: _tabular,
+      );
+
   TextStyle get title => TextStyle(
         fontFamily: sans,
         fontSize: 26,

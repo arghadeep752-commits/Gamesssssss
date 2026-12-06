@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/naro_colors.dart';
+import '../../../core/theme/naro_text.dart';
+import '../../../ui/formatting.dart';
 import '../../../ui/naro_icon.dart';
 import '../../../ui/social_widgets.dart';
 import '../data/models.dart';
@@ -39,15 +41,32 @@ class PostTile extends StatelessWidget {
                     ),
                   )
                 : NetPhoto(url: post.thumbUrl, decodeWidth: size),
-            if (isNano || post.media.length > 1)
-              Positioned(
+            if (!isNano && post.media.length > 1)
+              const Positioned(
                 top: 6,
                 right: 6,
-                child: NaroIcon(
-                  isNano ? NaroGlyph.play : NaroGlyph.grid,
-                  color: Colors.white,
-                  size: 16,
-                  weight: 2,
+                child: NaroIcon(NaroGlyph.grid, color: Colors.white, size: 16, weight: 2),
+              ),
+            // Nanos show how many people watched them.
+            if (isNano)
+              Positioned(
+                left: 6,
+                bottom: 6,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const NaroIcon(NaroGlyph.play, color: Colors.white, size: 14),
+                    if (post.viewCount > 0) ...[
+                      const SizedBox(width: 4),
+                      Text(
+                        compactCount(post.viewCount),
+                        style: NaroText.of(context).meta.copyWith(
+                          color: Colors.white,
+                          shadows: const [Shadow(color: Color(0x99000000), blurRadius: 4)],
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
           ],

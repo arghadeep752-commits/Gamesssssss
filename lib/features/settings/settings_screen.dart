@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme/effects.dart';
 import '../../core/theme/naro_colors.dart';
 import '../../core/theme/naro_text.dart';
 import '../../core/theme/theme_mode_controller.dart';
@@ -107,10 +108,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         children: [
           const SectionLabel('Appearance'),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.page),
+            padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.x2),
             child: ThemeModeSelector(
               mode: ref.watch(themeModeProvider),
               onChanged: (value) => ref.read(themeModeProvider.notifier).select(value),
+            ),
+          ),
+          ListRow(
+            title: 'Glass and 3D effects',
+            detail: 'Frosted bars, the story cube and the Nano stack. Turn off on slower phones',
+            trailing: NaroSwitch(
+              label: 'Glass and 3D effects',
+              value: ref.watch(effectsProvider),
+              onChanged: (value) => ref.read(effectsProvider.notifier).set(value),
             ),
           ),
           const SectionLabel('Your account'),
@@ -122,6 +132,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               label: 'Private account',
               value: isPrivate,
               onChanged: me == null || _savingPrivacy ? null : _setPrivate,
+            ),
+          ),
+          ListRow(
+            title: 'Show activity status',
+            detail: "People you message can see when you're active. Turning this off hides theirs too",
+            trailing: NaroSwitch(
+              label: 'Show activity status',
+              value: ref.watch(activityStatusProvider),
+              onChanged: (value) => ref.read(activityStatusProvider.notifier).set(value),
             ),
           ),
           ListRow(

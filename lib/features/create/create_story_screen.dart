@@ -15,6 +15,7 @@ import '../../ui/time_ring.dart';
 import '../auth/data/auth_repository.dart' show supabaseClientProvider;
 import '../social/data/social_repository.dart';
 import '../social/data/uploader.dart';
+import 'photo_editor.dart';
 import 'upload_overlay.dart';
 
 /// A photo for your story. It disappears after 24 hours.
@@ -85,6 +86,13 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
       _upload = null;
       if (mounted) setState(() => _publishing = false);
     }
+  }
+
+  Future<void> _edit() async {
+    final photo = _photo;
+    if (photo == null) return;
+    final edited = await editPhotos(context, [photo.path], story: true);
+    if (edited != null && edited.isNotEmpty && mounted) setState(() => _photo = XFile(edited.first));
   }
 
   void _close() {
@@ -176,6 +184,10 @@ class _CreateStoryScreenState extends ConsumerState<CreateStoryScreen> {
                                 outlined: true,
                                 onPressed: _publishing ? null : () => _pick(ImageSource.gallery),
                               ),
+                            ),
+                            const SizedBox(width: Space.x3),
+                            Expanded(
+                              child: _WhiteButton(label: 'Edit', outlined: true, onPressed: _publishing ? null : _edit),
                             ),
                             const SizedBox(width: Space.x3),
                             Expanded(

@@ -181,9 +181,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       NotificationType.follow => 'started following you',
       NotificationType.followRequest => 'asked to follow you',
       NotificationType.followAccept => 'accepted your follow request',
+      NotificationType.mention => quote.isEmpty ? 'mentioned you in a $what' : 'mentioned you: $quote',
+      NotificationType.commentLike => quote.isEmpty ? 'liked your comment' : 'liked your comment: $quote',
     };
     final aboutPost = n.postId != null &&
-        (n.type == NotificationType.like || n.type == NotificationType.comment || n.type == NotificationType.reply);
+        (n.type == NotificationType.like ||
+            n.type == NotificationType.comment ||
+            n.type == NotificationType.reply ||
+            n.type == NotificationType.mention ||
+            n.type == NotificationType.commentLike);
 
     Widget? trailing;
     if (aboutPost) {

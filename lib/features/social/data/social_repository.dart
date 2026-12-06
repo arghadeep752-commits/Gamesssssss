@@ -63,6 +63,10 @@ abstract interface class SocialRepository {
   Future<List<Comment>> comments(String postId);
   Future<Comment> addComment(String postId, String body, {String? parentId});
   Future<void> deleteComment(String commentId);
+  Future<int> setCommentLike(String commentId, bool liked);
+  Future<List<FollowEntry>> postLikers(String postId);
+  Future<Post> updateCaption(String postId, String caption);
+  Future<void> markPostViewed(String postId);
 
   Future<ProfileDetail?> profile({String? username, String? id});
   Future<List<ProfileCard>> searchProfiles(String query);
@@ -102,9 +106,27 @@ abstract interface class SocialRepository {
   Future<List<Conversation>> conversations();
   Future<ConversationInfo?> conversationInfo(String conversationId);
   Future<List<ChatMessage>> messages(String conversationId, {DateTime? before});
-  Future<ChatMessage> sendMessage(String conversationId, String body);
+  Future<ChatMessage> sendMessage(
+    String conversationId,
+    String body, {
+    MessageKind kind,
+    String? postId,
+    String? storyId,
+  });
+  Future<ChatMessage?> message(String messageId);
+  Future<void> deleteMessage(String messageId);
   Future<void> markConversationRead(String conversationId);
   Stream<ChatMessage> watchMessages(String conversationId);
+  Stream<String> watchDeletedMessages();
+  ChatRoom joinChat(String conversationId);
+}
+
+/// Live extras for one open chat: who is typing.
+abstract interface class ChatRoom {
+  /// Ids of people typing right now, each time they type.
+  Stream<String> get typing;
+  void sendTyping();
+  Future<void> leave();
 }
 
 class SupabaseSocialRepository implements SocialRepository {
@@ -222,6 +244,29 @@ class SupabaseSocialRepository implements SocialRepository {
   @override
   Future<void> deleteComment(String commentId) =>
       _run(() async => await _client.from('comments').delete().eq('id', commentId));
+
+  @override
+  Future<int> setCommentLike(String commentId, bool liked) async {
+    final result = await _rpc('set_comment_like', {'p_comment': commentId, 'p_liked': liked});
+    return result is Map ? (result['like_count'] as num?)?.toInt() ?? 0 : 0;
+  }
+
+  @override
+  Future<List<FollowEntry>> postLikers(String postId) async {
+    final result = await _rpc('post_likers', {'p_post': postId});
+    if (result is! List) return const [];
+    return result.whereType<Map>().map((e) => FollowEntry.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  @override
+  Future<Post> updateCaption(String postId, String caption) async {
+    final result = await _rpc('update_caption', {'p_post': postId, 'p_caption': caption});
+    if (result is! Map) throw const SocialFailure("Couldn't save the caption. Please try again.");
+    return Post.fromJson(Map<String, dynamic>.from(result));
+  }
+
+  @override
+  Future<void> markPostViewed(String postId) => _rpc('mark_post_viewed', {'p_post': postId});
 
   @override
   Future<ProfileDetail?> profile({String? username, String? id}) async {
@@ -374,10 +419,38 @@ class SupabaseSocialRepository implements SocialRepository {
   }
 
   @override
-  Future<ChatMessage> sendMessage(String conversationId, String body) async {
-    final result = await _rpc('send_message', {'p_conv': conversationId, 'p_body': body});
-    return ChatMessage.fromJson(Map<String, dynamic>.from(result as Map));
+  Future<ChatMessage> sendMessage(
+    String conversationId,
+    String body, {
+    MessageKind kind = MessageKind.text,
+    String? postId,
+    String? storyId,
+  }) async {
+    final result = await _rpc('send_message', {
+      'p_conv': conversationId,
+      'p_body': body,
+      'p_kind': switch (kind) {
+        MessageKind.text => 'text',
+        MessageKind.post => 'post',
+        MessageKind.storyReply => 'story_reply',
+        MessageKind.storyLike => 'story_like',
+      },
+      'p_post': postId,
+      'p_story': storyId,
+    });
+    if (result is! Map) throw const SocialFailure("Couldn't send. Please try again.");
+    return ChatMessage.fromJson(Map<String, dynamic>.from(result));
   }
+
+  @override
+  Future<ChatMessage?> message(String messageId) async {
+    final result = await _rpc('get_message', {'p_id': messageId});
+    return result is Map ? ChatMessage.fromJson(Map<String, dynamic>.from(result)) : null;
+  }
+
+  @override
+  Future<void> deleteMessage(String messageId) =>
+      _run(() async => await _client.from('messages').delete().eq('id', messageId));
 
   @override
   Future<void> markConversationRead(String conversationId) =>
@@ -412,6 +485,77 @@ class SupabaseSocialRepository implements SocialRepository {
       },
     );
     return controller.stream;
+  }
+
+  @override
+  Stream<String> watchDeletedMessages() {
+    late final StreamController<String> controller;
+    RealtimeChannel? channel;
+    controller = StreamController<String>(
+      onListen: () {
+        // Deleted rows only carry their id, so every client hears every unsend
+        // and drops the ones it has.
+        channel = _client
+            .channel('messages-deleted-${DateTime.now().microsecondsSinceEpoch}')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.delete,
+              schema: 'public',
+              table: 'messages',
+              callback: (payload) {
+                final id = payload.oldRecord['id'];
+                if (id is String && !controller.isClosed) controller.add(id);
+              },
+            )
+            .subscribe();
+      },
+      onCancel: () async {
+        final active = channel;
+        if (active != null) await _client.removeChannel(active);
+      },
+    );
+    return controller.stream;
+  }
+
+  @override
+  ChatRoom joinChat(String conversationId) => _SupabaseChatRoom(_client, conversationId);
+}
+
+class _SupabaseChatRoom implements ChatRoom {
+  _SupabaseChatRoom(this._client, String conversationId) : _me = _client.auth.currentUser?.id {
+    _channel = _client.channel('chat-$conversationId', opts: const RealtimeChannelConfig(self: false));
+    _channel
+        .onBroadcast(
+          event: 'typing',
+          callback: (payload) {
+            final inner = payload['payload'];
+            final id = payload['user_id'] ?? (inner is Map ? inner['user_id'] : null);
+            if (id is String && id != _me && !_typing.isClosed) _typing.add(id);
+          },
+        )
+        .subscribe();
+  }
+
+  final SupabaseClient _client;
+  final String? _me;
+  late final RealtimeChannel _channel;
+  final StreamController<String> _typing = StreamController<String>.broadcast();
+  DateTime _lastSent = DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  Stream<String> get typing => _typing.stream;
+
+  @override
+  void sendTyping() {
+    final now = DateTime.now();
+    if (_me == null || now.difference(_lastSent) < const Duration(seconds: 2)) return;
+    _lastSent = now;
+    unawaited(_channel.sendBroadcastMessage(event: 'typing', payload: {'user_id': _me}).then((_) {}, onError: (Object _) {}));
+  }
+
+  @override
+  Future<void> leave() async {
+    await _typing.close();
+    await _client.removeChannel(_channel);
   }
 }
 

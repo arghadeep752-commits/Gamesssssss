@@ -1,10 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../ui/social_widgets.dart';
 import '../social/data/models.dart';
 import '../social/data/social_repository.dart';
+import '../share/send_sheet.dart';
 import 'comments_sheet.dart';
+import 'likers_sheet.dart';
 
 /// Like, save, share and comments for any widget that shows one post.
 /// The screen changes at once and goes back if the server says no.
@@ -45,11 +46,8 @@ mixin PostActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         if (mounted) showPost(currentPost.copyWith(commentCount: count));
       });
 
-  void sharePost() {
-    final post = currentPost;
-    final what = post.kind == PostKind.nano ? 'a Nano' : 'a post';
-    final link = post.media.isEmpty ? '' : '\n${post.media.first.url}';
-    final caption = post.caption.isEmpty ? '' : '\n\n${post.caption}';
-    SharePlus.instance.share(ShareParams(text: 'See $what by @${post.author.username} on NARO$caption$link'));
-  }
+  /// Send to people in NARO chats, or share to another app.
+  Future<void> sharePost() => showSendSheet(context, currentPost);
+
+  Future<void> openLikers() => showLikersSheet(context, currentPost);
 }

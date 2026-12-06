@@ -10,6 +10,7 @@ import '../../core/theme/naro_colors.dart';
 import '../../core/theme/naro_text.dart';
 import '../../core/theme/tokens.dart';
 import '../../ui/field_message.dart';
+import '../../ui/glass.dart';
 import '../../ui/naro_button.dart';
 import '../../ui/naro_icon.dart';
 import '../../ui/naro_page.dart';
@@ -19,6 +20,7 @@ import '../feed/post_menu.dart';
 import '../social/data/models.dart';
 import '../social/data/social_repository.dart';
 import '../social/data/uploader.dart';
+import 'photo_editor.dart';
 import 'upload_overlay.dart';
 
 const _maxPhotos = 10;
@@ -100,6 +102,16 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
     } catch (_) {
       if (mounted) showNaroMessage(context, "Couldn't open the camera");
     }
+  }
+
+  Future<void> _edit() async {
+    final edited = await editPhotos(context, [for (final p in _photos) p.path]);
+    if (edited == null || !mounted) return;
+    setState(() {
+      _photos
+        ..clear()
+        ..addAll(edited.map(XFile.new));
+    });
   }
 
   void _remove(int index) {
@@ -236,14 +248,35 @@ class _CreatePostScreenState extends ConsumerState<CreatePostScreen> {
                 Positioned(
                   top: Space.x1,
                   right: Space.x1,
-                  child: Container(
-                    decoration: const BoxDecoration(color: Color(0xB3000000), shape: BoxShape.circle),
+                  child: DarkGlass(
+                    borderRadius: BorderRadius.circular(22),
                     child: IconTap(
                       glyph: NaroGlyph.close,
                       label: 'Remove this photo',
                       color: Colors.white,
                       size: 18,
                       onTap: _publishing ? null : () => _remove(_page),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: Space.x3,
+                  bottom: Space.x3,
+                  child: GestureDetector(
+                    onTap: _publishing ? null : _edit,
+                    child: DarkGlass(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: Space.x4, vertical: Space.x2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const NaroIcon(NaroGlyph.sliders, color: Colors.white, size: 18),
+                            const SizedBox(width: Space.x2),
+                            Text('Edit', style: t.label.copyWith(color: Colors.white, fontSize: 14)),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),

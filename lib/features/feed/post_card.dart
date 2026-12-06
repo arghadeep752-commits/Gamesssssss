@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -10,6 +11,7 @@ import '../../ui/formatting.dart';
 import '../../ui/naro_icon.dart';
 import '../../ui/social_widgets.dart';
 import '../social/data/models.dart';
+import 'photo_viewer.dart';
 import 'post_actions.dart';
 import 'post_menu.dart';
 
@@ -53,6 +55,7 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
 
   void _doubleTapLike() {
     if (!MediaQuery.disableAnimationsOf(context)) _burst.forward(from: 0);
+    HapticFeedback.lightImpact();
     toggleLike(true);
   }
 
@@ -93,7 +96,7 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
                 glyph: NaroGlyph.more,
                 label: 'More options',
                 size: 20,
-                onTap: () => showPostMenu(context, ref, post, onRemoved: widget.onRemoved),
+                onTap: () => showPostMenu(context, ref, post, onRemoved: widget.onRemoved, onChanged: showPost),
               ),
             ],
           ),
@@ -101,6 +104,10 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
         // Photos
         GestureDetector(
           onDoubleTap: _doubleTapLike,
+          onTap: () => context.push(
+            '/photo',
+            extra: PhotoViewerArgs(urls: [for (final m in post.media) m.url], index: _page, altText: post.altText),
+          ),
           child: AspectRatio(
             aspectRatio: aspect,
             child: Stack(
@@ -157,9 +164,12 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
           padding: const EdgeInsets.symmetric(horizontal: Space.x1),
           child: Row(
             children: [
-              IconTap(
-                glyph: post.liked ? NaroGlyph.heartFilled : NaroGlyph.heart,
-                label: post.liked ? 'Unlike' : 'Like',
+              ToggleIconTap(
+                on: post.liked,
+                onGlyph: NaroGlyph.heartFilled,
+                offGlyph: NaroGlyph.heart,
+                onLabel: 'Unlike',
+                offLabel: 'Like',
                 onTap: () => toggleLike(!post.liked),
               ),
               IconTap(glyph: NaroGlyph.comment, label: 'Comments', onTap: openComments),
@@ -167,9 +177,12 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
               const Spacer(),
               if (post.media.length > 1) _Dots(count: post.media.length, index: _page),
               const Spacer(),
-              IconTap(
-                glyph: post.saved ? NaroGlyph.bookmarkFilled : NaroGlyph.bookmark,
-                label: post.saved ? 'Remove from saved' : 'Save',
+              ToggleIconTap(
+                on: post.saved,
+                onGlyph: NaroGlyph.bookmarkFilled,
+                offGlyph: NaroGlyph.bookmark,
+                onLabel: 'Remove from saved',
+                offLabel: 'Save',
                 onTap: toggleSave,
               ),
             ],
@@ -180,7 +193,11 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (post.likeCount > 0) Text(plural(post.likeCount, 'like', 'likes'), style: t.bodyStrong.merge(t.tabular)),
+              if (post.likeCount > 0)
+                GestureDetector(
+                  onTap: openLikers,
+                  child: Text(plural(post.likeCount, 'like', 'likes'), style: t.bodyStrong.merge(t.tabular)),
+                ),
               if (post.caption.isNotEmpty) ...[
                 const SizedBox(height: Space.x1),
                 CaptionText(username: post.author.username, caption: post.caption),

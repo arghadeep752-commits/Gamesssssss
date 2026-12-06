@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/theme/effects.dart';
 import '../core/theme/naro_theme.dart';
 import '../core/theme/theme_mode_controller.dart';
 import '../core/theme/tokens.dart';
@@ -14,6 +15,7 @@ class NaroApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final effects = ref.watch(effectsProvider);
     return MaterialApp.router(
       title: 'NARO',
       debugShowCheckedModeBanner: false,
@@ -23,6 +25,7 @@ class NaroApp extends ConsumerWidget {
       themeAnimationDuration: Motion.theme,
       themeAnimationCurve: Motion.ease,
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => NaroEffects(enabled: effects, child: child ?? const SizedBox.shrink()),
     );
   }
 }

@@ -32,6 +32,8 @@ enum NaroGlyph {
   soundOn,
   soundOff,
   plus,
+  rotate,
+  sliders,
 }
 
 class NaroIcon extends StatelessWidget {
@@ -210,6 +212,14 @@ class _GlyphPainter extends CustomPainter {
         canvas.drawPath(_speaker(), stroke);
         canvas.drawLine(const Offset(13, 8), const Offset(17, 12), stroke);
         canvas.drawLine(const Offset(17, 8), const Offset(13, 12), stroke);
+      case NaroGlyph.rotate:
+        canvas.drawArc(const Rect.fromLTRB(4, 4, 16, 16), -2.2, 4.9, false, stroke);
+        canvas.drawPath(lines(const [Offset(3.6, 3.4), Offset(6.4, 5.6), Offset(3.2, 7.6)]), stroke);
+      case NaroGlyph.sliders:
+        canvas.drawLine(const Offset(3.5, 6), const Offset(16.5, 6), stroke);
+        canvas.drawLine(const Offset(3.5, 14), const Offset(16.5, 14), stroke);
+        canvas.drawCircle(const Offset(12.5, 6), 2, fill);
+        canvas.drawCircle(const Offset(7.5, 14), 2, fill);
     }
     canvas.restore();
   }
