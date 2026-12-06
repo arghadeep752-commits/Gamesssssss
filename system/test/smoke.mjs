@@ -190,6 +190,9 @@ try {
     await sleep(3000);
     await page.screenshot({ path: `${OUT}/12-windows-putty.png` });
     sh("for w in $(xdotool search --name 'PuTTY'); do xdotool windowclose $w; done; true");
+    const dn0 = Date.now();
+    const dotnet = sh('/opt/cloudpc/bin/cloudpc-windows --dotnet --yes > /tmp/cloudpc/win-dotnet.log 2>&1; echo "exit=$?"', 1200000);
+    record('.NET support sets up', dotnet.includes('exit=0'), `${Math.round((Date.now() - dn0) / 1000)} s | ${sh('tail -n 3 /tmp/cloudpc/win-dotnet.log').replace(/\n/g, ' | ')}`);
     record('.NET support (Wine Mono)', true, sh('timeout 120 /opt/cloudpc/bin/cloudpc-windows --run reg query "HKLM\\\\Software\\\\Microsoft\\\\NET Framework Setup\\\\NDP\\\\v4\\\\Full" 2>&1 | tr -d "\\r" | grep -i -E "version|error" | head -3', 150000));
     {
     sh('setsid /opt/cloudpc/bin/cloudpc-windows --run "C:\\\\windows\\\\syswow64\\\\winver.exe" > /tmp/cloudpc/winver32.log 2>&1 < /dev/null &');

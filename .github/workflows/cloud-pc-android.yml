@@ -243,7 +243,7 @@ jobs:
           - **Cloud-PC-1.0.$BUILD-arm64-v8a.apk** - phones (Samsung Galaxy A21s and almost every phone from 2017 on)
           - **Cloud-PC-1.0.$BUILD-x86_64.apk** - emulators and Chromebooks
 
-          Windows programs (beta): download an .exe (for example with Firefox inside the PC) and tap it; Windows support (Wine with .NET and web page support, about 200 MB) sets itself up the first time.
+          Windows programs (beta): download an .exe (for example with Firefox inside the PC) and tap it; Windows support (Wine, about 65 MB) sets itself up the first time, and .NET support is added when a program needs it.
 
           Tested on an Android 12 emulator: setup, desktop, terminal, typing, Firefox, Windows support setup and a downloaded Windows program (PuTTY).
           Installing over an older build keeps your PC and files; the PC's own scripts are updated on the next start.

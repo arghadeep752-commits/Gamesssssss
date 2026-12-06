@@ -3,19 +3,21 @@
 #   cloudpc-windows                 open Windows Explorer (sets up Wine first if needed)
 #   cloudpc-windows FILE.exe        run a Windows program or installer
 #   cloudpc-windows --install       set up Wine only (add --yes to skip the pause)
+#   cloudpc-windows --dotnet        also set up .NET support (Wine Mono)
 #   cloudpc-windows --run PROGRAM   run a program inside Wine (e.g. notepad)
 #   cloudpc-windows --status        print what is installed
 set -u
 WINE_DIR=/opt/wine
 STAMP="$WINE_DIR/.cloudpc-wine"
-ADDONS_STAMP="$WINE_DIR/.cloudpc-addons"
 # Wine 10.0, WoW64 build: runs 64- and 32-bit programs without 32-bit Linux
 # libraries. Tested in CI on x86_64 and, through Box64 0.4.4, on ARM64 (Wine
 # 11 builds crash under Box64).
 WINE_URL="${CPC_WINE_URL:-https://github.com/Kron4ek/Wine-Builds/releases/download/10.0/wine-10.0-amd64-wow64.tar.xz}"
-# The .NET (Wine Mono) and web page (Wine Gecko) add-ons Wine 10.0 expects.
+# The .NET runtime (Wine Mono) that Wine 10.0 expects. It is set up only when a
+# .NET program is opened (or with --dotnet): on phones that takes a long time.
 MONO_VERSION=9.4.0
-GECKO_VERSION=2.47.4
+MONO_DIR="$WINE_DIR/share/wine/mono/wine-mono-$MONO_VERSION"
+DOTNET_FAILED="$WINE_DIR/.cloudpc-dotnet-failed"
 USER_OVERRIDES="${WINEDLLOVERRIDES:-}"
 export WINEPREFIX="${WINEPREFIX:-$HOME/.wine}"
 export WINEDEBUG="${WINEDEBUG:--all}"
@@ -37,6 +39,25 @@ wine_cmd() {
   exec "$(wine_bin)" "$@"
 }
 
+# Runs wineboot and waits until Wine's own background setup has finished too
+# (on phones it can outlast wineboot itself). $1: wineboot option, $2: minutes.
+wineboot_and_wait() {
+  local code t=0 limit=$(( $2 * 60 ))
+  if [ "$ARCH" = "aarch64" ]; then
+    BOX64_LOG=0 BOX64_NOBANNER=1 box64 "$(wine_bin)" wineboot "$1" >>/tmp/cloudpc/wineboot.log 2>&1
+  else
+    "$(wine_bin)" wineboot "$1" >>/tmp/cloudpc/wineboot.log 2>&1
+  fi
+  code=$?
+  while pgrep -f 'wineboot' >/dev/null 2>&1; do
+    if [ "$t" -ge "$limit" ]; then return 124; fi
+    sleep 3
+    t=$((t + 3))
+    if [ $((t % 30)) -eq 0 ]; then printf '  still working (%d min)…\n' $((t / 60)); fi
+  done
+  return "$code"
+}
+
 # Start the Wine server with a 30 s grace period, so programs started one after
 # another (setup, then the program) share one set of Windows services instead
 # of starting a second set while the first is shutting down.
@@ -50,80 +71,72 @@ start_server() {
   return 0
 }
 
-# Without an add-on, Wine would pop up a dialog offering to download it; skip
-# that dialog for add-ons that are not installed.
+stop_server() {
+  if [ "$ARCH" = "aarch64" ]; then
+    BOX64_LOG=0 BOX64_NOBANNER=1 box64 "$WINE_DIR/bin/wineserver" -k >/dev/null 2>&1
+  else
+    "$WINE_DIR/bin/wineserver" -k >/dev/null 2>&1
+  fi
+  return 0
+}
+
+# Without .NET (Wine Mono) or the web page engine (Wine Gecko), Wine would pop
+# up a dialog offering to download them; skip those dialogs.
 set_overrides() {
   if [ -n "$USER_OVERRIDES" ]; then export WINEDLLOVERRIDES="$USER_OVERRIDES"; return 0; fi
-  local o=""
-  [ -d "$WINE_DIR/share/wine/mono/wine-mono-$MONO_VERSION" ] || o="mscoree"
-  [ -d "$WINE_DIR/share/wine/gecko/wine-gecko-$GECKO_VERSION-x86_64" ] || o="${o:+$o,}mshtml"
-  if [ -n "$o" ]; then export WINEDLLOVERRIDES="$o="; else unset WINEDLLOVERRIDES; fi
+  if [ -d "$MONO_DIR" ]; then export WINEDLLOVERRIDES="mshtml="; else export WINEDLLOVERRIDES="mscoree,mshtml="; fi
 }
 
 download() { curl -fL --retry 4 --connect-timeout 20 --progress-bar "$1" -o "$2"; }
 
-# Unpacks an add-on archive into DIR; only complete unpacks are kept.
-unpack_addon() {
-  local t
-  t="$(mktemp -d "$2/.unpack.XXXXXX")" || return 1
-  if tar -xJf "$1" -C "$t" && mv "$t"/* "$2"/; then rmdir "$t"; return 0; fi
-  rm -rf "$t"
-  return 1
-}
-
-install_addons() {
-  local free tmp ok=1 a
-  free="$(df -Pm "$WINE_DIR" 2>/dev/null | awk 'NR==2{print $4}')"
-  if [ -n "$free" ] && [ "$free" -lt 1500 ]; then
-    say "Skipping .NET and web page support: only ${free} MB of storage is free. Most programs still work."
-    echo "skipped: ${free} MB free" > "$ADDONS_STAMP"
-    return 0
-  fi
-  say "Adding .NET and web page support, so more programs and installers work (about 125 MB)…"
-  tmp="$(mktemp -d)"
-  mkdir -p "$WINE_DIR/share/wine/mono" "$WINE_DIR/share/wine/gecko"
-  if [ ! -d "$WINE_DIR/share/wine/mono/wine-mono-$MONO_VERSION" ]; then
-    if download "https://dl.winehq.org/wine/wine-mono/$MONO_VERSION/wine-mono-$MONO_VERSION-x86.tar.xz" "$tmp/addon.tar.xz" ||
-       download "https://github.com/wine-mono/wine-mono/releases/download/wine-mono-$MONO_VERSION/wine-mono-$MONO_VERSION-x86.tar.xz" "$tmp/addon.tar.xz"; then
-      unpack_addon "$tmp/addon.tar.xz" "$WINE_DIR/share/wine/mono" || ok=0
-    else
-      ok=0
-    fi
-    rm -f "$tmp/addon.tar.xz"
-  fi
-  for a in x86_64 x86; do
-    [ -d "$WINE_DIR/share/wine/gecko/wine-gecko-$GECKO_VERSION-$a" ] && continue
-    if download "https://dl.winehq.org/wine/wine-gecko/$GECKO_VERSION/wine-gecko-$GECKO_VERSION-$a.tar.xz" "$tmp/addon.tar.xz"; then
-      unpack_addon "$tmp/addon.tar.xz" "$WINE_DIR/share/wine/gecko" || ok=0
-    else
-      ok=0
-    fi
-    rm -f "$tmp/addon.tar.xz"
-  done
-  rm -rf "$tmp"
-  if [ "$ok" = 1 ]; then
-    echo "mono $MONO_VERSION, gecko $GECKO_VERSION" > "$ADDONS_STAMP"
-  else
-    say "Some add-ons could not be downloaded; most programs still work."
-    echo "partial" > "$ADDONS_STAMP"
-  fi
-}
-
-# True when Wine, its add-ons or the Windows folder still need setting up.
+# True when Wine or the Windows folder still need setting up.
 needs_setup() {
   [ -f "$STAMP" ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$(basename "$WINE_URL")" ] &&
-    [ -f "$ADDONS_STAMP" ] && [ -f "$WINEPREFIX/.cloudpc-ready" ] && return 1
+    [ -f "$WINEPREFIX/.cloudpc-ready" ] && return 1
   return 0
+}
+
+# True for .NET programs (their PE header has a CLR runtime entry).
+is_dotnet() {
+  case "${1:-}" in *.exe|*.EXE|*.Exe) ;; *) return 1 ;; esac
+  [ -f "$1" ] || return 1
+  python3 - "$1" <<'PY' 2>/dev/null
+import struct, sys
+try:
+    with open(sys.argv[1], 'rb') as f:
+        d = f.read(4096)
+    pe = struct.unpack_from('<I', d, 0x3c)[0]
+    if d[pe:pe + 4] != b'PE\0\0':
+        sys.exit(1)
+    opt = pe + 24
+    dirs = opt + (96 if struct.unpack_from('<H', d, opt)[0] == 0x10b else 112)
+    rva, size = struct.unpack_from('<II', d, dirs + 14 * 8)
+    sys.exit(0 if rva and size else 1)
+except Exception:
+    sys.exit(1)
+PY
+}
+
+# After a failed attempt, try again automatically only a day later.
+needs_dotnet() {
+  [ -d "$MONO_DIR" ] && return 1
+  [ -n "$(find "$DOTNET_FAILED" -mmin -1440 2>/dev/null)" ] && return 1
+  is_dotnet "${1:-}"
+}
+
+dotnet_failed() {
+  echo "$(date): $*" > "$DOTNET_FAILED"
+  say "$* The program may not start."
 }
 
 setup_windows() {
   needs_setup || return 0
   if [ ! -f "$STAMP" ] || [ "$(cat "$STAMP" 2>/dev/null)" != "$(basename "$WINE_URL")" ]; then
-    say "Installing Windows program support (Wine). This happens only once (about 200 MB in all)."
+    say "Installing Windows program support (Wine). This happens only once."
     if [ "$ARCH" = "aarch64" ]; then
       say "Your phone uses an ARM processor, so Box64 translates Windows programs. They run slower than on a PC."
     fi
-    local tmp
+    local tmp a
     tmp="$(mktemp -d)"
     say "Downloading $(basename "$WINE_URL") (about 65 MB)…"
     download "$WINE_URL" "$tmp/wine.tar.xz" || { rm -rf "$tmp"; fail "Download failed. Check the internet connection and try again."; }
@@ -132,27 +145,24 @@ setup_windows() {
     mkdir -p "$WINE_DIR.new"
     tar -xJf "$tmp/wine.tar.xz" -C "$WINE_DIR.new" --strip-components=1 || { rm -rf "$tmp" "$WINE_DIR.new"; fail "Could not unpack Wine."; }
     rm -rf "$tmp"
-    # Keep add-ons that were downloaded before.
+    # Keep .NET support downloaded before.
     mkdir -p "$WINE_DIR.new/share/wine"
     for a in mono gecko; do
-      [ -d "$WINE_DIR/share/wine/$a" ] && [ ! -e "$WINE_DIR.new/share/wine/$a" ] && mv "$WINE_DIR/share/wine/$a" "$WINE_DIR.new/share/wine/"
+      if [ -d "$WINE_DIR/share/wine/$a" ] && [ ! -e "$WINE_DIR.new/share/wine/$a" ]; then
+        mv "$WINE_DIR/share/wine/$a" "$WINE_DIR.new/share/wine/"
+      fi
     done
     rm -rf "$WINE_DIR"
     mv "$WINE_DIR.new" "$WINE_DIR"
     basename "$WINE_URL" > "$STAMP"
   fi
-  [ -f "$ADDONS_STAMP" ] || install_addons
 
   say "Preparing the Windows folder (C: drive). The first time can take a few minutes…"
   set_overrides
   start_server
   local mode=--init code
   [ -f "$WINEPREFIX/system.reg" ] && mode=--update
-  if [ "$ARCH" = "aarch64" ]; then
-    BOX64_LOG=0 BOX64_NOBANNER=1 box64 "$(wine_bin)" wineboot "$mode" >/tmp/cloudpc/wineboot.log 2>&1
-  else
-    "$(wine_bin)" wineboot "$mode" >/tmp/cloudpc/wineboot.log 2>&1
-  fi
+  wineboot_and_wait "$mode" 30
   code=$?
   if [ "$code" -ne 0 ] || [ ! -d "$WINEPREFIX/drive_c" ]; then
     tail -n 5 /tmp/cloudpc/wineboot.log
@@ -166,17 +176,59 @@ setup_windows() {
   say "Windows program support is ready. Open any .exe file to run it."
 }
 
+setup_dotnet() {
+  [ -d "$MONO_DIR" ] && return 0
+  local free tmp code
+  free="$(df -Pm "$WINE_DIR" 2>/dev/null | awk 'NR==2{print $4}')"
+  if [ -n "$free" ] && [ "$free" -lt 1000 ]; then
+    dotnet_failed "Skipping .NET support: only ${free} MB of storage is free (it needs about 1 GB)."
+    return 0
+  fi
+  say "This program needs .NET. Setting up .NET support (Wine Mono, about 45 MB) - this happens once."
+  if [ "$ARCH" = "aarch64" ]; then
+    say "On phones this step can take 10 minutes or more. Please keep the PC open."
+  fi
+  tmp="$(mktemp -d)"
+  if ! download "https://dl.winehq.org/wine/wine-mono/$MONO_VERSION/wine-mono-$MONO_VERSION-x86.tar.xz" "$tmp/mono.tar.xz" &&
+     ! download "https://github.com/wine-mono/wine-mono/releases/download/wine-mono-$MONO_VERSION/wine-mono-$MONO_VERSION-x86.tar.xz" "$tmp/mono.tar.xz"; then
+    rm -rf "$tmp"
+    dotnet_failed "Could not download .NET support."
+    return 0
+  fi
+  mkdir -p "$WINE_DIR/share/wine/mono" "$tmp/unpack"
+  if ! tar -xJf "$tmp/mono.tar.xz" -C "$tmp/unpack" || ! mv "$tmp/unpack/wine-mono-$MONO_VERSION" "$MONO_DIR"; then
+    rm -rf "$tmp" "$MONO_DIR"
+    dotnet_failed "Could not unpack .NET support."
+    return 0
+  fi
+  rm -rf "$tmp"
+  set_overrides
+  start_server
+  wineboot_and_wait --update 45
+  code=$?
+  if [ "$code" -ne 0 ]; then
+    # Do not leave Wine half way through: stop it and keep running without .NET.
+    stop_server
+    rm -rf "$MONO_DIR"
+    set_overrides
+    dotnet_failed ".NET support could not be set up on this phone (code $code)."
+    return 0
+  fi
+  say ".NET support is ready."
+}
+
 case "${1:-}" in
   --status)
     if [ -f "$STAMP" ]; then echo "wine: $(cat "$STAMP")"; else echo "wine: not installed"; fi
-    if [ -f "$ADDONS_STAMP" ]; then echo "add-ons: $(cat "$ADDONS_STAMP")"; else echo "add-ons: not installed"; fi
+    if [ -d "$MONO_DIR" ]; then echo ".NET: wine-mono $MONO_VERSION"; elif [ -f "$DOTNET_FAILED" ]; then echo ".NET: setup failed"; else echo ".NET: not installed"; fi
     command -v box64 >/dev/null && echo "box64: $(box64 --version 2>/dev/null | head -n 1)"
     exit 0
     ;;
-  --install)
+  --install|--dotnet)
     [ "${2:-}" = "--yes" ] && YES=1
     mkdir -p /tmp/cloudpc
     setup_windows
+    if [ "$1" = "--dotnet" ]; then rm -f "$DOTNET_FAILED"; setup_dotnet; fi
     exit 0
     ;;
   --run)
@@ -184,6 +236,7 @@ case "${1:-}" in
     YES=1
     mkdir -p /tmp/cloudpc
     setup_windows
+    needs_dotnet "${1:-}" && setup_dotnet
     set_overrides
     start_server
     wine_cmd "$@"
@@ -191,14 +244,15 @@ case "${1:-}" in
 esac
 
 mkdir -p /tmp/cloudpc
-if needs_setup; then
+if [ "${CPC_SKIP_SETUP:-0}" != 1 ] && { needs_setup || needs_dotnet "${1:-}"; }; then
   if [ -t 1 ]; then
     setup_windows
+    needs_dotnet "${1:-}" && setup_dotnet
     if [ "${CPC_FROM_DESKTOP:-0}" = 1 ]; then
       # Hand the program over to a background process and close this window
       # (a terminal and a Windows console would only cost extra processes).
       say "Starting…"
-      CPC_FROM_DESKTOP=0 setsid -f /opt/cloudpc/bin/cloudpc-windows "$@" </dev/null >/tmp/cloudpc/windows-start.log 2>&1
+      CPC_FROM_DESKTOP=0 CPC_SKIP_SETUP=1 setsid -f /opt/cloudpc/bin/cloudpc-windows "$@" </dev/null >/tmp/cloudpc/windows-start.log 2>&1
       sleep 3
       exit 0
     fi

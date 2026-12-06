@@ -118,12 +118,12 @@ if [ "$result" = connected ]; then
   sleep 6
   adb shell input text "/opt/cloudpc/bin/cloudpc-windows%s--install%s--yes"
   adb shell input keyevent 66
-  sleep 420
+  sleep 300
   shot 10-windows-setup
-  adb shell input text "curl%s-fsSLo%sDownloads/putty.exe%shttps://the.earth.li/~sgtatham/putty/latest/w64/putty.exe"
+  adb shell input text "curl%s-fsSLo%s/root/Downloads/putty.exe%shttps://the.earth.li/~sgtatham/putty/latest/w64/putty.exe"
   adb shell input keyevent 66
   sleep 25
-  adb shell input text "exo-open%sDownloads/putty.exe"
+  adb shell input text "exo-open%s/root/Downloads/putty.exe"
   adb shell input keyevent 66
   sleep 100
   shot 11-windows-putty
