@@ -304,7 +304,12 @@ class SupabaseSocialRepository implements SocialRepository {
   @override
   Future<void> deleteAccount() async {
     await _rpc('delete_my_account');
-    await _client.auth.signOut();
+    try {
+      await _client.auth.signOut();
+    } catch (_) {
+      // The account is already gone, so the server may refuse; the session on
+      // this phone is cleared either way.
+    }
   }
 
   @override
