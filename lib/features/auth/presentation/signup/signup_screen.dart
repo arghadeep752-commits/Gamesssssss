@@ -94,6 +94,11 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             _step = 0;
             _emailError = 'An account with this email already exists. Log in, or use another email.';
           });
+        case AuthProblem.emailRefused:
+          setState(() {
+            _step = 0;
+            _emailError = failure.message;
+          });
         case AuthProblem.weakPassword:
           setState(() {
             _step = 2;

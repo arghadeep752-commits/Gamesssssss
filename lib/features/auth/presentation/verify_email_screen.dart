@@ -100,7 +100,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> with Sing
       onBack: () => context.go('/welcome'),
       children: [
         if (pending == null)
-          Text('Open the link we sent to confirm your account, then log in.', style: t.bodySecondary)
+          Text('Open the link we sent to confirm your account, then log in', style: t.bodySecondary)
         else
           Text.rich(
             TextSpan(

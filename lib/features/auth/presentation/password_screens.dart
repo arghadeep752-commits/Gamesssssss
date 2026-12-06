@@ -175,7 +175,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       child: AutofillGroup(
         child: AuthScaffold(
           title: 'Set a new password',
-          subtitle: "Pick one you haven't used for NARO before.",
+          subtitle: "Pick one you haven't used for NARO before",
           showBack: false,
           footer: Center(child: NaroLink(label: 'Cancel and log out', muted: true, onPressed: _cancel)),
           children: [
@@ -198,7 +198,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   ChecklistItem(label: "Doesn't contain your email", met: typed && check.notPersonal),
                   if (!check.notCommon) ...[
                     const SizedBox(height: Space.x1),
-                    const FieldMessage.error('Too common. Pick something harder to guess'),
+                    const FieldMessage.error('Too common, pick something harder to guess'),
                   ],
                 ],
               ),

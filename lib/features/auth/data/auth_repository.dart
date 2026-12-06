@@ -21,6 +21,8 @@ enum AuthProblem {
   samePassword,
   tooManyRequests,
   tooManyEmails,
+  emailRefused,
+  emailNotSent,
   offline,
   sessionExpired,
   unknown,
@@ -43,6 +45,8 @@ class AuthFailure implements Exception {
         AuthProblem.samePassword => 'Use a password you haven’t used for NARO before',
         AuthProblem.tooManyRequests => 'Too many tries. Wait a few minutes and try again.',
         AuthProblem.tooManyEmails => 'Several emails were sent already. Wait a few minutes before asking for another.',
+        AuthProblem.emailRefused => "Emails can't be sent to this address yet. Use another email or try again later.",
+        AuthProblem.emailNotSent => "Couldn't send the email. Try again in a few minutes.",
         AuthProblem.offline => 'No connection. Check your internet and try again.',
         AuthProblem.sessionExpired => 'Your session ended. Log in again.',
         AuthProblem.unknown => 'Something went wrong. Please try again.',
@@ -126,8 +130,8 @@ class SupabaseAuthRepository implements AuthRepository {
             'date_of_birth': isoDate(birth),
             'terms_version': Env.termsVersion,
             'claim': draft.claim,
-            if (reclaimFrom != null) 'reclaim_from': reclaimFrom,
-            if (reclaimCode != null) 'reclaim_code': reclaimCode,
+            'reclaim_from': ?reclaimFrom,
+            'reclaim_code': ?reclaimCode,
           },
         ));
     final user = response.user;
@@ -246,6 +250,17 @@ AuthFailure mapAuthError(Object error) {
     }
     if (code == 'over_email_send_rate_limit' || message.contains('email rate limit')) {
       return const AuthFailure(AuthProblem.tooManyEmails);
+    }
+    // Supabase's built-in mailer only writes to the project team's addresses
+    // until a custom SMTP server is set up.
+    if (code == 'email_address_not_authorized' || message.contains('not authorized')) {
+      return const AuthFailure(AuthProblem.emailRefused);
+    }
+    if (code == 'email_address_invalid') {
+      return const AuthFailure(AuthProblem.emailRefused);
+    }
+    if (message.contains('error sending')) {
+      return const AuthFailure(AuthProblem.emailNotSent);
     }
     if (code == 'over_request_rate_limit' || error.statusCode == '429') {
       return const AuthFailure(AuthProblem.tooManyRequests);

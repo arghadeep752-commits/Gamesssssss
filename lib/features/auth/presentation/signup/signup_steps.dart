@@ -240,8 +240,8 @@ class _NameStepState extends ConsumerState<NameStep> {
       _Availability.taken => '@$_handle is taken',
       _Availability.unavailable => "@$_handle isn't available",
       _Availability.invalid => UsernameRules.describe(_problem ?? UsernameProblem.characters),
-      _Availability.offline => "Couldn't check. No connection",
-      _Availability.failed => "Couldn't check right now. Try again",
+      _Availability.offline => "Couldn't check without a connection",
+      _Availability.failed => "Couldn't check right now, try again",
       _ => null,
     };
   }
@@ -355,7 +355,7 @@ class _PasswordStepState extends State<PasswordStep> {
     return AuthScaffold(
       stepLabel: widget.stepLabel,
       title: 'Create a password',
-      subtitle: "You'll use it with your email or username to log in.",
+      subtitle: "You'll use it with your email or username to log in",
       onBack: widget.onBack,
       children: [
         NaroTextField(
@@ -377,7 +377,7 @@ class _PasswordStepState extends State<PasswordStep> {
               ChecklistItem(label: "Doesn't contain your username or email", met: typed && check.notPersonal),
               if (!check.notCommon) ...[
                 const SizedBox(height: Space.x1),
-                const FieldMessage.error('Too common. Pick something harder to guess'),
+                const FieldMessage.error('Too common, pick something harder to guess'),
               ],
             ],
           ),
@@ -442,7 +442,7 @@ class _BirthdayStepState extends State<BirthdayStep> {
     return AuthScaffold(
       stepLabel: widget.stepLabel,
       title: "When's your birthday?",
-      subtitle: "It keeps NARO age-appropriate and won't show on your profile.",
+      subtitle: "It keeps NARO age-appropriate and won't show on your profile",
       onBack: widget.onBack,
       children: [
         _DateField(
@@ -456,7 +456,7 @@ class _BirthdayStepState extends State<BirthdayStep> {
         if (tooYoung)
           const FieldMessage.error('You need to be at least 13 to use NARO')
         else if (age != null)
-          FieldMessage(age < 18 ? '$age years old. Your account will start as private' : '$age years old')
+          FieldMessage(age < 18 ? '$age years old, so your account will start as private' : '$age years old')
         else
           const FieldMessage('You need to be at least 13'),
         const SizedBox(height: Space.x6),
@@ -559,20 +559,16 @@ class TermsStep extends StatelessWidget {
     return AuthScaffold(
       stepLabel: stepLabel,
       title: "Agree to NARO's terms",
+      subtitle: "Creating an account means you agree to the Terms of Service and Community Guidelines "
+          "and have read the Privacy Policy",
       onBack: onBack,
       children: [
-        Text(
-          "By creating an account you agree to the Terms of Service and Community Guidelines, "
-          "and confirm you've read the Privacy Policy.",
-          style: t.bodySecondary,
-        ),
-        const SizedBox(height: Space.x3),
+        const LegalLinks(),
+        const SizedBox(height: Space.x4),
         Text(
           'Your date of birth stays private. Accounts of people under 18 start as private.',
-          style: t.bodySecondary,
+          style: t.caption,
         ),
-        const SizedBox(height: Space.x6),
-        const LegalLinks(),
         if (error != null) ...[
           const SizedBox(height: Space.x4),
           FieldMessage.error(error!),
