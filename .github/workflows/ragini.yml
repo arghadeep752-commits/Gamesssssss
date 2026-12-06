@@ -227,6 +227,8 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: ragini
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: ragini123
         run: |
+          # the night sky stays uncompressed (half float): phones without HDR texture compression would show it magenta
+          cp tools/godot_import/night.hdr.import assets/downloaded/sky/night.hdr.import 2>/dev/null || true
           timeout 900 ~/godot/godot --headless --path . --import > build/import_log.txt 2>&1 || true
           grep -E "ERROR|SCRIPT ERROR" build/import_log.txt | head -40 || true
           timeout 900 ~/godot/godot --headless --path . --export-release Android build/Moulika.apk > build/export_log.txt 2>&1 || true
@@ -286,7 +288,7 @@ jobs:
           arch: x86_64
           profile: pixel_3a
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
           script: bash tools/smoke_test.sh smoke
       - name: Put the screenshots on the CI release (not the game's release)
         if: always()

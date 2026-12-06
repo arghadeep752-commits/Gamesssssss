@@ -1484,6 +1484,67 @@ func _run_cut_shots() -> void:
 	mode = 1
 	_place_start()
 	match cut_arg:
+		"chase":
+			# her chase as it plays in the game (normal difficulty), seen from where you stand
+			_begin_day()
+			hud.visible = false
+			ragini.freeze(true)
+			player.global_position = Vector3(4.5, 0.05, -2.2)
+			player.face(Vector3(-8, 0, -2.2))
+			player.pitch = -0.05
+			player.torch_on = true
+			print("MOULIKA chase speed %.1f, run native %.2f m/s -> play speed %.2f" % [ragini.chase_speed, ragini.native["run"], ragini.chase_speed / ragini.native["run"]])
+			ragini.global_position = Vector3(-7.0, 0, -2.2)
+			ragini.rotation.y = atan2(-1.0, 0.0)
+			for f in 10:
+				var tt := 0.0
+				while tt < 0.12:
+					await get_tree().process_frame
+					var dt := get_process_delta_time()
+					tt += dt
+					ragini._move_anim(ragini.chase_speed)
+					ragini.global_position.x += ragini.chase_speed * dt
+				await _snap("chase_%d" % f)
+			get_tree().quit()
+			return
+		"runs":
+			# Moulika's run candidates, seen from where you stand as she comes at you down the veranda
+			_begin_day()
+			hud.visible = false
+			ragini.freeze(true)
+			var src := {"carry": ["human_000049", false], "jog": ["human_000029", false], "injured": ["human_000028", false], "sprint": ["human_000067", true]}
+			for nm in src:
+				var c: Array = src[nm]
+				if c[1]:
+					ragini.borrow(Girl.MODEL, c[0], "try_" + nm, true, Girl.HEIGHT)
+				else:
+					var lib: AnimationLibrary = ragini.anim.get_animation_library("g")
+					var a: Animation = ragini.anim.get_animation(c[0]).duplicate(true)
+					var d := ragini._strip_root(a)
+					a.loop_mode = Animation.LOOP_LINEAR
+					ragini.native["try_" + nm] = d / a.length * ragini.model.scale.x
+					lib.add_animation("try_" + nm, a)
+				print("MOULIKA run %s native %.2f m/s" % [nm, ragini.native.get("try_" + nm, 0.0)])
+			player.global_position = Vector3(3.5, 0.05, -2.2)
+			player.face(Vector3(-8, 0, -2.2))
+			player.pitch = -0.05
+			player.torch_on = true
+			for nm in src:
+				var speed := 3.3
+				var nat: float = ragini.native.get("try_" + nm, 3.3)
+				ragini.global_position = Vector3(-6.0, 0, -2.2)
+				ragini.rotation.y = atan2(-1.0, 0.0)
+				ragini.restart("try_" + nm, 0.0, speed / maxf(nat, 0.1))
+				for f in 6:
+					var tt := 0.0
+					while tt < 0.22:
+						await get_tree().process_frame
+						var dt := get_process_delta_time()
+						tt += dt
+						ragini.global_position.x += speed * dt
+					await _snap("run_%s_%d" % [nm, f])
+			get_tree().quit()
+			return
 		"torch":
 			_begin_day()
 			ragini.freeze(true)
@@ -1701,6 +1762,8 @@ func _run_test() -> void:
 		_interact()
 		_t("reading=%s pages=%d" % [state == S_READ, pages_found])
 		_close_page()
+	for pg2 in level.pages:
+		pg2["taken"] = true                # a page lying near the door would take the tap
 	var d: Dictionary = level.doors["door_principal"]
 	_pick(level.items["office_key"])
 	player.global_position = d["pos"] + Vector3(1.0, -1.1, 0.0)

@@ -121,6 +121,48 @@ func _make_clips(clips: Dictionary, loops: Array, s: float) -> void:
 	anim.add_animation_library("g", lib)
 
 
+func borrow(path: String, clip: String, move: String, loop: bool, other_height: float) -> bool:
+	## takes a clip from another Rodin character with the same skeleton (same bone names): bone turns are copied
+	## as they are, the hips' travel is scaled to this body's size, and it is kept on this body's own hip height
+	if anim == null or skeleton == null or not ResourceLoader.exists(path):
+		return false
+	var other: Node = (load(path) as PackedScene).instantiate()
+	var oap: AnimationPlayer = _find(other, "AnimationPlayer")
+	var osk: Skeleton3D = _find(other, "Skeleton3D")
+	if oap == null or osk == null or not oap.has_animation(clip):
+		other.free()
+		return false
+	var obox := _mesh_box(other, other, Transform3D.IDENTITY)
+	var a: Animation = oap.get_animation(clip).duplicate(true)
+	var hips := "Hips"
+	var my_rest: Vector3 = skeleton.get_bone_rest(skeleton.find_bone(hips)).origin
+	var their_rest: Vector3 = osk.get_bone_rest(osk.find_bone(hips)).origin
+	var my_s: float = model.scale.x
+	var their_s: float = other_height / maxf(obox.size.y, 0.01)
+	var k: float = (their_s / my_s) * (height / other_height)
+	other.free()
+	for t in a.get_track_count():
+		var tp := String(a.track_get_path(t))
+		if a.track_get_type(t) == Animation.TYPE_POSITION_3D and tp.ends_with(":" + hips):
+			for i in a.track_get_key_count(t):
+				var v: Vector3 = a.track_get_key_value(t, i)
+				a.track_set_key_value(t, i, my_rest + (v - their_rest) * k)
+	if loop:
+		var d := _strip_root(a)
+		a.loop_mode = Animation.LOOP_LINEAR
+		if d > 0.1:
+			native[move] = d / a.length * my_s
+	else:
+		a.loop_mode = Animation.LOOP_NONE
+	var lib: AnimationLibrary = anim.get_animation_library("g")
+	if lib == null:
+		return false
+	if lib.has_animation(move):
+		lib.remove_animation(move)
+	lib.add_animation(move, a)
+	return true
+
+
 func _subclip(src: Animation, t0: float, t1: float) -> Animation:
 	var a := Animation.new()
 	a.length = t1 - t0

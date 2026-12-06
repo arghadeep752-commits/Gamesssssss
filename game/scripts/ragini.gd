@@ -10,11 +10,15 @@ const HEIGHT := 1.68
 const CLIPS := {
 	"idle": ["human_000050", 0.0, 0.0],      # sad idle, head bowed
 	"walk": ["human_000089", 0.0, 0.0],      # walking
-	"run": ["human_000049", 0.0, 0.0],       # running with her hands reaching forward
+	"jog": ["human_000029", 0.0, 0.0],       # jogging, between walking and running
+	"run": ["human_000029", 0.0, 0.0],       # replaced by the sprint below when the girl's model is there
 	"attack": ["human_000064", 0.35, 1.25],  # raising a hand and striking down
 	"scream": ["human_000041", 1.3, 3.2],    # raising her arm and pointing at you
 }
-const LOOPS := ["idle", "walk", "run"]
+const LOOPS := ["idle", "walk", "jog", "run"]
+# her chase run: a real sprint (Rodin's "two-cycle sprint"), taken from the girl's rig, which has the same skeleton
+const SPRINT_FROM := "res://assets/models/girl.glb"
+const SPRINT_CLIP := "human_000067"
 
 signal caught
 signal spotted
@@ -45,7 +49,7 @@ var beam_t := 0.0
 
 func setup(mode: int) -> void:
 	walk_speed = [1.5, 1.9, 2.4][mode]
-	chase_speed = [2.7, 3.3, 3.9][mode]
+	chase_speed = [3.5, 3.9, 4.4][mode]       # the sprint's legs match the ground at these speeds
 	hearing = [0.6, 1.0, 1.5][mode]
 	sight = [10.0, 13.0, 17.0][mode]
 
@@ -53,8 +57,10 @@ func setup(mode: int) -> void:
 func build() -> bool:
 	if not load_model(MODEL, HEIGHT, CLIPS, LOOPS):
 		return false
+	borrow(SPRINT_FROM, SPRINT_CLIP, "run", true, Girl.HEIGHT)
 	native["walk"] = speed_of("walk", 1.25)
-	native["run"] = speed_of("run", 3.3)
+	native["jog"] = speed_of("jog", 1.75)
+	native["run"] = speed_of("run", 5.4)
 	# a faint cold glow, so she can be made out in the dark corridors
 	eyes_light = OmniLight3D.new()
 	eyes_light.light_color = Color(0.72, 0.8, 1.0)
@@ -71,11 +77,13 @@ func eyes() -> Vector3:
 
 
 func _move_anim(speed: float) -> void:
-	## walk, or run once walking would look rushed
+	## walk; jog when walking would look rushed; sprint when she is really after you
 	if speed / native["walk"] <= 1.45:
 		play("walk", 0.3, speed / native["walk"])
+	elif speed < 3.0:
+		play("jog", 0.3, speed / native["jog"])
 	else:
-		play("run", 0.3, speed / native["run"])
+		play("run", 0.25, speed / native["run"])
 
 
 func _clear(from: Vector3, to: Vector3) -> bool:
@@ -247,7 +255,7 @@ func _process(dt: float) -> void:
 			else:
 				_move_anim(walk_speed * 1.25)
 		CHASE:
-			play("run", 0.2, chase_speed / native["run"])
+			_move_anim(chase_speed)
 			repath_t -= dt
 			if repath_t <= 0.0:
 				_go(player.global_position if (sees or see_t < 1.5) else last_seen)

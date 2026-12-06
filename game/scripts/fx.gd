@@ -1,13 +1,14 @@
 class_name ScreenFx
 extends CanvasLayer
-## A film look over the 3D view in one cheap pass: vignette, fine grain, a red pulse at the edges when
-## Moulika ma'am is close, the slats of the almirah door when you hide, and cinema bars for cutscenes.
+## Gameplay feedback over the 3D view in one cheap pass: a red pulse at the edges when Moulika ma'am is close
+## and the slats of the almirah door when you hide. The picture itself stays clean and full-screen, Granny style:
+## no film grain, no dark frame, no cinema bars.
 
 const SHADER := """
 shader_type canvas_item;
 render_mode blend_mul, unshaded;
-uniform float vignette = 0.55;
-uniform float grain = 0.06;
+uniform float vignette = 0.0;
+uniform float grain = 0.0;
 uniform float danger = 0.0;
 uniform float pulse = 0.0;
 uniform float slats = 0.0;
@@ -61,13 +62,13 @@ func _ready() -> void:
 	add_child(rect)
 
 
-func set_quality(q: int) -> void:
-	mat.set_shader_parameter("grain", 0.0 if q == 0 else 0.055)
-	mat.set_shader_parameter("vignette", 0.5 if q == 0 else 0.6)
+func set_quality(_q: int) -> void:
+	mat.set_shader_parameter("grain", 0.0)
+	mat.set_shader_parameter("vignette", 0.0)
 
 
-func cinema(on: bool) -> void:
-	_bars_to = 1.0 if on else 0.0
+func cinema(_on: bool) -> void:
+	_bars_to = 0.0                     # cutscenes play full-screen, like the rest of the game
 
 
 func hiding(on: bool) -> void:
