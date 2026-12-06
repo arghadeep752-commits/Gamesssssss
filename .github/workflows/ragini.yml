@@ -232,6 +232,14 @@ jobs:
           timeout 900 ~/godot/godot --headless --path . --export-release Android build/Moulika.apk > build/export_log.txt 2>&1 || true
           tail -40 build/export_log.txt
           ls -la build/Moulika.apk
+          # an x86_64 copy that plays itself, for the emulator check (not published)
+          timeout 900 ~/godot/godot --headless --path . --export-release "Android test" build/test/Moulika-test.apk > build/export_test_log.txt 2>&1 || true
+          ls -la build/test/Moulika-test.apk || tail -20 build/export_test_log.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-apk
+          path: build/test/Moulika-test.apk
+          if-no-files-found: warn
       - name: Publish the game
         run: |
           TAG="moulika-v${{ github.run_number }}"
@@ -254,3 +262,35 @@ jobs:
             --notes "Download **Moulika.apk** and install it on Android (64-bit). A game by Arghadeep Das. Escape Moulika ma'am's school in 3 days: find the hammer for the planks on the main door and the main door key, and hide from her. Hindi voice-overs by ElevenLabs with English subtitles, a torch, new cutscenes and a new menu. Moulika, the girl and the props are Hyper3D Rodin models." \
             build/Moulika.apk build/CREDITS.md build/moulika_school.blend
           gh release upload ragini-ci build/import_log.txt build/export_log.txt -R "$GITHUB_REPOSITORY" --clobber || true
+
+  # ----------------------------------------------------------------------------------------- the game played in an emulator
+  emulator:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: test-apk, path: smoke }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Play it in an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_3a
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tools/smoke_test.sh smoke
+      - name: Put the screenshots on the CI release (not the game's release)
+        if: always()
+        run: |
+          cd smoke/out 2>/dev/null || exit 0
+          ls -la
+          zip -q emulator_check.zip *.png test-result.txt logcat-godot.txt 2>/dev/null || true
+          gh release upload ragini-ci emulator_check.zip test-result.txt -R "$GITHUB_REPOSITORY" --clobber || true

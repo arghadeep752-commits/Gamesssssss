@@ -121,6 +121,8 @@ func _ready() -> void:
 		_run_shots()
 	elif test_mode:
 		_run_test()
+	elif OS.has_feature("autotest") or "--autotest" in OS.get_cmdline_user_args():
+		_autotest()
 	else:
 		_boot()
 
@@ -1520,6 +1522,73 @@ func _run_cut_shots() -> void:
 			await _on_caught()
 	await get_tree().create_timer(1.5).timeout
 	await _snap("cut_%s_end" % cut_arg)
+
+
+# ============================================================================================== emulator check (the "Android test" build only)
+func _hold(n: String) -> void:
+	## the emulator script takes a screenshot when it sees this line; keep the picture for a moment
+	print("MOULIKA SNAP ", n)
+	await get_tree().create_timer(3.0).timeout
+
+
+func _autotest() -> void:
+	print("MOULIKA-TEST start")
+	_boot()
+	while state != S_MENU:
+		await get_tree().process_frame
+	await get_tree().create_timer(4.0).timeout
+	await _hold("01_menu")
+	menus.show_settings(false)
+	await get_tree().create_timer(1.0).timeout
+	await _hold("02_settings")
+	menus.show_modes()
+	await get_tree().create_timer(1.0).timeout
+	await _hold("03_modes")
+	_start_game(1)
+	while state != S_CUT:
+		await get_tree().process_frame
+	await get_tree().create_timer(7.0).timeout
+	await _hold("04_intro_a")
+	await get_tree().create_timer(4.0).timeout
+	await _hold("05_intro_b")
+	while state != S_PLAY:
+		skip = true
+		await get_tree().process_frame
+	await get_tree().create_timer(2.0).timeout
+	await _hold("06_play")
+	player.global_position = Vector3(-7.8, 0.05, -2.2)
+	player.face(Vector3(8, 0, -2.2))
+	player.pitch = -0.15
+	player.torch_on = true
+	ragini.freeze(true)
+	ragini.global_position = Vector3(-1.0, 0, -2.2)
+	ragini.rotation.y = atan2(1.0, 0.0)
+	ragini.play("walk")
+	await get_tree().create_timer(1.5).timeout
+	await _hold("07_torch_moulika")
+	_pause()
+	await get_tree().create_timer(1.0).timeout
+	await _hold("08_pause")
+	_resume()
+	for p in level.planks:
+		p["gone"] = true
+		(p["node"] as Node3D).visible = false
+	level.planks_left = 0
+	_pick(level.items["main_key"])
+	player.global_position = Vector3(0, 0.05, 4.4)
+	player.face(level.doors["door_main"]["pos"])
+	print("MOULIKA-TEST play ok, voice lines with recordings: %d" % voice.lines.keys().filter(func(k): return voice.has_audio(k)).size())
+	_escape()
+	for i in 5:
+		await get_tree().create_timer(2.2).timeout
+		await _hold("%02d_escape" % (9 + i))
+	var t := 0.0
+	while state != S_END and t < 40.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	await get_tree().create_timer(2.0).timeout
+	await _hold("14_end")
+	print("MOULIKA-TEST DONE")
 
 
 # ============================================================================================== automated play test (build check)
