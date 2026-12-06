@@ -13,6 +13,7 @@ env:
 
 jobs:
   font:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -27,3 +28,47 @@ jobs:
           grep -i "SIL Open Font License" readme.txt
           zip -q /tmp/fonts_dafont.zip MorningBreeze*.otf readme.txt
           gh release upload ragini-ci /tmp/fonts_dafont.zip -R "$GITHUB_REPOSITORY" --clobber
+
+  emulator:
+    # plays the self-testing x86_64 build of the latest Moulika build in emulators with different graphics
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 30, gpu: swangle_indirect, target: google_apis }
+          - { api: 33, gpu: swiftshader_indirect, target: google_apis }
+          - { api: 34, gpu: swangle_indirect, target: google_apis }
+    steps:
+      - uses: actions/checkout@v4
+      - name: The test build from the latest Moulika build
+        run: |
+          rid=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=ragini&status=success&per_page=1" --jq '.workflow_runs[0].id')
+          echo "run $rid"
+          mkdir -p smoke
+          aid=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$rid/artifacts" --jq '.artifacts[] | select(.name=="test-apk") | .id')
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$aid/zip" > smoke/a.zip
+          (cd smoke && unzip -o -q a.zip && rm a.zip && ls -la)
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Play it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_3a
+          disable-animations: true
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none
+          script: bash tools/smoke_test.sh smoke
+      - name: Results
+        if: always()
+        run: |
+          cd smoke/out 2>/dev/null || exit 0
+          grep -m3 -i "GL_MAX\|linking failed\|OpenGL" logcat-godot.txt || true
+          zip -q ../../emu_${{ matrix.api }}_${{ matrix.gpu }}.zip *.png test-result.txt logcat-godot.txt || true
+          cd ../.. && gh release upload ragini-ci emu_${{ matrix.api }}_${{ matrix.gpu }}.zip -R "$GITHUB_REPOSITORY" --clobber || true
