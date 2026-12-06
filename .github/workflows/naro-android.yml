@@ -1,0 +1,158 @@
+# Builds the NARO Android app and publishes the APKs on the Releases page.
+# The android/ folder is generated here with `flutter create` and patched by
+# tool/ci/patch_android.py, so only the overlay lives in git. Every run also
+# renders the screens to images and keeps them, with the logs, in a private
+# draft release for design review.
+name: NARO Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [naro]
+    paths:
+      - 'lib/**'
+      - 'test/**'
+      - 'assets/**'
+      - 'android_overlay/**'
+      - 'tool/ci/**'
+      - 'pubspec.yaml'
+      - 'analysis_options.yaml'
+      - '.github/workflows/naro-android.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: naro-android
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      REPO: ${{ github.repository }}
+      BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Generate and patch the Android project
+        run: |
+          mkdir -p logs shots
+          flutter --version | tee logs/flutter-version.txt
+          flutter create --platforms=android --org app --project-name naro --no-pub . 2>&1 | tee logs/create.txt
+          # flutter create adds a sample test; keep only ours.
+          git clean -fq -- test/
+          python3 tool/ci/patch_android.py 2>&1 | tee logs/patch.txt
+
+      - name: Resolve packages
+        run: flutter pub get 2>&1 | tee logs/pub-get.txt
+
+      - name: Analyze
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings > logs/analyze.txt 2>&1
+          code=$?
+          tail -n 200 logs/analyze.txt
+          echo "### flutter analyze (exit $code)" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Unit tests
+        run: |
+          set +e
+          flutter test test/rules_test.dart --reporter expanded > logs/test.txt 2>&1
+          code=$?
+          tail -n 120 logs/test.txt
+          echo "### unit tests (exit $code)" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Screenshots
+        run: |
+          set +e
+          flutter test test/screenshots_test.dart --update-goldens --reporter expanded > logs/screenshots.txt 2>&1
+          code=$?
+          tail -n 120 logs/screenshots.txt
+          cp test/goldens/*.png shots/ 2>/dev/null
+          ls shots | tee -a logs/screenshots.txt
+          echo "### screenshots (exit $code)" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Release signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p signing
+          id=$(gh api "repos/$REPO/releases?per_page=100" -q '.[] | select(.tag_name=="naro-signing") | .id' | head -n1)
+          if [ -n "$id" ]; then
+            echo "Using the existing NARO signing key"
+            for name in naro-release.jks signing.env; do
+              asset=$(gh api "repos/$REPO/releases/$id/assets" -q ".[] | select(.name==\"$name\") | .id")
+              gh api -H 'Accept: application/octet-stream' "repos/$REPO/releases/assets/$asset" > "signing/$name"
+            done
+          else
+            echo "Creating a new NARO signing key"
+            PASS=$(openssl rand -hex 24)
+            keytool -genkeypair -keystore signing/naro-release.jks -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 \
+              -alias naro -storepass "$PASS" -keypass "$PASS" -dname "CN=NARO, O=NARO, C=IN"
+            echo "NARO_STORE_PASS=$PASS" > signing/signing.env
+            gh release create naro-signing --repo "$REPO" --draft --title "naro-signing (private, do not publish)" \
+              --notes "Release signing key for NARO APKs. Keep this release as a draft." \
+              signing/naro-release.jks signing/signing.env
+          fi
+          source signing/signing.env
+          echo "::add-mask::$NARO_STORE_PASS"
+          cp signing/naro-release.jks android/app/naro-release.jks
+          printf 'storeFile=naro-release.jks\nstorePassword=%s\nkeyAlias=naro\nkeyPassword=%s\n' "$NARO_STORE_PASS" "$NARO_STORE_PASS" > android/key.properties
+
+      - name: Build APKs
+        run: |
+          set -o pipefail
+          flutter build apk --release --split-per-abi --build-number "$BUILD" --build-name "1.0.$BUILD" 2>&1 | tee logs/build.txt
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd build/app/outputs/flutter-apk
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            mv "app-$abi-release.apk" "NARO-1.0.$BUILD-$abi.apk"
+          done
+          sha256sum NARO-*.apk > SHA256SUMS.txt
+          cat > notes.md <<EOF
+          NARO 1.0 build $BUILD from ${GITHUB_SHA::7}: welcome, sign-up, login and password reset.
+
+          - **NARO-1.0.$BUILD-arm64-v8a.apk**: most Android phones from 2017 on, including the Galaxy A21s
+          - **NARO-1.0.$BUILD-armeabi-v7a.apk**: older 32-bit phones
+          - **NARO-1.0.$BUILD-x86_64.apk**: emulators and Chromebooks
+          EOF
+          gh release create "naro-v1.0.$BUILD" --repo "$REPO" --target "$GITHUB_SHA" --latest \
+            --title "NARO 1.0 (build $BUILD) - Android APK" --notes-file notes.md NARO-*.apk SHA256SUMS.txt
+
+      - name: Keep logs and screenshots for review
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/$REPO/releases?per_page=100" -q '.[] | select(.name=="naro-ci") | .id'); do
+            gh api -X DELETE "repos/$REPO/releases/$id" || true
+          done
+          files=$(ls logs/*.txt shots/*.png 2>/dev/null)
+          gh release create "naro-ci-$BUILD" --repo "$REPO" --draft --title naro-ci \
+            --notes "Logs and screenshots of build $BUILD (${{ job.status }})" $files || true

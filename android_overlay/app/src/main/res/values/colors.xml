@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="naro_icon_background">#080808</color>
+    <color name="naro_splash_background">#FFFFFF</color>
+    <color name="naro_splash_mark">#111111</color>
+</resources>
