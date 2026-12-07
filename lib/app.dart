@@ -30,7 +30,12 @@ class PortfolioApp extends StatelessWidget {
       ),
       builder: (context, child) {
         Quality.instance.decide(View.of(context));
-        return DefaultTextStyle(style: TextStyles.body, child: child ?? const SizedBox.shrink());
+        // Follow the phone's text size, within what the layouts hold.
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.2)),
+          child: DefaultTextStyle(style: TextStyles.body, child: child ?? const SizedBox.shrink()),
+        );
       },
       home: home ?? const OnboardingScreen(),
     );

@@ -117,11 +117,11 @@ void main() {
     await gesture.moveTo(const Offset(184, 380));
     await _frames(tester, 6);
     await gesture.up();
-    await _frames(tester, 30);
+    await _frames(tester, 24);
     await _shot('04_dock');
-    await _frames(tester, 26);
+    await _frames(tester, 24);
     await _shot('04b_burst');
-    await _frames(tester, 130);
+    await _frames(tester, 140);
     await _shot('05_hello');
 
     await tester.tap(find.text('See the work'));

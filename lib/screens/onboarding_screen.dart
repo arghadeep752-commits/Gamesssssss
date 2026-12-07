@@ -272,14 +272,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
 
     if (_nudgeClock < 0.45) _nudgeClock += dt;
 
+    // Arrive as soon as the glass is visibly in place, like the reel: the
+    // name and the marbles come while the last few pixels settle.
+    if (!down && _stage != _goal && (_pos - target).distance < 8 && _hold < 0.2) {
+      _stage = _goal;
+      _arrived();
+    }
     final settled = !down && _hold == 0 && (_pos - target).distance < 0.25 && _vel.distance < 4;
     if (settled) {
       _pos = target;
       _vel = Offset.zero;
-      if (_stage != _goal) {
-        _stage = _goal;
-        _arrived();
-      }
     }
     return !settled || _nudgeClock < 0.45;
   }
