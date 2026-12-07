@@ -27,7 +27,7 @@ class Quality extends ChangeNotifier {
   bool get low => _tier == Tier.low;
 
   /// Device-pixel cap for offscreen images (marbles, lens texture).
-  double imageScale(double dpr) => high ? (dpr > 3 ? 3 : dpr) : (dpr > 1.5 ? 1.5 : dpr);
+  double imageScale(double dpr) => high ? (dpr > 3.0 ? 3.0 : dpr) : (dpr > 2.0 ? 2.0 : dpr);
 
   void decide(ui.FlutterView view) {
     if (_decided) return;

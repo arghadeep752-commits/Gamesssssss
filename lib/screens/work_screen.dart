@@ -264,7 +264,7 @@ class _CoverCard extends StatelessWidget {
         builder: (context) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => onOpen(context),
-          child: Tilt(builder: (context, tilt) => _CardFace(project: project, tilt: tilt)),
+          child: Tilt(builder: (context, tilt) => RepaintBoundary(child: _CardFace(project: project, tilt: tilt))),
         ),
       ),
     );
@@ -382,7 +382,7 @@ class _Counter extends StatelessWidget {
           children: [
             Text('${two(current)} / ${two(total)}', style: TextStyles.meta),
             const Spacer(),
-            Text('Swipe for more', style: TextStyles.meta),
+            const Text('Swipe for more', style: TextStyles.meta),
           ],
         );
       },

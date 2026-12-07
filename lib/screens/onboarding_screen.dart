@@ -193,8 +193,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
     final scale = Quality.instance.imageScale(_dpr);
     final unit = _w / 360;
     final marbles = <Marble>[
-      for (final p in projects)
-        Marble(project: p, radius: unit * (15 + 15 * p.weight), image: MarbleArt.render(p, unit * (15 + 15 * p.weight), scale)),
+      for (final p in projects) _marble(p, unit * (11 + 21 * math.pow(p.weight, 1.5).toDouble()), scale),
     ];
     final world = MarbleWorld(marbles)
       ..bounds = _size
@@ -202,6 +201,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
     setState(() => _world = world);
     if (_stage == Stage.hello && !_burstDone) _startBurst();
   }
+
+  Marble _marble(Project p, double radius, double scale) =>
+      Marble(project: p, radius: radius, image: MarbleArt.render(p, radius, scale));
 
   void _startBurst() {
     final world = _world;
@@ -317,14 +319,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
     final s = _lens;
     s.center = _pos + Offset(0, -_nudge);
     s.radius = _radiusFor(t, hold);
-    s.frost = lerpD(lerpD(1.0, 0.06, smooth(0.0, 0.85, t)), 0.04, hold);
+    s.frost = lerpD(lerpD(1.0, 0.03, smooth(0.0, 0.85, t)), 0.04, hold);
     s.refract = lerpD(lerpD(0.35, 0.9, t), 1.0, hold);
     s.disperse = lerpD(lerpD(0.0, 0.4, t), 1.0, hold);
     final motion = clamp01(speed / 2200);
     s.iri = math.max(motion * (0.35 + 0.65 * (1 - t)), hold * 0.12);
     s.content = hold * smooth(0.0, 0.14, t);
     s.stretch = speed > 1 ? _vel / speed * (clamp01(speed / 4000) * 0.10 * math.max(hold, 0.3)) : Offset.zero;
-    s.shadow = lerpD(lerpD(0.05, 0.06, t), 0.09, hold);
+    s.shadow = lerpD(lerpD(0.05, 0.035, t), 0.09, hold);
     s.background = Palette.pageAt(clamp01(_pos.dy / _h));
     if (notify) s.notify();
 

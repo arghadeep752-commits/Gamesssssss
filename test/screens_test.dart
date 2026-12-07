@@ -117,15 +117,17 @@ void main() {
     await gesture.moveTo(const Offset(184, 380));
     await _frames(tester, 6);
     await gesture.up();
+    await _frames(tester, 30);
+    await _shot('04_dock');
     await _frames(tester, 26);
-    await _shot('04_dock_burst');
-    await _frames(tester, 150);
+    await _shot('04b_burst');
+    await _frames(tester, 130);
     await _shot('05_hello');
 
     await tester.tap(find.text('See the work'));
-    await _frames(tester, 16);
+    await _frames(tester, 5);
     await _shot('06_open_work');
-    await _frames(tester, 40);
+    await _frames(tester, 50);
     await _shot('07_work');
 
     await tester.drag(find.byType(PageView), const Offset(-150, 0));

@@ -310,7 +310,7 @@ class _NextCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Next', style: TextStyles.meta),
+                    const Text('Next', style: TextStyles.meta),
                     const SizedBox(height: 2),
                     Text(project.title, style: TextStyles.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
                   ],

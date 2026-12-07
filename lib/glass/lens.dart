@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter/rendering.dart';
 
 import '../core/quality.dart';
@@ -76,7 +75,7 @@ class LensPainter extends CustomPainter {
   void _paintShadow(Canvas canvas, LensState s) {
     if (s.shadow <= 0.001) return;
     final rect = Rect.fromCircle(center: s.center + Offset(0, s.radius * 0.10), radius: s.radius * 1.12);
-    final c = Palette.shadow;
+    const c = Palette.shadow;
     canvas.drawOval(
       rect,
       Paint()
@@ -195,15 +194,15 @@ class LensPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = r * 0.07
-          ..shader = SweepGradient(
-            colors: const [
+          ..shader = const SweepGradient(
+            colors: [
               Color(0xFF7FA6FF),
               Color(0xFFB98CFF),
               Color(0xFFFF9EC7),
               Color(0xFF8CF0D2),
               Color(0xFF7FA6FF),
             ],
-            transform: const GradientRotation(math.pi / 2),
+            transform: GradientRotation(math.pi / 2),
           ).createShader(rect)
           ..color = Color.fromRGBO(0, 0, 0, clamp01(s.iri * 0.45)),
       );

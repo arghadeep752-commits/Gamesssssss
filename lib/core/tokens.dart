@@ -13,7 +13,6 @@
 //   Signature: the lens ring. It is the dome you swipe, the marker above his
 //              name, and the opening every project page arrives through.
 import 'package:flutter/animation.dart';
-import 'package:flutter/painting.dart';
 
 abstract final class Palette {
   // Surfaces: one warm ramp. The page carries a small tone shift from top to
