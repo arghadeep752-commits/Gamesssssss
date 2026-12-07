@@ -1,0 +1,31 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+*.iml
+.idea/
+.vscode/
+.DS_Store
+
+# Platform folders are generated in CI by `flutter create` and patched by
+# tool/ci/patch_android.py; only the overlay in android_overlay/ is committed.
+/android/
+/ios/
+/linux/
+/macos/
+/windows/
+/web/
+
+# Secrets never belong in git
+key.properties
+*.jks
+
+# Build outputs
+*.apk
+*.aab
+__pycache__/

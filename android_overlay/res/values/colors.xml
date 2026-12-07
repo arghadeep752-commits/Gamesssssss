@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The page colour, so the splash and the first Flutter frame match. -->
+    <color name="page">#F3DCD1</color>
+    <color name="icon_background">#F4E2D8</color>
+</resources>
