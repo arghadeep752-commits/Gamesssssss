@@ -1,0 +1,49 @@
+12-12 19:22:58.742   498   553 I PackageDexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/~~zpHcCDDF_N0fUAZejz6Mgg==/app.cloudpc.windows-R0AZXh-k8Q-8AZc03ySB7Q==/base.apk pkg=app.cloudpc.windows isa=x86_64 dexoptFlags=boot_complete,profile_guided,public,enable_hidden_api_checks targetFilter=speed-profile oatDir=/data/app/~~zpHcCDDF_N0fUAZejz6Mgg==/app.cloudpc.windows-R0AZXh-k8Q-8AZc03ySB7Q==/oat classLoaderContext=PCL[]{}
+12-12 19:22:58.744   437   443 V installd: DexInv: --- BEGIN '/data/app/~~zpHcCDDF_N0fUAZejz6Mgg==/app.cloudpc.windows-R0AZXh-k8Q-8AZc03ySB7Q==/base.apk' ---
+12-12 19:22:59.669  2915  2915 I dex2oat32: /apex/com.android.art/bin/dex2oat32 --input-vdex-fd=-1 --output-vdex-fd=9 --updatable-bcp-packages-file=/system/etc/updatable-bcp-packages.txt --resolve-startup-const-strings=true --max-image-block-size=524288 --compiler-filter=speed-profile --classpath-dir=/data/app/~~zpHcCDDF_N0fUAZejz6Mgg==/app.cloudpc.windows-R0AZXh-k8Q-8AZc03ySB7Q== --class-loader-context=PCL[]{} --generate-mini-debug-info --compact-dex-level=none --compilation-reason=install
+12-12 19:23:01.136   437   443 V installd: DexInv: --- END '/data/app/~~zpHcCDDF_N0fUAZejz6Mgg==/app.cloudpc.windows-R0AZXh-k8Q-8AZc03ySB7Q==/base.apk' (success) ---
+12-12 19:23:01.370  1793  1793 I MediaProvider: Invalidating LocalCallingIdentity cache for package app.cloudpc.windows. Reason: package android.intent.action.PACKAGE_ADDED
+12-12 19:23:01.374  1518  1518 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.cloudpc.windows flg=0x4000010 (has extras) }
+12-12 19:23:01.380   693   693 D AvrcpMediaPlayerList: Name of package changed: app.cloudpc.windows
+12-12 19:23:02.000   498  2317 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.cloudpc.windows/.MainActivity} from uid 2000
+12-12 19:23:02.087   498   538 I ActivityManager: Start proc 3264:app.cloudpc.windows/u0a167 for pre-top-activity {app.cloudpc.windows/app.cloudpc.windows.MainActivity}
+12-12 19:23:02.095  3264  3264 W cloudpc.window: Unexpected CPU variant for X86 using defaults: x86_64
+12-12 19:23:02.211  3264  3264 I cloudpc.window: The ClassLoaderContext is a special shared library.
+12-12 19:23:02.213  3264  3264 I cloudpc.window: The ClassLoaderContext is a special shared library.
+12-12 19:23:02.273  3264  3264 I TetheringManager: registerTetheringEventCallback:app.cloudpc.windows
+12-12 19:23:02.329  1165  1980 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.cloudpc.windows flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-12 19:23:02.356  3264  3264 E chromium: [ERROR:filesystem_posix.cc(62)] mkdir /data/user/0/app.cloudpc.windows/cache/WebView/Crashpad: No such file or directory (2)
+12-12 19:23:02.384   498   538 I ActivityManager: Start proc 3313:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.cloudpc.windows/org.chromium.content.app.SandboxedProcessService0:0}
+12-12 19:23:02.408  1165  3232 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.cloudpc.windows flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-12 19:23:02.514   498  2893 D ConnectivityService: requestNetwork for uid/pid:10167/3264 NetworkRequest [ TRACK_DEFAULT id=28, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10167 AdministratorUids: [] RequestorUid: 10167 RequestorPackageName: app.cloudpc.windows] ]
+12-12 19:23:02.515  1056  1056 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=28, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10167 AdministratorUids: [] RequestorUid: 10167 RequestorPackageName: app.cloudpc.windows] ] with score 60 and providerId 3
+12-12 19:23:02.516   498   643 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=28, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10167 AdministratorUids: [] RequestorUid: 10167 RequestorPackageName: app.cloudpc.windows] ] with score 60 and providerId 3
+12-12 19:23:02.516   498   643 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=28, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10167 AdministratorUids: [] RequestorUid: 10167 RequestorPackageName: app.cloudpc.windows] ] with score 60 and providerId 3
+12-12 19:23:02.550   498  2316 D ConnectivityService: requestNetwork for uid/pid:10167/3264 NetworkRequest [ TRACK_DEFAULT id=30, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10167 AdministratorUids: [] RequestorUid: 10167 RequestorPackageName: app.cloudpc.windows] ]
+12-12 19:23:02.552   498   643 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=30, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10167 AdministratorUids: [] RequestorUid: 10167 RequestorPackageName: app.cloudpc.windows] ] with score 60 and providerId 3
+12-12 19:23:02.552   498   643 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=30, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10167 AdministratorUids: [] RequestorUid: 10167 RequestorPackageName: app.cloudpc.windows] ] with score 60 and providerId 3
+12-12 19:23:02.552  1056  1056 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=30, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10167 AdministratorUids: [] RequestorUid: 10167 RequestorPackageName: app.cloudpc.windows] ] with score 60 and providerId 3
+12-12 19:23:02.784  1438  3340 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.cloudpc.windows flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
+12-12 19:23:02.794  1438  3338 I FontsPackageChangeOp: Package app.cloudpc.windows has no metadata
+12-12 19:23:02.804  1438  3340 I ChromeSync: [Persistence,AffiliationManager] One of affiliation or grouping data for android://6UhP8IBN0g4OYiv50h9lViHxJ_xXr1YESBtfFc2KhzAQx8NOz2q7tRI9SMOACMXEgm5CjL9YD6--yJ__rSdF6w==@app.cloudpc.windows/ was not found. Marking affiliation data as stale...
+12-12 19:23:03.294  1165  2114 I anhw    : Scheduling Phenotype for a PhenotypeSyncImmediately(6, org.chromium.net.cronet) one off with window [1, 2] in seconds [CONTEXT service_id=51 ]
+12-12 19:23:03.641   498   825 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.cloudpc.windows flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
+12-12 19:23:03.641   498   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.cloudpc.windows flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-12 19:23:03.641   498   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.cloudpc.windows flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-12 19:23:03.641   498   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.cloudpc.windows flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-12 19:23:03.641   498   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.cloudpc.windows flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-12 19:23:03.641   498   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.cloudpc.windows flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
+12-12 19:23:08.640   498   536 D ArtManagerInternalImpl: /data/misc/iorapd/app.cloudpc.windows/4/app.cloudpc.windows.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-12 19:23:08.641   498   536 I ActivityTaskManager: Displayed app.cloudpc.windows/.MainActivity: +819ms
+12-12 19:23:09.766   439  3255 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/app.cloudpc.windows/4/app.cloudpc.windows.MainActivity/raw_traces/1797103389115510342.perfetto_trace.pb
+12-12 19:23:12.659   498   538 I ActivityManager: Start proc 4376:com.android.chrome/u0a131 for service {com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabsConnectionService}
+12-12 19:23:18.647  5112  5112 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-12 19:23:18.665  5112  5112 I AndroidRuntime: Using default boot image
+12-12 19:23:18.665  5112  5112 I AndroidRuntime: Leaving lock profiling enabled
+12-12 19:23:18.875  5112  5112 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-12 19:23:18.883  5112  5112 D AndroidRuntime: Shutting down VM
+12-12 19:23:21.420  5300  5300 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-12 19:23:21.423  5300  5300 I AndroidRuntime: Using default boot image
+12-12 19:23:21.423  5300  5300 I AndroidRuntime: Leaving lock profiling enabled
+12-12 19:23:21.555  5300  5300 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-12 19:23:22.695  5300  5300 D AndroidRuntime: Shutting down VM
