@@ -183,7 +183,8 @@ async function pollStatus() {
     renderOffline(e);
   }
   const hidden = document.visibilityState === 'hidden';
-  const every = hidden ? 20000 : (mode === 'desktop' ? Math.max(profile.poll, 5000) : profile.poll);
+  const starting = status && ['starting', 'preparing', 'booting'].includes(status.phase);
+  const every = hidden ? 20000 : starting ? 1500 : (mode === 'desktop' ? Math.max(profile.poll, 5000) : profile.poll);
   statusTimer = setTimeout(pollStatus, every);
 }
 
@@ -256,6 +257,8 @@ function renderStatus(s) {
 
   const running = s.windows && s.windows.running;
   $('btn-watch').hidden = !running || s.phase === 'ready';
+  $('btn-watch').textContent = s.phase === 'setup' ? 'Use Windows now (Unity keeps installing)' : 'Watch the screen';
+  $('btn-watch').classList.toggle('primary', s.phase === 'setup');
   $('btn-open').hidden = s.phase !== 'ready';
 
   // Busy pill on the desktop while setup still runs or the agent is busy.
@@ -285,7 +288,10 @@ function onStatus(s) {
     appCall('onPhase', s.phase, s.title || '');
     if (s.phase === 'ready' && was && was !== 'ready') toast('Your PC is ready');
   }
-  if (s.phase === 'ready' && mode === 'setup' && !userLeftDesktop) showDesktop();
+  // An installed PC that is starting: show Windows right away (it boots in front of you).
+  const installed = s.windows && s.windows.installed && s.windows.running;
+  const setupDone = s.setup && (s.setup.state === 'done' || s.setup.state === 'error');
+  if (mode === 'setup' && !userLeftDesktop && (s.phase === 'ready' || (s.phase === 'booting' && installed && setupDone))) showDesktop();
   if (s.agent && s.agent.alive) onAgentAlive(s.agent);
 }
 

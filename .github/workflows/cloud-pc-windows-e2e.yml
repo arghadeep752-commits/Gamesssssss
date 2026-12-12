@@ -11,7 +11,7 @@ on:
     branches: [cloud-pc-windows]
     paths:
       - 'cloudpc/oem/**'
-      - '.devcontainer/**'
+      - '.devcontainer/compose.yml'
 
 permissions:
   contents: write

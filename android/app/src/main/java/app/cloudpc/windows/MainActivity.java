@@ -131,7 +131,17 @@ public class MainActivity extends Activity {
         createChannel();
         watchNetwork();
         ui.postDelayed(cookieSaver, 5000);
-        if (!restore(savedInstanceState)) web.loadUrl(HOME);
+        if (!restore(savedInstanceState)) {
+            web.loadUrl(HOME);
+            autoStart();
+        }
+    }
+
+    /** Opening the app starts the PC right away (it can be turned off on the home screen). */
+    void autoStart() {
+        String name = prefs.getString("codespace", "");
+        if (!prefs.getBoolean("autoStart", true) || name.isEmpty() || !signedIn()) return;
+        startCodespace(name, "https://" + name + ".github.dev/");
     }
 
     int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -915,6 +925,7 @@ public class MainActivity extends Activity {
                 o.put("version", BuildConfig.VERSION_NAME);
                 o.put("repo", repo());
                 o.put("branch", branch());
+                o.put("autoStart", prefs.getBoolean("autoStart", true));
             } catch (Exception ignored) { }
             return o.toString();
         }
@@ -942,6 +953,9 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void forgetPc() { if (ok()) ui.post(MainActivity.this::forgetPc); }
+
+        @JavascriptInterface
+        public void setAutoStart(boolean on) { if (ok()) prefs.edit().putBoolean("autoStart", on).apply(); }
 
         @JavascriptInterface
         public void signOutGithub() {

@@ -45,6 +45,9 @@
   .note { color:var(--muted); font-size:12.5px; line-height:1.5; margin:0; }
   .warn { color:#fde68a; }
   h2 { font-size:14px; margin:0 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
+  .auto { display:flex; align-items:center; gap:10px; margin-top:14px; color:#c9d5ee; font-size:13.5px; }
+  .auto[hidden] { display:none; }
+  .auto input { width:20px; height:20px; accent-color:#3b82f6; flex:none; }
   .lite *, .lite { animation:none !important; box-shadow:none !important; }
   /* Older WebViews without flex gap */
   .no-gap main > * + * { margin-top:16px; }
@@ -67,6 +70,7 @@
     <ol id="steps" class="steps" hidden></ol>
     <button id="main" class="btn" type="button">Start my Cloud PC</button>
     <button id="second" class="btn ghost" type="button" hidden></button>
+    <label class="auto"><input type="checkbox" id="auto"> Start my PC as soon as I open the app (fastest)</label>
   </section>
 
   <section>
@@ -179,6 +183,8 @@
       main.textContent = 'Start my Cloud PC';
       main.onclick = function () { call('startPc'); };
     }
+    $('auto').checked = st.autoStart !== false;
+    $('auto').parentNode.hidden = !st.codespace;
     $('forget').hidden = !st.codespace;
     $('signout').hidden = !st.signedIn;
     $('foot').textContent = 'Cloud PC Windows ' + (st.version || '') + (st.codespace ? ' · ' + st.codespace : '');
@@ -225,6 +231,7 @@
     });
   });
 
+  $('auto').addEventListener('change', function (e) { call('setAutoStart', e.target.checked); });
   window.homeRefresh = function () { render(); renderDevice(); };
   window.homeBack = function () { return 'exit'; };
   render();

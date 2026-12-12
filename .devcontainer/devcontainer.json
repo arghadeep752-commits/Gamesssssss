@@ -19,7 +19,7 @@
   "otherPortsAttributes": {
     "onAutoForward": "ignore"
   },
-  "initializeCommand": "docker system prune --all --force",
+  "initializeCommand": "docker container inspect cloudpc-windows > /dev/null 2>&1 || docker system prune --all --force",
   "postStartCommand": "bash /workspaces/cloudpc/cloudpc/start.sh",
   "postAttachCommand": "bash /workspaces/cloudpc/cloudpc/console.sh",
   "customizations": {
