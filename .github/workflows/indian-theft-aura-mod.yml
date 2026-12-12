@@ -13,23 +13,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Read release settings
+        run: cat release/release.env >> "$GITHUB_ENV"
       - name: Join and verify the APK
         run: |
-          cat release/IndianTheftAuraSimulator_1.17_mod.apk.part0 release/IndianTheftAuraSimulator_1.17_mod.apk.part1 > IndianTheftAuraSimulator_1.17_mod.apk
+          cat $(ls release/IndianTheftAuraSimulator_1.17_mod.apk.part* | sort -V) > "$ASSET"
           sha256sum -c release/SHA256SUMS
-          ls -l IndianTheftAuraSimulator_1.17_mod.apk
+          ls -l "$ASSET"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: indian-theft-aura-mod-v1.17
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" IndianTheftAuraSimulator_1.17_mod.apk --clobber
-            gh release edit "$TAG" --notes-file release/notes.md
+            gh release upload "$TAG" "$ASSET" --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes-file release/notes.md
           else
-            gh release create "$TAG" IndianTheftAuraSimulator_1.17_mod.apk \
-              --target "$GITHUB_SHA" \
-              --title "Indian Theft Aura Simulator 1.17 (mod) - Android APK" \
-              --notes-file release/notes.md
+            gh release create "$TAG" "$ASSET" --target "$GITHUB_SHA" --title "$TITLE" --notes-file release/notes.md
           fi
           gh release view "$TAG" --json url --jq .url
