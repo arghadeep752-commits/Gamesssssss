@@ -28,14 +28,22 @@
   .btn:active { filter:brightness(1.2); }
   .btn.ghost { background:rgba(255,255,255,.08); border:1px solid var(--line); margin-top:10px; font-size:14px; padding:12px; }
   .btn[hidden] { display:none; }
-  .bar { height:6px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; margin-top:14px; }
-  .bar i { display:block; height:100%; width:30%; background:linear-gradient(90deg,#3b82f6,#22d3ee); border-radius:99px; animation:slide 1.6s ease-in-out infinite; }
-  @keyframes slide { 0% { transform:translateX(-100%); } 100% { transform:translateX(340%); } }
+  .barrow { display:flex; align-items:center; gap:10px; margin-top:14px; }
+  .barrow[hidden] { display:none; }
+  .bar { flex:1; height:8px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#3b82f6,#22d3ee); border-radius:99px; transition:width .9s ease; }
+  .timer { font:600 12.5px system-ui,sans-serif; color:var(--muted); min-width:38px; text-align:right; }
+  .live { margin:14px 0 0; padding:10px 12px; border-radius:12px; background:rgba(0,0,0,.25); border:1px solid var(--line); font-size:12.5px; line-height:1.5; color:#b8c6e3; word-break:break-word; }
+  .live[hidden] { display:none; }
+  .live b { color:#e8eefc; }
   .steps { list-style:none; padding:0; margin:14px 0 0; display:flex; flex-direction:column; gap:10px; }
+  .steps[hidden] { display:none; }
   .steps li b { color:#fff; }
   .steps li { display:flex; gap:12px; align-items:flex-start; font-size:14px; line-height:1.4; color:#c9d5ee; }
   .steps .n { width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:12px; background:rgba(59,130,246,.2); color:#bfdbfe; flex:none; }
   .steps li.done .n { background:var(--ok); color:#052e1c; }
+  .steps li.active .n { background:#38bdf8; color:#04121f; }
+  .steps li.active { color:#fff; font-weight:600; }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .fact { padding:12px; border-radius:14px; background:rgba(255,255,255,.04); border:1px solid var(--line); }
   .fact b { display:block; font-size:15px; }
@@ -54,6 +62,7 @@
   .no-gap header .logo, .no-gap .status .dot, .no-gap .steps .n { margin-right:12px; }
   .no-gap .steps li + li { margin-top:10px; }
   .no-gap .links button { margin:0 8px 8px 0; }
+  .no-gap .barrow .bar { margin-right:10px; }
 </style>
 </head>
 <body>
@@ -66,10 +75,12 @@
   <section class="card hero">
     <div class="status"><span id="dot" class="dot"></span><span id="title">Loading…</span></div>
     <p id="text" class="sub"></p>
-    <div id="bar" class="bar" hidden><i></i></div>
+    <div id="barrow" class="barrow" hidden><div class="bar"><i id="barfill"></i></div><span id="timer" class="timer"></span></div>
     <ol id="steps" class="steps" hidden></ol>
+    <div id="live" class="live" hidden></div>
     <button id="main" class="btn" type="button">Start my Cloud PC</button>
     <button id="second" class="btn ghost" type="button" hidden></button>
+    <button id="third" class="btn ghost" type="button" hidden></button>
     <label class="auto"><input type="checkbox" id="auto"> Start my PC as soon as I open the app (fastest)</label>
   </section>
 
@@ -127,12 +138,110 @@
     return m + ':' + (s < 10 ? '0' : '') + s;
   }
 
+  function esc(t) {
+    return String(t || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+  }
+
+  // ---- starting: real steps, a bar that moves on every phone, and what GitHub says right now
+  var START_STEPS = ['Ask GitHub to switch your PC on', 'GitHub starts your PC', 'The Cloud PC service starts', 'Connect to your PC'];
+  var BASE = [2, 10, 58, 86], SPAN = [8, 46, 26, 12], TAU = [4, 70, 45, 12];
+  var stage = -1, stageAt = 0, shown = 0, lastElapsed = -1;
+  var BUSY = /(opening remote|connecting|reconnect|starting|setting up|building|creating|resuming|waiting|preparing|provisioning)/;
+
+  function stageOf() {
+    var x = ((st.ghText || '') + ' ' + (st.ghTitle || '')).toLowerCase();
+    if (st.probeWhere === 'portal' && (st.probeCode === 200 || st.probeCode === 0)) return 3;
+    if (st.probeWhere === 'portal' && st.probeCode >= 500) return 2;
+    if (st.ghWb && /codespaces/.test(x) && !BUSY.test(x)) return 2;
+    if (st.ghText || st.ghTitle) return 1;
+    return (st.elapsed || 0) > 4 ? 1 : 0;
+  }
+
+  function live(lines) {
+    var box = $('live');
+    box.innerHTML = lines.join('<br>');
+    box.hidden = !lines.length;
+  }
+
+  function liveLines() {
+    var e = st.elapsed || 0;
+    var lines = ['<b>GitHub:</b> ' + esc(st.ghText || st.ghTitle || (e < 6 ? 'opening your codespace…' : 'loading its page…'))];
+    if (st.probeNote) lines.push('<b>Your PC:</b> ' + esc(st.probeNote));
+    return lines;
+  }
+
+  function renderStarting(dot, title, text, main, second, third) {
+    var e = st.elapsed || 0;
+    if (e < lastElapsed) { stage = -1; shown = 0; }
+    lastElapsed = e;
+    var now = Date.now();
+    var s = stageOf();
+    if (s > stage) { stage = s; stageAt = now; }
+    var t = (now - stageAt) / 1000;
+    shown = Math.max(shown, BASE[stage] + SPAN[stage] * (1 - Math.exp(-t / TAU[stage])));
+
+    second.hidden = false;
+    second.textContent = 'Show what GitHub is doing';
+    second.onclick = function () { call('showGithub'); };
+    third.hidden = false;
+    third.textContent = 'Cancel';
+    third.onclick = function () { call('cancelStart'); };
+
+    if (st.problem === 'recovery') {
+      dot.className = 'dot';
+      title.textContent = 'GitHub could not start Windows here';
+      text.textContent = 'GitHub opened this codespace in "recovery mode" (its setup failed), so Windows cannot run in it. A new Cloud PC fixes this; you can delete the old one in My codespaces.';
+      main.textContent = 'Make a new Cloud PC';
+      main.onclick = function () { call('createNewPc'); };
+      live(liveLines());
+      return;
+    }
+    if (st.problem === 'limit') {
+      dot.className = 'dot';
+      title.textContent = 'GitHub says a limit was reached';
+      text.textContent = 'Your PC cannot start right now; GitHub\'s message is below. Free hours come back at the start of each month.';
+      main.textContent = 'See my free hours';
+      main.onclick = function () { call('openGithub', '/settings/billing/usage'); };
+      live(liveLines());
+      return;
+    }
+
+    dot.className = 'dot busy';
+    title.textContent = 'Starting your Cloud PC…';
+    var msgs = [
+      'Telling GitHub to switch your PC on.',
+      st.firstTime ? 'The first time, GitHub builds your PC: about 3–6 minutes. Later starts take 1–2 minutes.' : 'This usually takes 1–2 minutes.',
+      'Your PC is on. The Cloud PC service starts in a few seconds.',
+      'Opening your PC…'
+    ];
+    var msg = msgs[stage];
+    if (stage === 1 && t > (st.firstTime ? 480 : 240)) msg = 'GitHub is taking longer than usual. Tap "Show what GitHub is doing" to see its screen.';
+    if (stage === 2 && t > 150) msg = 'Your PC is on, but the Cloud PC service has not answered yet. Tap "Show what GitHub is doing" to see your PC\'s screen.';
+    if (stage === 3 && t > 60) msg = 'Still connecting. If it stays here, tap "Open my PC now".';
+    if (st.problem === 'offline') msg = 'GitHub says this phone is offline. The app keeps trying.';
+    if (st.note) msg += ' ' + st.note;
+    text.textContent = msg;
+
+    $('barrow').hidden = false;
+    $('barfill').style.width = Math.min(99, shown).toFixed(1) + '%';
+    $('timer').textContent = fmt(e);
+    showSteps(START_STEPS, stage, stage);
+    live(liveLines());
+
+    var stuck = (stage >= 2 && t > 60) || e > 300 || (st.probeGithub || 0) >= 3;
+    main.hidden = !stuck;
+    main.textContent = 'Open my PC now';
+    main.onclick = function () { call('connectNow'); };
+  }
+
   function render() {
     try { st = JSON.parse(call('getState') || '{}'); } catch (e) { st = {}; }
-    var dot = $('dot'), title = $('title'), text = $('text'), main = $('main'), second = $('second');
-    $('bar').hidden = true;
+    var dot = $('dot'), title = $('title'), text = $('text'), main = $('main'), second = $('second'), third = $('third');
+    $('barrow').hidden = true;
+    $('live').hidden = true;
     $('steps').hidden = true;
     second.hidden = true;
+    third.hidden = true;
     main.hidden = false;
     dot.className = 'dot';
     var recent = st.portalOk && (Date.now() - st.portalOk) < 25 * 60 * 1000;
@@ -155,22 +264,7 @@
       main.textContent = 'Create a new Cloud PC';
       main.onclick = function () { call('createNewPc'); };
     } else if (st.state === 'starting') {
-      dot.className = 'dot busy';
-      title.textContent = 'Starting your Cloud PC…';
-      var e = st.elapsed || 0;
-      var msg = e < 60 ? 'Waking up your codespace.' : e < 180 ? 'Your codespace is starting. This usually takes 1–3 minutes.' : 'Still starting. The very first start also downloads Windows, so it can take a few more minutes.';
-      text.textContent = msg + ' (' + fmt(e) + ')';
-      if (st.note) text.textContent += ' ' + st.note;
-      $('bar').hidden = false;
-      main.hidden = true;
-      second.hidden = false;
-      if (e > 300) {
-        second.textContent = 'Open the codespace page';
-        second.onclick = function () { call('openCodespacePage'); };
-      } else {
-        second.textContent = 'Cancel';
-        second.onclick = function () { call('cancelStart'); };
-      }
+      renderStarting(dot, title, text, main, second, third);
     } else if (recent) {
       dot.className = 'dot on';
       title.textContent = 'Your Cloud PC is on';
@@ -190,12 +284,13 @@
     $('foot').textContent = 'Cloud PC Windows ' + (st.version || '') + (st.codespace ? ' · ' + st.codespace : '');
   }
 
-  function showSteps(items, done) {
+  function showSteps(items, done, active) {
     var ol = $('steps');
     ol.innerHTML = '';
     items.forEach(function (t, i) {
       var li = document.createElement('li');
       if (i < done) li.className = 'done';
+      else if (i === active) li.className = 'active';
       li.innerHTML = '<span class="n">' + (i < done ? '✓' : (i + 1)) + '</span><span>' + t + '</span>';
       ol.appendChild(li);
     });

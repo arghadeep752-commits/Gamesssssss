@@ -18,6 +18,8 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.Rect;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -32,6 +34,7 @@ import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.util.DisplayMetrics;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
@@ -46,16 +49,20 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.net.URLEncoder;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -96,6 +103,23 @@ public class MainActivity extends Activity {
     volatile int probes = 0;
     volatile String lastPhase = "";
 
+    // What the start looks like right now, shown live on the home screen.
+    volatile String ghTitle = "";        // GitHub's page (the hidden codespace page)
+    volatile String ghText = "";
+    volatile boolean ghWorkbench = false;
+    volatile String problem = "";        // recovery | limit | offline
+    volatile String probeNote = "";      // what the PC's port answered
+    volatile String probeWhere = "";     // portal | github
+    volatile int probeCode = 0;
+    volatile int probeHttp = 0;
+    volatile boolean probeFailed = false;
+    volatile boolean probeBusy = false;
+    volatile long probeAt = 0;
+    volatile long probeNextAt = 0;
+    volatile int probeGithub = 0;
+    volatile boolean bgShown = false;
+    TextView backPill;
+
     boolean desktopMode = false;
     boolean foreground = false;
     int lastInset = -1;
@@ -104,6 +128,7 @@ public class MainActivity extends Activity {
     ConnectivityManager.NetworkCallback netCallback;
 
     final Runnable probeTask = this::probePortal;
+    final Runnable bgWatch = this::watchBg;
 
     // ------------------------------------------------------------------ lifecycle
     @Override
@@ -255,6 +280,10 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (bgShown) {
+            showBg(false);
+            return;
+        }
         if (web == null) {
             super.onBackPressed();
             return;
@@ -354,6 +383,13 @@ public class MainActivity extends Activity {
         @Override
         public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
             setUrl(view, url);
+            if (view == probe && "starting".equals(state)) {
+                // Also GitHub's own redirects: wait for them, never interrupt.
+                probeBusy = true;
+                probeAt = SystemClock.elapsedRealtime();
+                probeHttp = 0;
+                probeFailed = false;
+            }
             if (view == web && url != null) {
                 Uri u = Uri.parse(url);
                 String host = u.getHost();
@@ -370,6 +406,7 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView view, String url) {
             setUrl(view, url);
+            if (view == probe && url != null && probeBusy) probeFinished(view, url);
             if (view == web) {
                 loadBar.setVisibility(View.GONE);
                 if (isGithubFlow(url) || HOME.equals(url)) rememberFlow(url);
@@ -403,7 +440,17 @@ public class MainActivity extends Activity {
         }
 
         @Override
+        public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+            if (view == probe && request.isForMainFrame() && response != null) probeHttp = response.getStatusCode();
+        }
+
+        @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            if (view == probe && request.isForMainFrame()) {
+                probeFailed = true;
+                CharSequence d = error == null ? null : error.getDescription();
+                probeEnded("", "not reachable yet" + (d == null ? "" : " (" + d + ")"), -1);
+            }
             if (view == web && request.isForMainFrame() && isPortal(request.getUrl().toString())) {
                 // The codespace stopped (or is not reachable): wake it up again.
                 note = "Your PC was not reachable, starting it again";
@@ -573,6 +620,16 @@ public class MainActivity extends Activity {
         state = "starting";
         startingSince = SystemClock.elapsedRealtime();
         probes = 0;
+        probeBusy = false;
+        probeNextAt = 0;
+        probeNote = "";
+        probeWhere = "";
+        probeCode = 0;
+        probeGithub = 0;
+        ghTitle = "";
+        ghText = "";
+        ghWorkbench = false;
+        problem = "";
         setDesktopMode(false);
         ensureBg().loadUrl(url);
         if (!webUrl.startsWith(HOME)) web.loadUrl(HOME);
@@ -581,21 +638,170 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(probeTask);
         // If the PC is already on, the portal answers at once: no need to wait.
         ui.postDelayed(probeTask, 300);
+        ui.removeCallbacks(bgWatch);
+        ui.postDelayed(bgWatch, 1500);
     }
 
+    /**
+     * Asks the PC's port whether the Cloud PC portal is up. A load is never cut
+     * short: GitHub's sign-in for the port is a chain of redirects that has to
+     * finish to set its cookie, and on slow mobile data that takes a while.
+     */
     void probePortal() {
         if (!"starting".equals(state)) return;
         String name = prefs.getString("codespace", "");
         if (name.isEmpty()) return;
-        probes++;
-        ensureProbe().loadUrl(portalBase(name) + "probe.html?t=" + System.currentTimeMillis());
         ui.removeCallbacks(probeTask);
-        ui.postDelayed(probeTask, probes < 30 ? 2000 : probes < 90 ? 4000 : 8000);
+        ui.postDelayed(probeTask, 700);
+        long now = SystemClock.elapsedRealtime();
+        if (probeBusy && now - probeAt < 30000) return;
+        if (!probeBusy && now < probeNextAt) return;
+        probes++;
+        probeBusy = true;
+        probeAt = now;
+        probeHttp = 0;
+        probeFailed = false;
+        ensureProbe().loadUrl(portalBase(name) + "probe.html?t=" + System.currentTimeMillis());
+    }
+
+    void probeEnded(String where, String what, int code) {
+        probeBusy = false;
+        long since = SystemClock.elapsedRealtime() - startingSince;
+        long wait = since < 120000 ? 1500 : since < 600000 ? 3000 : 6000;
+        // On a GitHub page the sign-in may still move on by itself: give it time.
+        if ("github".equals(where)) wait = Math.max(wait, 6000);
+        probeNextAt = SystemClock.elapsedRealtime() + wait;
+        if (where != null) probeWhere = where;
+        if (what != null) probeNote = what;
+        probeCode = code;
+        probeGithub = "github".equals(where) ? probeGithub + 1 : 0;
+    }
+
+    void probeFinished(WebView view, String url) {
+        if (probeFailed) return;
+        Uri u = Uri.parse(url);
+        String host = u.getHost() == null ? "" : u.getHost();
+        String path = u.getPath() == null ? "" : u.getPath();
+        int code = probeHttp;
+        if (PORTAL_HOST.matcher(host).matches()) {
+            String title = view.getTitle() == null ? "" : view.getTitle();
+            if (code >= 500) {
+                probeEnded("portal", "your PC is on, its Cloud PC service is not answering yet (" + code + ")", code);
+            } else if (code == 404) {
+                probeEnded("portal", "your PC's port is not open yet (404)", code);
+            } else if (code >= 400) {
+                probeEnded("portal", "GitHub did not let the app in yet (" + code + ")", code);
+            } else if (path.startsWith("/probe.html") && "Cloud PC".equals(title)) {
+                probeEnded("portal", "connected, opening your PC", 200);
+            } else if (path.startsWith("/probe.html")) {
+                probeEnded("portal", "GitHub shows: " + clip(title, 80), code);
+            } else {
+                // Back from GitHub's sign-in on another page: ask again right away.
+                probeEnded("portal", "signed in to your PC", code);
+                probeNextAt = 0;
+            }
+        } else if (host.equals("github.com") || host.endsWith(".github.com") || host.equals("github.dev") || host.endsWith(".github.dev")) {
+            String title = view.getTitle() == null ? "" : view.getTitle();
+            probeEnded("github", "GitHub is checking it's you" + (title.isEmpty() ? "" : ": " + clip(title, 60)), code);
+        } else {
+            probeEnded("", host, code);
+        }
+    }
+
+    static String clip(String s, int max) {
+        if (s == null) return "";
+        s = s.replaceAll("\\s+", " ").trim();
+        return s.length() <= max ? s : s.substring(0, max - 1) + "…";
+    }
+
+    /** Reads what GitHub's codespace page shows (it is hidden behind the home screen). */
+    static final String BG_JS =
+            "(function(){try{"
+            + "var c=function(s){return (s||'').replace(/\\s+/g,' ').trim()};"
+            + "var pick=function(q){var o=[],e=document.querySelectorAll(q);for(var i=0;i<e.length&&i<4;i++){var t=c(e[i].innerText);if(t)o.push(t)}return o.join(' | ')};"
+            + "var wb=!!document.querySelector('.monaco-workbench');var p=[];"
+            + "var d=pick('.monaco-dialog-box');if(d)p.push(d);"
+            + "var n=pick('.notification-toast');if(n)p.push(n);"
+            + "var clicked='';"
+            + "if(wb){var sb=pick('.part.statusbar');if(sb)p.push(sb)}"
+            + "else{p.push(c(document.body?document.body.innerText:'').slice(0,320));"
+            // A stopped codespace may show a button to start it: press it for the user.
+            + "var b=document.querySelectorAll('button,a[role=button],input[type=submit]');"
+            + "for(var j=0;j<b.length;j++){var bt=c(b[j].innerText||b[j].value);"
+            + "if(/^(re)?start( this)?( codespace)?$|^resume( codespace)?$/i.test(bt)&&!b[j].disabled){"
+            + "var last=+(window.__cpcClick||0);if(Date.now()-last>15000){window.__cpcClick=Date.now();b[j].click();clicked=bt}break}}}"
+            + "return JSON.stringify({t:document.title||'',x:p.join(' | ').slice(0,500),wb:wb,k:clicked});"
+            + "}catch(e){return JSON.stringify({t:'',x:'',wb:false,k:''})}})()";
+
+    void watchBg() {
+        if (!"starting".equals(state) || bg == null) return;
+        try {
+            bg.evaluateJavascript(BG_JS, this::onBgStatus);
+        } catch (Exception ignored) { }
+        ui.removeCallbacks(bgWatch);
+        ui.postDelayed(bgWatch, 2000);
+    }
+
+    void onBgStatus(String v) {
+        if (v == null || "null".equals(v)) return;
+        try {
+            JSONObject o = new JSONObject(new JSONArray("[" + v + "]").getString(0));
+            ghTitle = clip(o.optString("t", ""), 160);
+            ghText = clip(o.optString("x", ""), 400);
+            ghWorkbench = o.optBoolean("wb", false);
+            String k = o.optString("k", "");
+            if (!k.isEmpty()) ghText = "(the app pressed \"" + k + "\") " + ghText;
+            String low = (ghTitle + " " + ghText).toLowerCase(Locale.ROOT);
+            if (low.contains("recovery mode")) problem = "recovery";
+            else if (low.contains("usage limit") || low.contains("spending limit") || low.contains("limit reached")
+                    || low.contains("limit has been reached") || low.contains("used all") || low.contains("exceeded")) problem = "limit";
+            else if (low.contains("you are offline") || low.contains("you're offline") || low.contains("no internet")) problem = "offline";
+            else problem = "";
+        } catch (Exception ignored) { }
+    }
+
+    /** Shows the real GitHub page (the codespace starting, or VS Code) instead of the home screen. */
+    void showBg(boolean on) {
+        if (on && bg == null) {
+            String name = prefs.getString("codespace", "");
+            if (name.isEmpty()) return;
+            ensureBg().loadUrl("https://" + name + ".github.dev/");
+        }
+        bgShown = on;
+        if (web != null) web.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
+        if (on) {
+            if (backPill == null) {
+                backPill = new TextView(this);
+                backPill.setText("\u2039  Back to Cloud PC");
+                backPill.setTextColor(Color.WHITE);
+                backPill.setTextSize(15);
+                backPill.setTypeface(Typeface.DEFAULT_BOLD);
+                backPill.setPadding(dp(20), dp(11), dp(20), dp(11));
+                GradientDrawable pill = new GradientDrawable();
+                pill.setColor(Color.parseColor("#1D4ED8"));
+                pill.setCornerRadius(dp(24));
+                backPill.setBackground(pill);
+                backPill.setElevation(dp(8));
+                backPill.setOnClickListener(x -> showBg(false));
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+                lp.bottomMargin = dp(40);
+                root.addView(backPill, lp);
+            }
+            backPill.setVisibility(View.VISIBLE);
+            backPill.bringToFront();
+        } else {
+            if (backPill != null) backPill.setVisibility(View.GONE);
+            if (web != null) web.evaluateJavascript("window.homeRefresh && homeRefresh()", null);
+        }
     }
 
     void onPortalReady() {
         if (!"starting".equals(state) && !"portal".equals(state)) return;
+        boolean wasStarting = "starting".equals(state);
         ui.removeCallbacks(probeTask);
+        ui.removeCallbacks(bgWatch);
+        if (wasStarting && !foreground) notifyReady("Your Cloud PC is on", "Tap to open Windows.");
         destroyView(probe);
         probe = null;
         prefs.edit().putLong("portalOk", System.currentTimeMillis()).apply();
@@ -616,6 +822,7 @@ public class MainActivity extends Activity {
         }
         state = "portal";
         note = "";
+        if (bgShown) showBg(false);
         rememberFlow(null);
         web.loadUrl(portalBase(name));
     }
@@ -628,7 +835,9 @@ public class MainActivity extends Activity {
 
     void forgetPc() {
         prefs.edit().remove("codespace").remove("portalOk").apply();
+        if (bgShown) showBg(false);
         ui.removeCallbacks(probeTask);
+        ui.removeCallbacks(bgWatch);
         state = "idle";
         destroyView(bg);
         bg = null;
@@ -637,7 +846,9 @@ public class MainActivity extends Activity {
     }
 
     void stopStarting() {
+        if (bgShown) showBg(false);
         ui.removeCallbacks(probeTask);
+        ui.removeCallbacks(bgWatch);
         state = "idle";
         destroyView(probe);
         probe = null;
@@ -926,6 +1137,15 @@ public class MainActivity extends Activity {
                 o.put("repo", repo());
                 o.put("branch", branch());
                 o.put("autoStart", prefs.getBoolean("autoStart", true));
+                o.put("ghTitle", ghTitle);
+                o.put("ghText", ghText);
+                o.put("ghWb", ghWorkbench);
+                o.put("problem", problem);
+                o.put("probeNote", probeNote);
+                o.put("probeWhere", probeWhere);
+                o.put("probeCode", probeCode);
+                o.put("probeGithub", probeGithub);
+                o.put("firstTime", prefs.getLong("portalOk", 0) == 0);
             } catch (Exception ignored) { }
             return o.toString();
         }
@@ -976,6 +1196,12 @@ public class MainActivity extends Activity {
             if (!ok() || path == null || !path.startsWith("/")) return;
             ui.post(() -> { setDesktopMode(false); web.loadUrl("https://github.com" + path); });
         }
+
+        @JavascriptInterface
+        public void showGithub() { if (ok()) ui.post(() -> showBg(true)); }
+
+        @JavascriptInterface
+        public void connectNow() { if (ok()) ui.post(MainActivity.this::openPortal); }
 
         @JavascriptInterface
         public void openCodespacePage() {

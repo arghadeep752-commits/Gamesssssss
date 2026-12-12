@@ -35,12 +35,13 @@ import shutil
 import socket
 import socketserver
 import struct
+import subprocess
 import sys
 import threading
 import time
 import urllib.parse
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("CLOUDPC_PORT", "8080"))
@@ -372,12 +373,47 @@ class Status:
 STATUS = Status()
 
 
+def keep_portal_port():
+    """The Windows container sends every port it does not use itself on to
+    Windows, so GitHub's forwarded port 8080 could end up there instead of at
+    this portal. HOST_PORTS=8080 in compose.yml prevents that; this rule does
+    the same for Cloud PCs created before that setting existed."""
+    ipt = shutil.which("iptables")
+    if not ipt or not hasattr(os, "geteuid") or os.geteuid() != 0:
+        return
+
+    def run(*args):
+        return subprocess.run([ipt, "-w", "5", "-t", "nat"] + list(args), capture_output=True, text=True, timeout=20)
+
+    rules = [l for l in run("-S", "PREROUTING").stdout.splitlines() if l.startswith("-A PREROUTING")]
+    if not any("DNAT" in l for l in rules):
+        return  # nothing is sent on to Windows (yet)
+    if "cloudpc-portal" in rules[0]:
+        return
+    if re.search(r"--dport %d( |$).*-j RETURN" % PORT, run("-S", "QEMU_DNAT").stdout):
+        return  # HOST_PORTS already keeps the port
+    for line in rules:
+        if "cloudpc-portal" in line:
+            run("-D", "PREROUTING", *line.split()[2:])
+    done = run("-I", "PREROUTING", "1", "-p", "tcp", "--dport", str(PORT), "-m", "addrtype", "--dst-type", "LOCAL",
+               "-m", "comment", "--comment", "cloudpc-portal", "-j", "RETURN")
+    if done.returncode == 0:
+        console("Kept port %d for the Cloud PC app (Windows gets the other ports)." % PORT)
+
+
 def status_loop():
+    tick = 0
     while True:
         try:
             STATUS.compute()
         except Exception as exc:  # keep the portal alive whatever happens
             console("status error: %r" % (exc,))
+        if tick % 5 == 0:
+            try:
+                keep_portal_port()
+            except Exception:
+                pass
+        tick += 1
         time.sleep(3)
 
 

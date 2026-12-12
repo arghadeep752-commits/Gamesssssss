@@ -13,9 +13,20 @@ os.makedirs(SHOTS, exist_ok=True)
 def status():
     try:
         with urllib.request.urlopen('http://127.0.0.1:8080/api/status', timeout=15) as r:
-            return json.load(r)
+            s = json.load(r)
+            s['_via'] = 'port'
+            return s
     except Exception as e:
-        return {'phase': 'portal-unreachable', 'title': str(e), 'detail': '', 'progress': None}
+        err = str(e)
+    try:  # the published port failed: ask from inside the container
+        out = subprocess.run(['docker', 'exec', 'cloudpc-windows', 'curl', '-s', '--max-time', '10',
+                              'http://127.0.0.1:8080/api/status'], capture_output=True, text=True, timeout=30).stdout
+        s = json.loads(out)
+        s['_via'] = 'inside (published port failed: %s)' % err[:80]
+        return s
+    except Exception:
+        pass
+    return {'phase': 'portal-unreachable', 'title': err, 'detail': '', 'progress': None, '_via': 'none'}
 
 def shot(tag):
     path = os.path.join(SHOTS, '%s-%s.png' % (time.strftime('%H%M%S'), tag))
@@ -30,8 +41,9 @@ timeline = []
 while True:
     s = status()
     mins = (time.time() - start) / 60
-    line = '%6.1f min  %-12s %s - %s%s' % (mins, s.get('phase'), s.get('title'), s.get('detail'),
-                                           '' if s.get('progress') is None else ' (%d%%)' % round(s['progress'] * 100))
+    line = '%6.1f min  %-12s %s - %s%s  [via %s]' % (mins, s.get('phase'), s.get('title'), s.get('detail'),
+                                           '' if s.get('progress') is None else ' (%d%%)' % round(s['progress'] * 100),
+                                           s.get('_via'))
     if line[12:] != (last or '')[12:]:
         print(line, flush=True)
         timeline.append(line)

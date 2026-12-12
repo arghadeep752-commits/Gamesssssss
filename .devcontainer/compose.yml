@@ -22,6 +22,8 @@ services:
       REGION: "en-US"
       KEYBOARD: "en-US"
       LOSSY: "Y"
+      # Port 8080 is the Cloud PC portal: do not send it on to Windows.
+      HOST_PORTS: "8080"
     devices:
       - /dev/kvm
       - /dev/net/tun
