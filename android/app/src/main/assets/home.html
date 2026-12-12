@@ -46,6 +46,11 @@
   .warn { color:#fde68a; }
   h2 { font-size:14px; margin:0 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
   .lite *, .lite { animation:none !important; box-shadow:none !important; }
+  /* Older WebViews without flex gap */
+  .no-gap main > * + * { margin-top:16px; }
+  .no-gap header .logo, .no-gap .status .dot, .no-gap .steps .n { margin-right:12px; }
+  .no-gap .steps li + li { margin-top:10px; }
+  .no-gap .links button { margin:0 8px 8px 0; }
 </style>
 </head>
 <body>
@@ -90,6 +95,7 @@
   <p class="note" id="foot"></p>
 </main>
 <script>
+(function(){try{var d=document.createElement('div');d.style.display='flex';d.style.flexDirection='column';d.style.rowGap='1px';d.appendChild(document.createElement('div'));d.appendChild(document.createElement('div'));document.documentElement.appendChild(d);var ok=d.scrollHeight===1;d.remove();if(!ok)document.documentElement.classList.add('no-gap');}catch(e){}})();
 (function () {
   var app = window.CloudPCApp;
   var $ = function (id) { return document.getElementById(id); };
@@ -139,6 +145,11 @@
       showSteps(['Sign in to GitHub', 'Tap the green <b>Create</b> button on the next page', 'Wait while Windows and Unity install (about an hour, only the first time)'], 1);
       main.textContent = 'Create my Cloud PC';
       main.onclick = function () { call('createPc'); };
+    } else if (st.state === 'missing') {
+      title.textContent = 'Your Cloud PC was deleted';
+      text.textContent = (st.note || 'This codespace no longer exists.') + ' Create a new one: Windows and Unity install again by themselves.';
+      main.textContent = 'Create a new Cloud PC';
+      main.onclick = function () { call('createNewPc'); };
     } else if (st.state === 'starting') {
       dot.className = 'dot busy';
       title.textContent = 'Starting your Cloud PC…';

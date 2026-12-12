@@ -10,12 +10,8 @@ on:
   push:
     branches: [cloud-pc-windows]
     paths:
-      - 'cloudpc/**'
+      - 'cloudpc/oem/**'
       - '.devcontainer/**'
-      - '.github/scripts/e2e_*.py'
-      - '.github/scripts/vncshot.py'
-      - '.github/scripts/portal_shot.py'
-      - '.github/workflows/cloud-pc-windows-e2e.yml'
 
 permissions:
   contents: write
@@ -67,7 +63,7 @@ jobs:
           docker compose -f .devcontainer/compose.yml -f /tmp/ci.override.yml up -d
           docker image ls | tee "$RESULTS/docker-images.txt"
           sleep 5
-          docker exec cloudpc-windows bash /workspaces/cloudpc/cloudpc/start.sh
+          docker exec -e CLOUDPC_NO_UPDATE=1 cloudpc-windows bash /workspaces/cloudpc/cloudpc/start.sh
           docker exec cloudpc-windows cat /etc/version | tee "$RESULTS/dockur-version.txt" || true
 
       - name: First start - Windows, Unity and apps install by themselves
@@ -93,7 +89,7 @@ jobs:
           ls -la "$CLOUDPC_STORAGE_DIR" | tee "$RESULTS/storage-before-restart.txt"
           docker restart -t 150 cloudpc-windows
           sleep 5
-          docker exec cloudpc-windows bash /workspaces/cloudpc/cloudpc/start.sh
+          docker exec -e CLOUDPC_NO_UPDATE=1 cloudpc-windows bash /workspaces/cloudpc/cloudpc/start.sh
           python3 .github/scripts/e2e_wait.py "$RESULTS" 25 ready-only
 
       - name: Collect results

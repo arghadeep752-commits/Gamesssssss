@@ -50,6 +50,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -79,6 +80,7 @@ public class MainActivity extends Activity {
     static final String CHANNEL = "cloudpc";
 
     FrameLayout root;
+    ProgressBar loadBar;
     WebView web;
     WebView bg;
     WebView probe;
@@ -119,11 +121,85 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.parseColor(BG));
         web = makeWebView("web");
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        loadBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        loadBar.setMax(100);
+        loadBar.setVisibility(View.GONE);
+        loadBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#38BDF8")));
+        root.addView(loadBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4)));
         setContentView(root);
         watchKeyboard();
         createChannel();
         watchNetwork();
-        web.loadUrl(HOME);
+        ui.postDelayed(cookieSaver, 5000);
+        if (!restore(savedInstanceState)) web.loadUrl(HOME);
+    }
+
+    int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    // Cookies (the GitHub sign-in) are written to disk often, so nothing is lost
+    // if Android closes the app while you check your e-mail or GitHub Mobile.
+    final Runnable cookieSaver = new Runnable() {
+        @Override
+        public void run() {
+            CookieManager.getInstance().flush();
+            ui.postDelayed(this, 5000);
+        }
+    };
+
+    /** Brings back a sign-in, a codespace page or a start that was interrupted. */
+    boolean restore(Bundle saved) {
+        if (saved != null) {
+            String st = saved.getString("state", "idle");
+            if (web.restoreState(saved) != null) {
+                state = st;
+                if ("starting".equals(st)) {
+                    String name = prefs.getString("codespace", "");
+                    if (!name.isEmpty()) startCodespace(name, "https://" + name + ".github.dev/");
+                }
+                return true;
+            }
+        }
+        String lastState = prefs.getString("flowState", "idle");
+        String lastUrl = prefs.getString("flowUrl", "");
+        long age = System.currentTimeMillis() - prefs.getLong("flowAt", 0);
+        if (age > 45 * 60 * 1000L) return false;
+        if (("signin".equals(lastState) || "creating".equals(lastState)) && isGithubFlow(lastUrl)) {
+            state = lastState;
+            web.loadUrl(lastUrl);
+            return true;
+        }
+        String name = prefs.getString("codespace", "");
+        if ("starting".equals(lastState) && !name.isEmpty()) {
+            web.loadUrl(HOME);
+            startCodespace(name, "https://" + name + ".github.dev/");
+            return true;
+        }
+        return false;
+    }
+
+    static boolean isGithubFlow(String url) {
+        return url != null && (url.startsWith("https://github.com/") || url.startsWith("https://codespaces.new/"));
+    }
+
+    void rememberFlow(String url) {
+        SharedPreferences.Editor e = prefs.edit().putString("flowState", state).putLong("flowAt", System.currentTimeMillis());
+        if (url != null && isGithubFlow(url)) e.putString("flowUrl", url);
+        e.apply();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (web != null) web.saveState(out);
+        out.putString("state", state);
+        CookieManager.getInstance().flush();
+    }
+
+    @Override
+    protected void onStop() {
+        CookieManager.getInstance().flush();
+        rememberFlow(webUrl);
+        super.onStop();
     }
 
     @Override
@@ -144,6 +220,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        CookieManager.getInstance().flush();
         ui.removeCallbacksAndMessages(null);
         try {
             if (netCallback != null) {
@@ -255,7 +332,7 @@ public class MainActivity extends Activity {
     void recreateWeb() {
         destroyView(web);
         web = makeWebView("web");
-        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(web, root.indexOfChild(loadBar), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     class Client extends WebViewClient {
@@ -283,6 +360,25 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView view, String url) {
             setUrl(view, url);
+            if (view == web) {
+                loadBar.setVisibility(View.GONE);
+                if (isGithubFlow(url) || HOME.equals(url)) rememberFlow(url);
+            }
+            if (view == bg && "starting".equals(state) && url != null) {
+                Uri u = Uri.parse(url);
+                String path = u.getPath() == null ? "" : u.getPath();
+                if ("github.com".equals(u.getHost()) && (path.equals("/codespaces") || path.equals("/codespaces/"))) {
+                    stopStarting();
+                    state = "missing";
+                    note = "This Cloud PC no longer exists on GitHub (codespaces are deleted after 30 days without use).";
+                }
+                if ("github.com".equals(u.getHost()) && path.startsWith("/login")) {
+                    stopStarting();
+                    state = "idle";
+                    note = "Please sign in to GitHub again.";
+                    ui.post(() -> { if (web != null) web.loadUrl("https://github.com/login?return_to=https%3A%2F%2Fgithub.com%2Fcodespaces"); });
+                }
+            }
             if (view == web) {
                 if ("signin".equals(state) && signedIn() && url != null && url.startsWith("https://github.com/")
                         && !url.contains("/login") && !url.contains("/session") && !url.contains("/sessions/")) {
@@ -316,15 +412,29 @@ public class MainActivity extends Activity {
                 destroyView(bg);
                 bg = null;
             } else if (view == web) {
-                boolean portal = isPortal(webUrl);
+                String last = webUrl;
+                boolean portal = isPortal(last);
                 recreateWeb();
-                if (portal) openPortal(); else web.loadUrl(HOME);
+                if (portal) openPortal();
+                else if (isGithubFlow(last)) web.loadUrl(last);
+                else web.loadUrl(HOME);
             }
             return true;
         }
     }
 
     class Chrome extends WebChromeClient {
+        @Override
+        public void onProgressChanged(WebView view, int progress) {
+            if (view != web || loadBar == null) return;
+            if (progress >= 100 || webUrl.startsWith(HOME)) {
+                loadBar.setVisibility(View.GONE);
+            } else {
+                loadBar.setVisibility(View.VISIBLE);
+                loadBar.setProgress(Math.max(5, progress));
+            }
+        }
+
         @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
@@ -368,6 +478,12 @@ public class MainActivity extends Activity {
         }
         if (view == web) {
             String host = u.getHost();
+            if (host != null && (host.equals("accounts.google.com") || host.endsWith(".accounts.google.com"))) {
+                Toast.makeText(MainActivity.this,
+                        "Google sign-in does not work inside apps. Use your GitHub username and password "
+                                + "(you can set a password in GitHub settings).", Toast.LENGTH_LONG).show();
+                return true;
+            }
             if (host != null) {
                 Matcher m = CODESPACE_HOST.matcher(host);
                 if (m.matches()) {
@@ -439,6 +555,7 @@ public class MainActivity extends Activity {
 
     void onCodespaceUrl(String name, String url) {
         prefs.edit().putString("codespace", name).apply();
+        CookieManager.getInstance().flush();
         startCodespace(name, url);
     }
 
@@ -450,8 +567,10 @@ public class MainActivity extends Activity {
         ensureBg().loadUrl(url);
         if (!webUrl.startsWith(HOME)) web.loadUrl(HOME);
         else web.evaluateJavascript("window.homeRefresh && homeRefresh()", null);
+        rememberFlow(null);
         ui.removeCallbacks(probeTask);
-        ui.postDelayed(probeTask, 3000);
+        // If the PC is already on, the portal answers at once: no need to wait.
+        ui.postDelayed(probeTask, 300);
     }
 
     void probePortal() {
@@ -461,7 +580,7 @@ public class MainActivity extends Activity {
         probes++;
         ensureProbe().loadUrl(portalBase(name) + "probe.html?t=" + System.currentTimeMillis());
         ui.removeCallbacks(probeTask);
-        ui.postDelayed(probeTask, probes < 20 ? 4000 : 8000);
+        ui.postDelayed(probeTask, probes < 30 ? 2000 : probes < 90 ? 4000 : 8000);
     }
 
     void onPortalReady() {
@@ -487,6 +606,7 @@ public class MainActivity extends Activity {
         }
         state = "portal";
         note = "";
+        rememberFlow(null);
         web.loadUrl(portalBase(name));
     }
 
@@ -807,6 +927,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void createPc() { if (ok()) ui.post(MainActivity.this::createPc); }
+
+        @JavascriptInterface
+        public void createNewPc() {
+            if (!ok()) return;
+            ui.post(() -> { MainActivity.this.forgetPc(); MainActivity.this.createPc(); });
+        }
 
         @JavascriptInterface
         public void openPc() { if (ok()) ui.post(MainActivity.this::openPortal); }

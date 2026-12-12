@@ -596,7 +596,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "apps": read_json(APP_CATALOG_FILE) or []})
             if path == "/":
                 path = "/index.html"
-            return self.static(path)
+            return self.static(path, bool(query.get("v")))
         except ValueError as exc:
             return self.send_json({"ok": False, "error": str(exc)}, 400)
         except FileNotFoundError:
@@ -635,7 +635,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return None
 
     # -- static files ---------------------------------------------------------
-    def static(self, path):
+    def static(self, path, versioned=False):
         rel = urllib.parse.unquote(path).lstrip("/")
         full = os.path.realpath(os.path.join(WEB_DIR, rel))
         root = os.path.realpath(WEB_DIR)
@@ -663,6 +663,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("ETag", etag)
         if rel in ("index.html", "probe.html"):
             self.send_header("Cache-Control", "no-cache")
+        elif versioned or rel.startswith("novnc/"):
+            # Versioned files never change: the phone keeps them and loads the
+            # page without asking the codespace again.
+            self.send_header("Cache-Control", "public, max-age=2592000, immutable")
         else:
             self.send_header("Cache-Control", "public, max-age=3600, must-revalidate")
         if use_gz:

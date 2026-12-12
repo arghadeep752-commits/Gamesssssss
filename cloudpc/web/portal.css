@@ -444,3 +444,12 @@ body.overlay-open .fab, body.overlay-open .tip { opacity: 0 !important; pointer-
   .section { margin-top: 14px; }
   .row { padding: 10px 8px; }
 }
+
+/* Older WebViews (common on low-end phones) have no flex gap. */
+.no-gap .chip { margin: 0 8px 8px 0; }
+.no-gap .setup > * + * { margin-top: 18px; }
+.no-gap .setup-head .logo, .no-gap .steps li .mark, .no-gap .fitem .fi, .no-gap .app .ai { margin-right: 12px; }
+.no-gap .row svg { margin-right: 14px; }
+.no-gap .key { margin-right: 6px; }
+.no-gap .hero .ring { margin-right: 18px; }
+.no-gap .actions .btn, .no-gap .setup-actions .btn { margin: 0 0 8px 8px; }

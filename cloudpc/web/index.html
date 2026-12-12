@@ -7,7 +7,61 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#070b14">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="portal.css?v=3">
+  <link rel="stylesheet" href="portal.css?v=4">
+  <link rel="modulepreload" href="portal.js?v=4">
+  <link rel="modulepreload" href="novnc/core/rfb.js">
+  <link rel="modulepreload" href="novnc/core/util/int.js">
+  <link rel="modulepreload" href="novnc/core/util/logging.js">
+  <link rel="modulepreload" href="novnc/core/util/strings.js">
+  <link rel="modulepreload" href="novnc/core/util/browser.js">
+  <link rel="modulepreload" href="novnc/core/base64.js">
+  <link rel="modulepreload" href="novnc/core/util/element.js">
+  <link rel="modulepreload" href="novnc/core/util/events.js">
+  <link rel="modulepreload" href="novnc/core/util/eventtarget.js">
+  <link rel="modulepreload" href="novnc/core/display.js">
+  <link rel="modulepreload" href="novnc/core/inflator.js">
+  <link rel="modulepreload" href="novnc/vendor/pako/lib/zlib/inflate.js">
+  <link rel="modulepreload" href="novnc/vendor/pako/lib/utils/common.js">
+  <link rel="modulepreload" href="novnc/vendor/pako/lib/zlib/adler32.js">
+  <link rel="modulepreload" href="novnc/vendor/pako/lib/zlib/crc32.js">
+  <link rel="modulepreload" href="novnc/vendor/pako/lib/zlib/inffast.js">
+  <link rel="modulepreload" href="novnc/vendor/pako/lib/zlib/inftrees.js">
+  <link rel="modulepreload" href="novnc/vendor/pako/lib/zlib/zstream.js">
+  <link rel="modulepreload" href="novnc/core/deflator.js">
+  <link rel="modulepreload" href="novnc/vendor/pako/lib/zlib/deflate.js">
+  <link rel="modulepreload" href="novnc/vendor/pako/lib/zlib/trees.js">
+  <link rel="modulepreload" href="novnc/vendor/pako/lib/zlib/messages.js">
+  <link rel="modulepreload" href="novnc/core/input/keyboard.js">
+  <link rel="modulepreload" href="novnc/core/input/util.js">
+  <link rel="modulepreload" href="novnc/core/input/keysym.js">
+  <link rel="modulepreload" href="novnc/core/input/keysymdef.js">
+  <link rel="modulepreload" href="novnc/core/input/vkeys.js">
+  <link rel="modulepreload" href="novnc/core/input/fixedkeys.js">
+  <link rel="modulepreload" href="novnc/core/input/domkeytable.js">
+  <link rel="modulepreload" href="novnc/core/input/gesturehandler.js">
+  <link rel="modulepreload" href="novnc/core/util/cursor.js">
+  <link rel="modulepreload" href="novnc/core/websock.js">
+  <link rel="modulepreload" href="novnc/core/input/xtscancodes.js">
+  <link rel="modulepreload" href="novnc/core/encodings.js">
+  <link rel="modulepreload" href="novnc/core/ra2.js">
+  <link rel="modulepreload" href="novnc/core/crypto/crypto.js">
+  <link rel="modulepreload" href="novnc/core/crypto/aes.js">
+  <link rel="modulepreload" href="novnc/core/crypto/des.js">
+  <link rel="modulepreload" href="novnc/core/crypto/rsa.js">
+  <link rel="modulepreload" href="novnc/core/crypto/bigint.js">
+  <link rel="modulepreload" href="novnc/core/crypto/dh.js">
+  <link rel="modulepreload" href="novnc/core/crypto/md5.js">
+  <link rel="modulepreload" href="novnc/core/decoders/raw.js">
+  <link rel="modulepreload" href="novnc/core/decoders/copyrect.js">
+  <link rel="modulepreload" href="novnc/core/decoders/rre.js">
+  <link rel="modulepreload" href="novnc/core/decoders/hextile.js">
+  <link rel="modulepreload" href="novnc/core/decoders/zlib.js">
+  <link rel="modulepreload" href="novnc/core/decoders/tight.js">
+  <link rel="modulepreload" href="novnc/core/decoders/tightpng.js">
+  <link rel="modulepreload" href="novnc/core/decoders/zrle.js">
+  <link rel="modulepreload" href="novnc/core/decoders/jpeg.js">
+  <link rel="modulepreload" href="novnc/core/decoders/h264.js">
+  <script>(function(){try{var d=document.createElement('div');d.style.display='flex';d.style.flexDirection='column';d.style.rowGap='1px';d.appendChild(document.createElement('div'));d.appendChild(document.createElement('div'));document.documentElement.appendChild(d);var ok=d.scrollHeight===1;d.remove();if(!ok)document.documentElement.classList.add('no-gap');}catch(e){}})();</script>
 </head>
 <body class="mode-setup">
 
@@ -195,6 +249,6 @@
 
 <div id="toast" class="toast"></div>
 
-<script type="module" src="portal.js?v=3"></script>
+<script type="module" src="portal.js?v=4"></script>
 </body>
 </html>
