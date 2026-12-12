@@ -16,8 +16,11 @@ public static class CIBuild
         foreach (var s in EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path))
             if (!scenes.Contains(s)) scenes.Add(s);
         Debug.Log("[ITA] scenes: " + string.Join(", ", scenes));
-        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        // Mono + no code stripping: the decompiled stand-in DLLs crash Unity's IL2CPP linker (UnityLinker).
+        // Mono on Android is 32-bit ARM, which 64-bit phones also run.
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.Mono2x);
+        PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Disabled);
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7;
         EditorUserBuildSettings.buildAppBundle = false;
         Directory.CreateDirectory("Build");
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
