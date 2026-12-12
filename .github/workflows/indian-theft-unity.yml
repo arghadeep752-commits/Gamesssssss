@@ -1,0 +1,204 @@
+# Indian Theft Aura Simulator: decompile the APK into a Unity project and open it in Unity 6, in the cloud (no PC).
+#
+# Input: the modded APK (build 2) stored in parts on the indian-theft-aura-mod branch, so it already has the new main
+# menu, the pop-up animations and the bigger coloured gameplay buttons.
+# 1. AssetRipper (free edition) exports it as a Unity project: scenes, city, models, textures, UI, sounds, animations.
+#    The game's code was compiled with IL2CPP, so every script comes out as an empty shell (names and fields only).
+# 2. Unity 6 opens the project (imports everything) with the Unity login in UNITY_EMAIL / UNITY_PASSWORD.
+# 3. If the scripts compile, it also tries an Android build.
+# 4. Everything is published as the release indian-theft-unity-v<n>: the project zip, a report, the Unity logs
+#    and the APK if one was built.
+
+name: Indian Theft Aura - Unity 6 project
+
+on:
+  push:
+    branches: [indian-theft-unity]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: indian-theft-unity
+  cancel-in-progress: true
+
+env:
+  UNITY_VERSION: 6000.0.85f1
+
+jobs:
+  project:
+    name: Decompile, open in Unity 6, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/share/powershell \
+            /usr/share/swift /usr/local/julia* || true
+          df -h /
+
+      - uses: actions/checkout@v5
+
+      - name: The modded APK (build 2)
+        uses: actions/checkout@v5
+        with:
+          ref: indian-theft-aura-mod
+          path: modapk
+          sparse-checkout: release
+
+      - name: Join the APK parts
+        run: |
+          mkdir -p work/input
+          cat $(ls modapk/release/IndianTheftAuraSimulator_1.17_mod.apk.part* | sort -V) > work/input/game.apk
+          want="$(awk '{print $1}' modapk/release/SHA256SUMS)"
+          got="$(sha256sum work/input/game.apk | awk '{print $1}')"
+          echo "sha256 $got"; [ "$want" = "$got" ]
+          ls -la work/input
+
+      - name: Export the Unity project with AssetRipper
+        id: export
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPORT_PRIMARY: "0"
+        run: |
+          bash tools/extract/assetripper_export.sh work/input/game.apk work/export
+          proj="$(dirname "$(find work/export/unity -maxdepth 3 -type d -name Assets | head -n 1)")"
+          echo "project: $proj"; test -d "$proj/Assets"
+          echo "PROJ=$GITHUB_WORKSPACE/$proj" >> "$GITHUB_ENV"
+
+      - name: What came out
+        run: |
+          python3 tools/report.py "$PROJ" work/report.md
+          du -sh "$PROJ"; df -h /
+
+      - name: Check Unity login secrets
+        id: secrets
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error title=Unity login needed::Add repository secrets UNITY_EMAIL and UNITY_PASSWORD."
+            exit 1
+          fi
+
+      - name: Install Unity Hub
+        run: bash ci/install_unityhub.sh
+
+      - name: Install Unity ${{ env.UNITY_VERSION }} with Android support
+        uses: RageAgainstThePixel/unity-setup@v2
+        with:
+          unity-version: ${{ env.UNITY_VERSION }}
+          version-file: None
+          build-targets: Android
+          auto-update-hub: false
+          cache-installation: true
+
+      - name: Package versions for this editor
+        run: |
+          m="$PROJ/Packages/manifest.json"
+          mkdir -p "$PROJ/Packages"
+          [ -f "$m" ] || echo '{"dependencies": {}}' > "$m"
+          python3 ci/latest_packages.py "$m" "$UNITY_VERSION" || true
+          python3 ci/match_packages.py "$UNITY_EDITOR_PATH" "$m"
+          printf 'm_EditorVersion: %s\n' "$UNITY_VERSION" > "$PROJ/ProjectSettings/ProjectVersion.txt"
+          cat "$m"
+
+      - name: Activate Unity Personal license
+        uses: RageAgainstThePixel/activate-unity-license@v2
+        with:
+          license: personal
+          username: ${{ secrets.UNITY_EMAIL }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+
+      - name: Open the project in Unity 6
+        id: open
+        run: |
+          mkdir -p Logs
+          set +e
+          env -u UNITY_THISISABUILDMACHINE timeout 170m "$UNITY_EDITOR_PATH" -quit -batchmode -nographics \
+            -projectPath "$PROJ" -buildTarget Android -logFile "$GITHUB_WORKSPACE/Logs/open.log"
+          code=$?
+          errors=$(grep -cE "error CS[0-9]+" Logs/open.log)
+          echo "Unity exited with code $code, compile error lines: $errors"
+          echo "code=$code" >> "$GITHUB_OUTPUT"; echo "errors=$errors" >> "$GITHUB_OUTPUT"
+          echo "---------------- compile errors (most common) ----------------"
+          grep -oE "error CS[0-9]+: .*" Logs/open.log | sed -E "s/'[^']*'/'…'/g" | sort | uniq -c | sort -rn | head -n 40 || true
+          echo "---------------- files with errors ----------------"
+          grep -oE "Assets/[^(]+\.cs\([0-9]+" Logs/open.log | sed -E 's/\([0-9]+$//' | sort | uniq -c | sort -rn | head -n 40 || true
+          tail -n 40 Logs/open.log
+          exit 0
+
+      - name: Try an Android build
+        id: build
+        if: steps.open.outputs.errors == '0'
+        run: |
+          mkdir -p "$PROJ/Assets/Editor"
+          cp tools/unity/CIBuild.cs "$PROJ/Assets/Editor/CIBuild.cs"
+          set +e
+          env -u UNITY_THISISABUILDMACHINE timeout 150m "$UNITY_EDITOR_PATH" -quit -batchmode -nographics \
+            -projectPath "$PROJ" -buildTarget Android -executeMethod CIBuild.BuildAndroid -logFile "$GITHUB_WORKSPACE/Logs/build.log"
+          code=$?
+          echo "Unity build exited with code $code"; echo "code=$code" >> "$GITHUB_OUTPUT"
+          grep -E "\[ITA\]" Logs/build.log || true
+          if [ $code -ne 0 ]; then grep -nE "error CS|Shader error|BuildFailedException|FAILURE:|What went wrong|Exception:" Logs/build.log | head -n 60; tail -n 60 Logs/build.log; fi
+          exit 0
+
+      - name: Zip the project (without Unity's cache folders)
+        if: always() && steps.export.outcome == 'success'
+        run: |
+          mkdir -p work/zip
+          cd "$(dirname "$PROJ")"
+          zip -q -r -s 1900m "$GITHUB_WORKSPACE/work/zip/IndianTheftAura_Unity6_project.zip" "$(basename "$PROJ")" \
+            -x "*/Library/*" "*/Temp/*" "*/Logs/*" "*/obj/*" "*/Build/*" "*/UserSettings/*"
+          ls -la "$GITHUB_WORKSPACE/work/zip"
+
+      - name: Keep the Unity logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-logs
+          path: |
+            Logs/
+            work/report.md
+            work/export/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Publish the release
+        if: always() && steps.export.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPEN_CODE: ${{ steps.open.outputs.code }}
+          OPEN_ERRORS: ${{ steps.open.outputs.errors }}
+          BUILD_CODE: ${{ steps.build.outputs.code }}
+        run: |
+          TAG="indian-theft-unity-v${{ github.run_number }}"
+          (cd Logs 2>/dev/null && zip -q -9 "$GITHUB_WORKSPACE/work/unity-logs.zip" *.log) || true
+          files=(work/zip/* work/report.md)
+          [ -f work/unity-logs.zip ] && files+=(work/unity-logs.zip)
+          apk="$PROJ/Build/IndianTheftAura-Unity6.apk"
+          if [ -f "$apk" ]; then cp "$apk" work/IndianTheftAura-Unity6-decompiled.apk; files+=(work/IndianTheftAura-Unity6-decompiled.apk); fi
+          if [ -z "$OPEN_CODE" ]; then status="Unity 6 did not get to open the project (see the workflow log)."
+          elif [ "$OPEN_ERRORS" = "0" ]; then status="Unity 6 opened the project with no script compile errors."
+          else status="Unity 6 opened and imported the project, but the scripts have $OPEN_ERRORS compile error lines (see unity-logs.zip)."; fi
+          if [ -f "$apk" ]; then build="An Android build from the decompiled project is attached. It is for checking only: the scripts are empty, so the game does not play."
+          elif [ -n "$BUILD_CODE" ]; then build="The Android build from the decompiled project failed (see unity-logs.zip)."
+          else build="No Android build was tried, because the scripts do not compile yet."; fi
+          {
+            echo "Unity 6 project decompiled from **Indian Theft Aura Simulator 1.17 (mod, build 2)** with AssetRipper (run ${{ github.run_number }}, Unity $UNITY_VERSION)."
+            echo
+            echo "- $status"
+            echo "- $build"
+            echo "- The project has the scenes, the city, models, textures, UI, sounds and animations, including the new menu, pop-up animations and bigger coloured buttons."
+            echo "- The game's code was compiled (IL2CPP), so every script is an empty shell (class and field names only). The working game is the modded APK release, not this project."
+            echo "- The project zip may be split into parts (.z01, .z02 … and .zip): download them all to unzip."
+            echo
+            cat work/report.md
+          } > notes.md
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --latest=false \
+            --title "Indian Theft Aura Simulator - Unity 6 project (decompiled, run ${{ github.run_number }})" --notes-file notes.md
+          gh release view "$TAG" --json url --jq .url
