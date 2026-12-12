@@ -73,6 +73,9 @@ jobs:
           python3 tools/report.py "$PROJ" work/report.md
           du -sh "$PROJ"; df -h /
 
+      - name: Fix the export for Unity on Linux
+        run: python3 tools/fix_project.py "$PROJ" "$(dirname "$PROJ")/AuxiliaryFiles"
+
       - name: Check Unity login secrets
         id: secrets
         env:
@@ -113,12 +116,32 @@ jobs:
           username: ${{ secrets.UNITY_EMAIL }}
           password: ${{ secrets.UNITY_PASSWORD }}
 
+      - name: Download the Unity packages (empty project)
+        run: |
+          mkdir -p work/pkgproj/Packages work/pkgproj/ProjectSettings work/pkgproj/Assets
+          cp "$PROJ/Packages/manifest.json" work/pkgproj/Packages/
+          cp "$PROJ/ProjectSettings/ProjectVersion.txt" work/pkgproj/ProjectSettings/
+          env -u UNITY_THISISABUILDMACHINE timeout 30m "$UNITY_EDITOR_PATH" -quit -batchmode -nographics \
+            -projectPath "$GITHUB_WORKSPACE/work/pkgproj" -logFile "$GITHUB_WORKSPACE/work/packages.log" || true
+          ls work/pkgproj/Library/PackageCache || true
+
+      - name: Point UI, TextMeshPro and AI Navigation at the real packages
+        env:
+          REMAP_DLLS: UnityEngine.UI.dll,Unity.TextMeshPro.dll,Unity.AI.Navigation.dll
+        run: |
+          python3 -m pip install --quiet --break-system-packages dnfile
+          python3 tools/dll_classes.py work/dll_classes.json \
+            "$PROJ/Assets/Plugins/UnityEngine.UI.dll" "$PROJ/Assets/Plugins/Unity.TextMeshPro.dll" "$PROJ/Assets/Plugins/Unity.AI.Navigation.dll"
+          editor_dir="$(dirname "$(readlink -f "$UNITY_EDITOR_PATH")")"
+          python3 tools/remap_packages.py "$PROJ" work/dll_classes.json \
+            work/pkgproj/Library/PackageCache "$editor_dir/Data/Resources/PackageManager/BuiltInPackages"
+
       - name: Open the project in Unity 6
         id: open
         run: |
           mkdir -p Logs
           set +e
-          env -u UNITY_THISISABUILDMACHINE timeout 170m "$UNITY_EDITOR_PATH" -quit -batchmode -nographics \
+          env -u UNITY_THISISABUILDMACHINE timeout 180m "$UNITY_EDITOR_PATH" -quit -batchmode -nographics \
             -projectPath "$PROJ" -buildTarget Android -logFile "$GITHUB_WORKSPACE/Logs/open.log"
           code=$?
           errors=$(grep -cE "error CS[0-9]+" Logs/open.log)
@@ -176,6 +199,7 @@ jobs:
           BUILD_CODE: ${{ steps.build.outputs.code }}
         run: |
           TAG="indian-theft-unity-v${{ github.run_number }}"
+          cp work/packages.log Logs/ 2>/dev/null || true
           (cd Logs 2>/dev/null && zip -q -9 "$GITHUB_WORKSPACE/work/unity-logs.zip" *.log) || true
           files=(work/zip/* work/report.md)
           [ -f work/unity-logs.zip ] && files+=(work/unity-logs.zip)
