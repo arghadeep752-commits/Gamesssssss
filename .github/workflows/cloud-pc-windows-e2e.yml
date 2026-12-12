@@ -67,6 +67,8 @@ jobs:
           docker exec cloudpc-windows cat /etc/version | tee "$RESULTS/dockur-version.txt" || true
 
       - name: First start - Windows, Unity and apps install by themselves
+        env:
+          LIVE_PUSH_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
         run: python3 .github/scripts/e2e_wait.py "$RESULTS" 250
 
       - name: Agent commands (screen size, clipboard, time zone, open apps)
@@ -85,6 +87,8 @@ jobs:
       - name: Restart - Windows boots from its disk without reinstalling
         if: always()
         continue-on-error: true
+        env:
+          LIVE_PUSH_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
         run: |
           ls -la "$CLOUDPC_STORAGE_DIR" | tee "$RESULTS/storage-before-restart.txt"
           docker restart -t 150 cloudpc-windows
