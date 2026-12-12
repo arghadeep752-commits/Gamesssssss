@@ -1,0 +1,38 @@
+# Cloud PC Windows: real Windows 11 (Microsoft's free Enterprise LTSC
+# evaluation, downloaded from Microsoft) running in this codespace with KVM,
+# plus the Cloud PC portal that the phone app connects to on port 8080.
+#
+# Everything that must survive a restart lives in ./windows (the Windows disk)
+# and ./windows/shared (the "Shared" folder / Z: drive inside Windows).
+name: cloudpc
+
+services:
+  windows:
+    image: ${CLOUDPC_IMAGE:-ghcr.io/dockur/windows:latest}
+    container_name: cloudpc-windows
+    environment:
+      VERSION: "11l"
+      RAM_SIZE: "${CLOUDPC_RAM:-half}"
+      CPU_CORES: "${CLOUDPC_CPUS:-max}"
+      DISK_SIZE: "${CLOUDPC_DISK:-max}"
+      DISK_MINIMUM: "1G"
+      USERNAME: "CloudPC"
+      PASSWORD: "cloudpc"
+      LANGUAGE: "English"
+      REGION: "en-US"
+      KEYBOARD: "en-US"
+      LOSSY: "Y"
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ${CLOUDPC_STORAGE_DIR:-./windows}:/storage
+      - ${CLOUDPC_SHARED_DIR:-./windows/shared}:/shared
+      - ../cloudpc/oem:/oem:ro
+      - ..:/workspaces/cloudpc:cached
+    restart: on-failure
+    stop_grace_period: 2m

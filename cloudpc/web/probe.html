@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Cloud PC</title><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="background:#070b14">
+<script>
+// Loaded by the Cloud PC app in a hidden view: tells it the portal is reachable.
+(function () {
+  function report(name, value) {
+    try { if (window.CloudPCApp && window.CloudPCApp[name]) window.CloudPCApp[name](value); } catch (e) {}
+  }
+  fetch('/api/status', { cache: 'no-store', credentials: 'same-origin' })
+    .then(function (r) { return r.json(); })
+    .then(function (s) {
+      report('portalReady', JSON.stringify({ phase: s.phase, title: s.title, detail: s.detail, progress: s.progress, version: s.version }));
+    })
+    .catch(function (e) { report('portalError', String(e)); });
+})();
+</script>
+</body>
+</html>

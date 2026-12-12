@@ -1,0 +1,11 @@
+# Windows disk and shared folder of the codespace (tens of GB)
+.devcontainer/windows/
+# Android build output
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+# Test output
+ci-results/
+__pycache__/
+*.pyc

@@ -1,0 +1,42 @@
+CLOUD PC - QUICK GUIDE
+======================
+
+This is a real Windows 11 PC (Windows 11 Enterprise LTSC, Microsoft's free
+90-day evaluation) running in your GitHub codespace.
+
+Already installed
+-----------------
+  * Unity Hub and the latest Unity 6 LTS editor
+  * Visual Studio Code (code editor for your C# scripts)
+  * Git and 7-Zip
+  * Microsoft Edge
+
+More apps: open the Cloud PC menu in the app (round button) > Get apps.
+
+Unity: first time
+-----------------
+  1. Open Unity Hub (desktop icon, or menu > Unity Hub in the app).
+  2. Sign in with your Unity account. Unity needs this once to activate its
+     free Personal license.
+  3. New project > pick a template (Universal 3D is a good start) > Create.
+  To build APKs, install "Unity Android Build Support" from Get apps.
+
+Moving files
+------------
+  The "Shared" folder on the desktop (drive Z:) is shared with the app:
+  in the app, menu > Files lets you upload files from your phone and
+  download files to your phone (for example a built APK).
+
+Account
+-------
+  User: CloudPC      Password: cloudpc
+
+Good to know
+------------
+  * Your PC turns itself off 30 minutes after you stop using it.
+    Everything you saved stays.
+  * The free GitHub plan includes about 15 hours of this PC per month.
+  * There is no graphics card, so Unity's Scene view is slower than on a
+    gaming PC. Smaller scenes and the "Lite" or "Balanced" picture mode
+    in the app feel best.
+  * Windows Update is paused to save disk space and your free hours.

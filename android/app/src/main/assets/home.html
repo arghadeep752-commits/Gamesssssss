@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cloud PC</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<style>
+  :root { --bg:#070b14; --card:#0f1730; --line:rgba(255,255,255,.10); --text:#e8eefc; --muted:#9fb0d0; --accent:#3b82f6; --ok:#34d399; --warn:#fbbf24; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, Roboto, "Noto Sans", sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { min-height:100vh; }
+  main { max-width:620px; margin:0 auto; padding:22px 18px 30px; display:flex; flex-direction:column; gap:16px; }
+  header { display:flex; align-items:center; gap:14px; }
+  .logo { width:54px; height:54px; border-radius:16px; display:grid; place-items:center; background:linear-gradient(140deg,#1d4ed8,#0891b2); box-shadow:0 10px 26px rgba(29,78,216,.35); flex:none; }
+  .logo svg { width:30px; height:30px; fill:#fff; }
+  h1 { margin:0; font-size:22px; }
+  header p { margin:3px 0 0; color:var(--muted); font-size:13px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; }
+  .hero { background:linear-gradient(160deg, rgba(37,99,235,.18), rgba(8,145,178,.07)); border-color:rgba(96,165,250,.25); }
+  .status { display:flex; align-items:center; gap:10px; font-weight:700; font-size:17px; }
+  .dot { width:11px; height:11px; border-radius:50%; background:#64748b; flex:none; }
+  .dot.on { background:var(--ok); box-shadow:0 0 10px var(--ok); }
+  .dot.busy { background:#38bdf8; box-shadow:0 0 10px #38bdf8; animation:pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  .sub { color:#c9d5ee; font-size:14px; line-height:1.5; margin:8px 0 0; }
+  .btn { display:block; width:100%; margin-top:16px; padding:16px; border:0; border-radius:14px; font:700 16px system-ui,sans-serif; color:#fff; background:var(--accent); }
+  .btn:active { filter:brightness(1.2); }
+  .btn.ghost { background:rgba(255,255,255,.08); border:1px solid var(--line); margin-top:10px; font-size:14px; padding:12px; }
+  .btn[hidden] { display:none; }
+  .bar { height:6px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; margin-top:14px; }
+  .bar i { display:block; height:100%; width:30%; background:linear-gradient(90deg,#3b82f6,#22d3ee); border-radius:99px; animation:slide 1.6s ease-in-out infinite; }
+  @keyframes slide { 0% { transform:translateX(-100%); } 100% { transform:translateX(340%); } }
+  .steps { list-style:none; padding:0; margin:14px 0 0; display:flex; flex-direction:column; gap:10px; }
+  .steps li b { color:#fff; }
+  .steps li { display:flex; gap:12px; align-items:flex-start; font-size:14px; line-height:1.4; color:#c9d5ee; }
+  .steps .n { width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:12px; background:rgba(59,130,246,.2); color:#bfdbfe; flex:none; }
+  .steps li.done .n { background:var(--ok); color:#052e1c; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .fact { padding:12px; border-radius:14px; background:rgba(255,255,255,.04); border:1px solid var(--line); }
+  .fact b { display:block; font-size:15px; }
+  .fact span { color:var(--muted); font-size:12px; }
+  .links { display:flex; flex-wrap:wrap; gap:8px; }
+  .links button { padding:9px 12px; border-radius:999px; border:1px solid var(--line); background:rgba(255,255,255,.05); color:var(--text); font:600 13px system-ui,sans-serif; }
+  .note { color:var(--muted); font-size:12.5px; line-height:1.5; margin:0; }
+  .warn { color:#fde68a; }
+  h2 { font-size:14px; margin:0 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
+  .lite *, .lite { animation:none !important; box-shadow:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M3 5.5 10.2 4.5v7H3zm8.2-1.1L21 3v8.5h-9.8zM3 12.5h7.2v7L3 18.5zm8.2 0H21V21l-9.8-1.4z"/></svg></div>
+    <div><h1>Cloud PC</h1><p>Real Windows 11 + Unity 6, free, in the cloud</p></div>
+  </header>
+
+  <section class="card hero">
+    <div class="status"><span id="dot" class="dot"></span><span id="title">Loading…</span></div>
+    <p id="text" class="sub"></p>
+    <div id="bar" class="bar" hidden><i></i></div>
+    <ol id="steps" class="steps" hidden></ol>
+    <button id="main" class="btn" type="button">Start my Cloud PC</button>
+    <button id="second" class="btn ghost" type="button" hidden></button>
+  </section>
+
+  <section>
+    <h2>This phone</h2>
+    <div class="grid">
+      <div class="fact"><b id="d-mode">–</b><span>picture mode</span></div>
+      <div class="fact"><b id="d-phone">–</b><span id="d-model">phone</span></div>
+      <div class="fact"><b id="d-net">–</b><span>connection</span></div>
+      <div class="fact"><b>≈ 15 h</b><span>free each month</span></div>
+    </div>
+    <p class="note" style="margin-top:10px">The picture adapts to your phone: Lite mode for low-end phones and mobile data, Sharp and Ultra for fast phones on Wi-Fi. You can change it any time from the round button on the desktop.</p>
+  </section>
+
+  <section>
+    <h2>Manage</h2>
+    <div class="links">
+      <button data-go="codespaces" type="button">My codespaces</button>
+      <button data-go="usage" type="button">Free hours left</button>
+      <button data-go="timeout" type="button">Sleep timer</button>
+      <button data-go="help" type="button">Help</button>
+      <button data-go="forget" type="button" id="forget" hidden>Forget this PC</button>
+      <button data-go="signout" type="button" id="signout" hidden>Sign out of GitHub</button>
+    </div>
+  </section>
+
+  <p class="note" id="foot"></p>
+</main>
+<script>
+(function () {
+  var app = window.CloudPCApp;
+  var $ = function (id) { return document.getElementById(id); };
+  var st = {};
+  var dev = {};
+
+  function call(name) {
+    try { if (app && app[name]) return app[name].apply(app, Array.prototype.slice.call(arguments, 1)); } catch (e) {}
+    return null;
+  }
+
+  function profile(d) {
+    var mem = d.ramMb ? d.ramMb / 1024 : 4;
+    var cell = d.network === 'cellular' || d.metered;
+    if (d.lowRam || mem <= 3 || d.dataSaver) return 'Lite';
+    if (mem <= 4 && d.screenShort <= 800) return 'Lite';
+    if (d.cores <= 4 && !d.perfClass) return 'Lite';
+    if (!cell && mem >= 8 && (d.screenShort >= 1400 || d.perfClass >= 33)) return 'Ultra';
+    if (!cell && mem >= 6 && d.screenShort >= 1080) return 'Sharp';
+    return 'Balanced';
+  }
+
+  function fmt(sec) {
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function render() {
+    try { st = JSON.parse(call('getState') || '{}'); } catch (e) { st = {}; }
+    var dot = $('dot'), title = $('title'), text = $('text'), main = $('main'), second = $('second');
+    $('bar').hidden = true;
+    $('steps').hidden = true;
+    second.hidden = true;
+    main.hidden = false;
+    dot.className = 'dot';
+    var recent = st.portalOk && (Date.now() - st.portalOk) < 25 * 60 * 1000;
+
+    if (!st.signedIn) {
+      title.textContent = 'Welcome';
+      text.innerHTML = 'Your Cloud PC runs on the free hours of your <b>GitHub</b> account. Sign in once, then everything sets itself up.';
+      showSteps(['Sign in to GitHub', 'Tap the green <b>Create</b> button on the next page', 'Wait while Windows and Unity install (about an hour, only the first time)'], 0);
+      main.textContent = 'Sign in to GitHub';
+      main.onclick = function () { call('startPc'); };
+    } else if (!st.codespace) {
+      title.textContent = 'Create your Cloud PC';
+      text.innerHTML = 'On the next page GitHub shows your Cloud PC. Tap the green <b>Create codespace</b> button. It uses the 8-core machine so Windows and Unity have room.';
+      showSteps(['Sign in to GitHub', 'Tap the green <b>Create</b> button on the next page', 'Wait while Windows and Unity install (about an hour, only the first time)'], 1);
+      main.textContent = 'Create my Cloud PC';
+      main.onclick = function () { call('createPc'); };
+    } else if (st.state === 'starting') {
+      dot.className = 'dot busy';
+      title.textContent = 'Starting your Cloud PC…';
+      var e = st.elapsed || 0;
+      var msg = e < 60 ? 'Waking up your codespace.' : e < 180 ? 'Your codespace is starting. This usually takes 1–3 minutes.' : 'Still starting. The very first start also downloads Windows, so it can take a few more minutes.';
+      text.textContent = msg + ' (' + fmt(e) + ')';
+      if (st.note) text.textContent += ' ' + st.note;
+      $('bar').hidden = false;
+      main.hidden = true;
+      second.hidden = false;
+      if (e > 300) {
+        second.textContent = 'Open the codespace page';
+        second.onclick = function () { call('openCodespacePage'); };
+      } else {
+        second.textContent = 'Cancel';
+        second.onclick = function () { call('cancelStart'); };
+      }
+    } else if (recent) {
+      dot.className = 'dot on';
+      title.textContent = 'Your Cloud PC is on';
+      text.textContent = 'Windows keeps running while you use it and switches itself off 30 minutes after you stop.';
+      main.textContent = 'Open my PC';
+      main.onclick = function () { call('openPc'); };
+    } else {
+      title.textContent = 'Your Cloud PC is off';
+      text.textContent = 'Start it to use Windows and Unity. Everything you saved is still there.';
+      main.textContent = 'Start my Cloud PC';
+      main.onclick = function () { call('startPc'); };
+    }
+    $('forget').hidden = !st.codespace;
+    $('signout').hidden = !st.signedIn;
+    $('foot').textContent = 'Cloud PC Windows ' + (st.version || '') + (st.codespace ? ' · ' + st.codespace : '');
+  }
+
+  function showSteps(items, done) {
+    var ol = $('steps');
+    ol.innerHTML = '';
+    items.forEach(function (t, i) {
+      var li = document.createElement('li');
+      if (i < done) li.className = 'done';
+      li.innerHTML = '<span class="n">' + (i < done ? '✓' : (i + 1)) + '</span><span>' + t + '</span>';
+      ol.appendChild(li);
+    });
+    ol.hidden = false;
+  }
+
+  function renderDevice() {
+    try { dev = JSON.parse(call('deviceInfo') || '{}'); } catch (e) { dev = {}; }
+    var mode = profile(dev);
+    $('d-mode').textContent = mode;
+    if (mode === 'Lite') document.body.classList.add('lite');
+    $('d-phone').textContent = dev.ramMb ? Math.round(dev.ramMb / 1024) + ' GB · ' + (dev.cores || '?') + ' cores' : '–';
+    $('d-model').textContent = dev.model || 'phone';
+    var net = { wifi: 'Wi-Fi', cellular: 'Mobile data', ethernet: 'Ethernet', none: 'Offline' }[dev.network] || 'Online';
+    $('d-net').textContent = net + (dev.dataSaver ? ' (saver)' : '');
+  }
+
+  document.querySelectorAll('[data-go]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var go = b.getAttribute('data-go');
+      if (go === 'codespaces') call('openCodespaces');
+      else if (go === 'usage') call('openGithub', '/settings/billing/usage');
+      else if (go === 'timeout') call('openGithub', '/settings/codespaces');
+      else if (go === 'help') alert('Cloud PC runs Windows 11 (Microsoft\'s free 90-day evaluation) with Unity in a GitHub codespace.\n\n' +
+        '• First start: about an hour, everything installs by itself.\n' +
+        '• Later starts: 1–3 minutes.\n' +
+        '• It turns itself off 30 minutes after you stop using it. To give it longer, set the Sleep timer on GitHub (up to 4 hours).\n' +
+        '• Free GitHub accounts get 120 core hours a month: about 15 hours of this 8-core PC.\n' +
+        '• Windows user: CloudPC, password: cloudpc.\n' +
+        '• Unity asks you to sign in once in Unity Hub (free Personal license).');
+      else if (go === 'forget') { if (confirm('Forget this Cloud PC? Use this if you deleted the codespace on GitHub. Next time the app helps you create a new one.')) { call('forgetPc'); setTimeout(render, 300); } }
+      else if (go === 'signout') { if (confirm('Sign out of GitHub in this app?')) call('signOutGithub'); }
+    });
+  });
+
+  window.homeRefresh = function () { render(); renderDevice(); };
+  window.homeBack = function () { return 'exit'; };
+  render();
+  renderDevice();
+  setInterval(render, 1000);
+  setInterval(renderDevice, 15000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- cloud -->
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M33,72 C24,72 19,66 19,59 C19,52 24,47 31,46 C33,37 41,31 50,31 C59,31 66,36 69,44 C70,44 71,44 72,44 C81,44 89,51 89,59 C89,66 83,72 75,72 Z" />
+    <!-- Windows panes -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M36,42 L52,39.6 L52,55 L36,55 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,39.3 L74,36.4 L74,55 L54,55 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M36,57 L52,57 L52,72.4 L36,70 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,57 L74,57 L74,75.6 L54,72.7 Z" />
+</vector>

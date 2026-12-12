@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application'
+}
+
+def buildNumber = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'app.cloudpc.windows'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.cloudpc.windows'
+        minSdk 24
+        targetSdk 34
+        versionCode buildNumber
+        versionName "1.0.${buildNumber}"
+        buildConfigField 'String', 'CODESPACE_REPO', "\"${System.getenv('CLOUDPC_REPO') ?: 'arghadeep752-commits/Gamesssssss'}\""
+        buildConfigField 'String', 'CODESPACE_BRANCH', "\"${System.getenv('CLOUDPC_BRANCH') ?: 'cloud-pc-windows'}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            def ks = System.getenv('CLOUDPC_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('CLOUDPC_STORE_PASS')
+                keyAlias 'cloudpcwin'
+                keyPassword System.getenv('CLOUDPC_STORE_PASS')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (System.getenv('CLOUDPC_KEYSTORE')) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

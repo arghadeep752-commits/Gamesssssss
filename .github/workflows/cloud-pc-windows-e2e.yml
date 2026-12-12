@@ -1,0 +1,135 @@
+# End-to-end test of the Cloud PC codespace setup: boots the same compose
+# file the codespace uses (real Windows 11 LTSC evaluation with KVM), lets
+# the first-start setup install Unity Hub, the Unity 6 editor and the apps,
+# then checks the agent commands, a restart, and the real phone page.
+# Results (screenshots, logs, timings) go to the cloud-pc-windows-ci branch.
+name: Cloud PC Windows - end-to-end test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [cloud-pc-windows]
+    paths:
+      - 'cloudpc/**'
+      - '.devcontainer/**'
+      - '.github/scripts/e2e_*.py'
+      - '.github/scripts/vncshot.py'
+      - '.github/scripts/portal_shot.py'
+      - '.github/workflows/cloud-pc-windows-e2e.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cloud-pc-windows-e2e
+  cancel-in-progress: true
+
+env:
+  CLOUDPC_STORAGE_DIR: /mnt/cloudpc/windows
+  CLOUDPC_SHARED_DIR: /mnt/cloudpc/windows/shared
+  CLOUDPC_RAM: 10G
+  CLOUDPC_CPUS: "4"
+  RESULTS: ${{ github.workspace }}/ci-results
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Enable KVM
+        run: |
+          ls -la /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/.ghcup /usr/local/lib/android /usr/local/share/boost /usr/local/share/chromium \
+            /usr/local/share/powershell /usr/share/dotnet /usr/share/swift /opt/ghc /opt/hostedtoolcache /opt/microsoft || true
+          docker system prune --all --force > /dev/null || true
+          sudo mkdir -p "$CLOUDPC_SHARED_DIR"
+          sudo chmod -R 777 /mnt/cloudpc
+          df -h / /mnt
+          mkdir -p "$RESULTS/shots"
+
+      - name: Start the Cloud PC (the codespace's compose file)
+        run: |
+          cat > /tmp/ci.override.yml <<'YML'
+          services:
+            windows:
+              ports:
+                - "127.0.0.1:5900:5900"
+          YML
+          docker compose -f .devcontainer/compose.yml -f /tmp/ci.override.yml up -d
+          docker image ls | tee "$RESULTS/docker-images.txt"
+          sleep 5
+          docker exec cloudpc-windows bash /workspaces/cloudpc/cloudpc/start.sh
+          docker exec cloudpc-windows cat /etc/version | tee "$RESULTS/dockur-version.txt" || true
+
+      - name: First start - Windows, Unity and apps install by themselves
+        run: python3 .github/scripts/e2e_wait.py "$RESULTS" 250
+
+      - name: Agent commands (screen size, clipboard, time zone, open apps)
+        if: always()
+        continue-on-error: true
+        run: python3 .github/scripts/e2e_checks.py "$RESULTS"
+
+      - name: The phone page shows Windows
+        if: always()
+        continue-on-error: true
+        run: |
+          pip install --quiet playwright==1.49.1
+          python3 -m playwright install --with-deps chromium > /dev/null
+          python3 .github/scripts/portal_shot.py "$RESULTS"
+
+      - name: Restart - Windows boots from its disk without reinstalling
+        if: always()
+        continue-on-error: true
+        run: |
+          ls -la "$CLOUDPC_STORAGE_DIR" | tee "$RESULTS/storage-before-restart.txt"
+          docker restart -t 150 cloudpc-windows
+          sleep 5
+          docker exec cloudpc-windows bash /workspaces/cloudpc/cloudpc/start.sh
+          python3 .github/scripts/e2e_wait.py "$RESULTS" 25 ready-only
+
+      - name: Collect results
+        if: always()
+        run: |
+          set +e
+          sudo cp "$CLOUDPC_SHARED_DIR/.cloudpc/"*.json "$RESULTS/" 2>/dev/null
+          sudo cp "$CLOUDPC_SHARED_DIR/.cloudpc/"*.log "$RESULTS/" 2>/dev/null
+          sudo chown -R "$(id -u):$(id -g)" "$RESULTS"
+          docker exec cloudpc-windows cat /tmp/cloudpc/console.log > "$RESULTS/console.log" 2>&1
+          docker exec cloudpc-windows cat /tmp/cloudpc/portal.log > "$RESULTS/portal.log" 2>&1
+          docker logs cloudpc-windows > "$RESULTS/dockur.log" 2>&1
+          {
+            echo "== storage (allocated)"; sudo du -sh "$CLOUDPC_STORAGE_DIR"/* 2>/dev/null
+            echo "== storage (apparent)"; sudo du -sh --apparent-size "$CLOUDPC_STORAGE_DIR"/* 2>/dev/null
+            echo "== df"; df -h / /mnt
+          } > "$RESULTS/disk.txt"
+          cat "$RESULTS/disk.txt"
+          cat "$RESULTS/checks.txt" 2>/dev/null
+          ls -la "$RESULTS" "$RESULTS/shots"
+
+      - name: Publish results to the cloud-pc-windows-ci branch
+        if: always()
+        run: |
+          set -e
+          cd "$RESULTS"
+          git init -q
+          git config user.name "cloud-pc-ci"
+          git config user.email "cloud-pc-ci@users.noreply.github.com"
+          echo "Run ${{ github.run_id }} on ${{ github.sha }}" > RUN.txt
+          git add -A
+          git commit -q -m "Cloud PC Windows e2e results (run ${{ github.run_number }})"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/cloud-pc-windows-ci
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cloud-pc-windows-e2e
+          path: ci-results

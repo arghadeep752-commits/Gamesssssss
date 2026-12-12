@@ -1,0 +1,8 @@
+# Scripts that run inside Windows need Windows line endings.
+cloudpc/oem/*.bat text eol=crlf
+cloudpc/oem/*.ps1 text eol=crlf
+cloudpc/oem/*.vbs text eol=crlf
+cloudpc/oem/*.txt text eol=crlf
+*.sh text eol=lf
+*.png binary
+*.jks binary

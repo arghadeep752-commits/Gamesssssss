@@ -1,0 +1,31 @@
+[
+  {"id": "unityhub", "name": "Unity Hub", "desc": "Manage Unity editors and projects", "category": "Installed", "icon": "U", "color": "#111827", "preinstalled": true, "open": "unityhub"},
+  {"id": "vscode", "name": "Visual Studio Code", "desc": "Code editor for your C# scripts", "category": "Installed", "icon": "VS", "color": "#0078d4", "preinstalled": true, "open": "vscode"},
+  {"id": "edge", "name": "Microsoft Edge", "desc": "Web browser", "category": "Installed", "icon": "e", "color": "#0c8484", "preinstalled": true, "open": "edge"},
+  {"id": "git", "name": "Git", "desc": "Version control (Unity packages from Git URLs need it)", "category": "Installed", "icon": "G", "color": "#f05133", "preinstalled": true, "open": "gitbash"},
+  {"id": "7zip", "name": "7-Zip", "desc": "Open ZIP, RAR and 7z archives", "category": "Installed", "icon": "7z", "color": "#334155", "preinstalled": true, "open": "7zip"},
+
+  {"id": "unity-android", "name": "Unity Android Build Support", "desc": "Build APKs for your phone (adds Android SDK, NDK and JDK)", "size": "≈ 4 GB", "category": "Unity", "icon": "A", "color": "#16a34a", "kind": "unity-module", "modules": ["android", "android-sdk-ndk-tools", "android-open-jdk"]},
+  {"id": "unity-webgl", "name": "Unity Web Build Support", "desc": "Build games that run in a browser", "size": "≈ 1 GB", "category": "Unity", "icon": "W", "color": "#ea580c", "kind": "unity-module", "modules": ["webgl"]},
+  {"id": "vs2022", "name": "Visual Studio 2022 Community", "desc": "Full IDE with the Unity game development tools", "size": "≈ 8 GB", "category": "Unity", "icon": "VS", "color": "#7c3aed", "kind": "choco", "choco": ["visualstudio2022community", "visualstudio2022-workload-managedgame"], "lnk": "Visual Studio 2022*"},
+
+  {"id": "blender", "name": "Blender", "desc": "3D modelling and animation", "size": "≈ 1 GB", "category": "Create", "icon": "B", "color": "#e87d0d", "kind": "choco", "choco": ["blender"], "lnk": "Blender*"},
+  {"id": "gimp", "name": "GIMP", "desc": "Image editor", "size": "≈ 400 MB", "category": "Create", "icon": "G", "color": "#5c5543", "kind": "choco", "choco": ["gimp"], "lnk": "GIMP*"},
+  {"id": "krita", "name": "Krita", "desc": "Painting and textures", "size": "≈ 500 MB", "category": "Create", "icon": "K", "color": "#3b82f6", "kind": "choco", "choco": ["krita"], "lnk": "Krita*"},
+  {"id": "paintnet", "name": "Paint.NET", "desc": "Quick image editing", "size": "≈ 150 MB", "category": "Create", "icon": "P", "color": "#2563eb", "kind": "choco", "choco": ["paint.net"], "lnk": "Paint.NET*"},
+  {"id": "audacity", "name": "Audacity", "desc": "Record and edit sound effects", "size": "≈ 100 MB", "category": "Create", "icon": "Au", "color": "#1e3a8a", "kind": "choco", "choco": ["audacity"], "lnk": "Audacity*"},
+  {"id": "obs", "name": "OBS Studio", "desc": "Record gameplay videos", "size": "≈ 400 MB", "category": "Create", "icon": "O", "color": "#302e31", "kind": "choco", "choco": ["obs-studio"], "lnk": "OBS Studio*"},
+
+  {"id": "chrome", "name": "Google Chrome", "desc": "Web browser", "size": "≈ 350 MB", "category": "Internet and office", "icon": "C", "color": "#16a34a", "kind": "choco", "choco": ["googlechrome"], "lnk": "Google Chrome*"},
+  {"id": "firefox", "name": "Firefox", "desc": "Web browser", "size": "≈ 250 MB", "category": "Internet and office", "icon": "F", "color": "#ea580c", "kind": "choco", "choco": ["firefox"], "lnk": "Firefox*"},
+  {"id": "libreoffice", "name": "LibreOffice", "desc": "Documents, spreadsheets and slides", "size": "≈ 700 MB", "category": "Internet and office", "icon": "L", "color": "#18a303", "kind": "choco", "choco": ["libreoffice-fresh"], "lnk": "LibreOffice*"},
+  {"id": "vlc", "name": "VLC media player", "desc": "Plays any video or music file", "size": "≈ 150 MB", "category": "Internet and office", "icon": "V", "color": "#f97316", "kind": "choco", "choco": ["vlc"], "lnk": "VLC media player*"},
+  {"id": "discord", "name": "Discord", "desc": "Chat with your team", "size": "≈ 400 MB", "category": "Internet and office", "icon": "D", "color": "#5865f2", "kind": "choco", "choco": ["discord"], "lnk": "Discord*"},
+
+  {"id": "notepadpp", "name": "Notepad++", "desc": "Light text and code editor", "size": "≈ 20 MB", "category": "Developer tools", "icon": "N", "color": "#65a30d", "kind": "choco", "choco": ["notepadplusplus"], "lnk": "Notepad++*"},
+  {"id": "github-desktop", "name": "GitHub Desktop", "desc": "Commit and push your projects", "size": "≈ 400 MB", "category": "Developer tools", "icon": "GH", "color": "#6e40c9", "kind": "choco", "choco": ["github-desktop"], "lnk": "GitHub Desktop*"},
+  {"id": "python", "name": "Python 3", "desc": "Scripting and tools", "size": "≈ 150 MB", "category": "Developer tools", "icon": "Py", "color": "#3776ab", "kind": "choco", "choco": ["python"], "lnk": "IDLE*"},
+  {"id": "nodejs", "name": "Node.js LTS", "desc": "JavaScript runtime", "size": "≈ 100 MB", "category": "Developer tools", "icon": "JS", "color": "#3c873a", "kind": "choco", "choco": ["nodejs-lts"], "lnk": "Node.js command prompt*"},
+  {"id": "dotnet-sdk", "name": ".NET 8 SDK", "desc": "C# tools (VS Code C# Dev Kit needs it)", "size": "≈ 800 MB", "category": "Developer tools", "icon": ".N", "color": "#512bd4", "kind": "choco", "choco": ["dotnet-8.0-sdk"]},
+  {"id": "androidstudio", "name": "Android Studio", "desc": "Android apps and the Android emulator tools", "size": "≈ 3 GB", "category": "Developer tools", "icon": "AS", "color": "#3ddc84", "kind": "choco", "choco": ["androidstudio"], "lnk": "Android Studio*"}
+]

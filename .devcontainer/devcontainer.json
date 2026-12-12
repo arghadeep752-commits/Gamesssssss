@@ -1,0 +1,44 @@
+{
+  "name": "Cloud PC Windows (Windows 11 + Unity)",
+  "dockerComposeFile": "compose.yml",
+  "service": "windows",
+  "workspaceFolder": "/workspaces/cloudpc",
+  "shutdownAction": "stopCompose",
+  "hostRequirements": {
+    "cpus": 8,
+    "memory": "32gb",
+    "storage": "64gb"
+  },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "Cloud PC",
+      "onAutoForward": "silent"
+    }
+  },
+  "otherPortsAttributes": {
+    "onAutoForward": "ignore"
+  },
+  "initializeCommand": "docker system prune --all --force",
+  "postStartCommand": "bash /workspaces/cloudpc/cloudpc/start.sh",
+  "postAttachCommand": "bash /workspaces/cloudpc/cloudpc/console.sh",
+  "customizations": {
+    "codespaces": {
+      "openFiles": ["README.md"]
+    },
+    "vscode": {
+      "settings": {
+        "files.watcherExclude": {
+          "**/.devcontainer/windows/**": true
+        },
+        "search.exclude": {
+          "**/.devcontainer/windows/**": true
+        },
+        "files.exclude": {
+          "**/.devcontainer/windows": true
+        },
+        "terminal.integrated.enablePersistentSessions": true
+      }
+    }
+  }
+}
