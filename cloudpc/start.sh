@@ -7,7 +7,8 @@ RUN=/tmp/cloudpc
 mkdir -p "$RUN"
 touch "$RUN/console.log"
 
-if [ -f "$RUN/supervisor.pid" ] && kill -0 "$(cat "$RUN/supervisor.pid")" 2>/dev/null; then
+PID="$(cat "$RUN/supervisor.pid" 2>/dev/null || true)"
+if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null && grep -q "supervisor.pid" "/proc/$PID/cmdline" 2>/dev/null; then
   echo "Cloud PC portal is already running."
   exit 0
 fi

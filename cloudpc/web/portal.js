@@ -17,6 +17,12 @@ const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
+// True when the app offers this bridge method. (Its void methods return
+// undefined, so the return value cannot tell whether the call happened.)
+function appHas(name) {
+  try { return !!(app && typeof app[name] === 'function'); } catch (e) { return false; }
+}
+
 function appCall(name, ...args) {
   try {
     if (app && typeof app[name] === 'function') return app[name](...args);
@@ -1916,7 +1922,7 @@ function showPowerOff() {
       label: 'Stop it now',
       kind: 'danger',
       onClick: () => {
-        if (inApp && appCall('openCodespaces') !== undefined) return;
+        if (appHas('openCodespaces')) { appCall('openCodespaces'); return; }
         window.open('https://github.com/codespaces', '_blank');
       },
     },

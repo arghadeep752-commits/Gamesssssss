@@ -12,7 +12,7 @@
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 
-$AgentVersion = '1.0.0'
+$AgentVersion = '1.0.1'
 $Root = 'C:\CloudPC'
 $StateDir = '\\host.lan\Data\.cloudpc'
 $Inbox = Join-Path $StateDir 'inbox'
@@ -419,8 +419,30 @@ function Write-Heartbeat {
     apps    = $script:Apps
     unity   = [ordered]@{ hub = (Test-Path -LiteralPath $HubExe); editor = (Get-UnityVersion); running = $unityRunning }
     setup   = $(if (Test-Path -LiteralPath $DoneFlag) { 'done' } else { 'running' })
+    license = $script:License
   }
   Write-JsonFile (Join-Path $StateDir 'agent.json') $hb
+}
+
+# ---- Windows evaluation licence -------------------------------------------------------------------
+# Until the evaluation is activated online, Windows turns itself off about an
+# hour after it starts. Check now and then; if it is not activated, start an
+# online activation in the background (it can take a minute or two).
+$script:License = $null
+function Step-License {
+  $lic = $null
+  try {
+    $lic = Get-CimInstance -ClassName SoftwareLicensingProduct -ErrorAction Stop `
+      -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" | Select-Object -First 1
+  } catch { return }
+  if (-not $lic) { return }
+  $script:License = [ordered]@{ status = [int]$lic.LicenseStatus; name = [string]$lic.Name; minutesLeft = [int]$lic.GracePeriodRemaining }
+  if ($lic.LicenseStatus -ne 1) {
+    Write-Log ('Windows is not activated (status {0}); activating it online' -f $lic.LicenseStatus)
+    try {
+      Start-Process -FilePath 'cscript.exe' -ArgumentList @('//B', '//NoLogo', (Join-Path $env:SystemRoot 'System32\slmgr.vbs'), '/ato') -WindowStyle Hidden
+    } catch { Write-Log ('activation: ' + $_.Exception.Message) }
+  }
 }
 
 # ---- resume an interrupted first-start setup ------------------------------------------------------------
@@ -439,6 +461,7 @@ Write-Log ('Cloud PC agent {0} started' -f $AgentVersion)
 Update-Builtins
 $lastBeat = [DateTime]::MinValue
 $lastSetupCheck = Get-Date
+$lastLicense = [DateTime]::MinValue
 while ($true) {
   try { Step-Inbox } catch { Write-Log ('inbox: ' + $_.Exception.Message) }
   try { Step-Clipboard } catch { }
@@ -446,6 +469,12 @@ while ($true) {
   if (((Get-Date) - $lastBeat).TotalSeconds -ge 4) {
     try { Write-Heartbeat } catch { Write-Log ('heartbeat: ' + $_.Exception.Message) }
     $lastBeat = Get-Date
+  }
+  $licenseEvery = 600
+  if ($script:License -and $script:License.status -ne 1) { $licenseEvery = 180 }
+  if (((Get-Date) - $lastLicense).TotalSeconds -ge $licenseEvery) {
+    try { Step-License } catch { }
+    $lastLicense = Get-Date
   }
   if (((Get-Date) - $lastSetupCheck).TotalSeconds -ge 90) {
     try { Step-Setup } catch { }

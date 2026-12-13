@@ -117,20 +117,22 @@ function Get-File([string]$Url, [string]$Dest, [string]$Label, [double]$Expected
     $curlArgs = @('-L', '--fail', '--silent', '--show-error', '--retry', '5', '--retry-delay', '5', '--retry-all-errors',
                   '--connect-timeout', '30', '-C', '-', '-o', ('"' + $Dest + '"'), ('"' + $Url + '"'))
     $p = Start-Process -FilePath 'curl.exe' -ArgumentList $curlArgs -NoNewWindow -PassThru
+    # Windows PowerShell only keeps ExitCode if the process handle is opened right away.
+    $null = $p.Handle
     while (-not $p.HasExited) {
       Start-Sleep -Seconds 3
       if ($Expected -gt 0 -and (Test-Path -LiteralPath $Dest)) {
         $have = (Get-Item -LiteralPath $Dest).Length
         $frac = [Math]::Min(1.0, $have / $Expected)
-        Set-Step $StepId '' ('Downloading {0}: {1} of {2}' -f $Label, (Format-GB $have), (Format-GB $Expected)) ($From + ($To - $From) * $frac)
+        Set-Step $StepId '' ('Downloading {0}: {1} of {2}' -f $Label, (Format-GB $have), (Format-GB ([Math]::Max($have, $Expected)))) ($From + ($To - $From) * $frac)
       }
     }
     $p.WaitForExit()
+    $code = $p.ExitCode
     $have = 0
     if (Test-Path -LiteralPath $Dest) { $have = (Get-Item -LiteralPath $Dest).Length }
-    if ($p.ExitCode -eq 0 -and $have -gt 100KB) { return }
-    if ($Expected -gt 0 -and $have -ge $Expected) { return }
-    Write-Log ('Download of {0} failed (curl exit {1}), attempt {2}' -f $Label, $p.ExitCode, $attempt)
+    if ($code -eq 0 -and $have -gt 100KB) { return }
+    Write-Log ('Download of {0} failed (curl exit {1}, {2} bytes), attempt {3}' -f $Label, $code, $have, $attempt)
     Start-Sleep -Seconds (10 * $attempt)
   }
   throw ('Could not download ' + $Label)
@@ -138,6 +140,7 @@ function Get-File([string]$Url, [string]$Dest, [string]$Label, [double]$Expected
 
 function Invoke-Quiet([string]$File, [string[]]$Arguments, [int]$TimeoutMinutes = 60) {
   $p = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru -WindowStyle Hidden
+  $null = $p.Handle
   if (-not $p.WaitForExit($TimeoutMinutes * 60 * 1000)) {
     try { $p.Kill() } catch { }
     throw ('{0} did not finish in {1} minutes' -f (Split-Path $File -Leaf), $TimeoutMinutes)
@@ -169,7 +172,43 @@ function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments = '', [
 }
 
 # ---- 1. Windows tuned for a cloud PC ------------------------------------------------
+# The Windows evaluation has to be activated online once. Until it is, the
+# Windows License Monitoring Service turns Windows off about an hour after it
+# starts. The answer file skips automatic activation, so do it here.
+$WindowsAppId = '55c92734-d682-4d71-983e-d6ec3f16059f'
+function Get-WindowsLicense {
+  try {
+    return Get-CimInstance -ClassName SoftwareLicensingProduct -ErrorAction Stop `
+      -Filter ("ApplicationID='{0}' AND PartialProductKey IS NOT NULL" -f $WindowsAppId) | Select-Object -First 1
+  } catch { return $null }
+}
+
+function Enable-WindowsLicense {
+  for ($i = 1; $i -le 3; $i++) {
+    $lic = Get-WindowsLicense
+    if ($lic -and $lic.LicenseStatus -eq 1) {
+      Write-Log ('Windows is activated: {0} ({1} days left)' -f $lic.Name, [int]($lic.GracePeriodRemaining / 1440))
+      return
+    }
+    try {
+      $p = Start-Process -FilePath 'cscript.exe' -ArgumentList @('//B', '//NoLogo', (Join-Path $env:SystemRoot 'System32\slmgr.vbs'), '/ato') -PassThru -WindowStyle Hidden
+      $null = $p.Handle
+      $null = $p.WaitForExit(180000)
+    } catch { Write-Log ('Activation: ' + $_.Exception.Message) }
+    Start-Sleep -Seconds (5 * $i)
+  }
+  $lic = Get-WindowsLicense
+  if ($lic -and $lic.LicenseStatus -eq 1) {
+    Write-Log ('Windows is activated: {0} ({1} days left)' -f $lic.Name, [int]($lic.GracePeriodRemaining / 1440))
+    return
+  }
+  $status = 'unknown'
+  if ($lic) { $status = $lic.LicenseStatus }
+  Add-Problem ('Windows could not be activated online yet (status {0}). Until it is, it restarts about once an hour; the Cloud PC agent keeps trying.' -f $status)
+}
+
 function Set-WindowsTuning {
+  Invoke-Safely 'activation' { Enable-WindowsLicense }
   # Never sleep, lock or hibernate: the PC is used through the app.
   Invoke-Safely 'power' {
     & powercfg.exe /setactive SCHEME_MIN | Out-Null
@@ -187,7 +226,7 @@ function Set-WindowsTuning {
   Set-Reg 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'NoAutoUpdate' 1
   Set-Reg 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' 'DoNotConnectToWindowsUpdateInternetLocations' 1
   Set-Reg 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' 'DODownloadMode' 0
-  foreach ($svc in @('wuauserv', 'UsoSvc', 'DoSvc', 'SysMain', 'WSearch', 'DiagTrack')) {
+  foreach ($svc in @('wuauserv', 'UsoSvc', 'SysMain', 'WSearch', 'DiagTrack')) {
     Invoke-Safely ('service ' + $svc) {
       Stop-Service -Name $svc -Force -ErrorAction SilentlyContinue
       Set-Service -Name $svc -StartupType Disabled -ErrorAction Stop
@@ -272,6 +311,18 @@ function Install-UnityHub {
 }
 
 # ---- 4. Unity editor (newest Unity 6 LTS) -------------------------------------------------
+function ConvertTo-Bytes($Value) {
+  if ($null -eq $Value) { return 0.0 }
+  if ($Value -is [ValueType] -or $Value -is [string]) { return [double]$Value }
+  $n = [double]$Value.value
+  switch -Regex ([string]$Value.unit) {
+    '^KILO' { return $n * 1KB }
+    '^MEGA' { return $n * 1MB }
+    '^GIGA' { return $n * 1GB }
+    default { return $n }
+  }
+}
+
 function Get-UnityRelease {
   $api = 'https://services.api.unity.com/unity/editor/release/v1/releases?stream=LTS&platform=WINDOWS&architecture=X86_64&limit=25&order=RELEASE_DATE_DESC'
   for ($i = 1; $i -le 3; $i++) {
@@ -282,7 +333,7 @@ function Get-UnityRelease {
         $dl = $pick.downloads | Where-Object { $_.platform -eq 'WINDOWS' -and $_.architecture -eq 'X86_64' } | Select-Object -First 1
         return [ordered]@{
           version = [string]$pick.version; changeset = [string]$pick.shortRevision
-          url = [string]$dl.url; download = [double]$dl.downloadSize; installed = [double]$dl.installedSize
+          url = [string]$dl.url; download = (ConvertTo-Bytes $dl.downloadSize); installed = (ConvertTo-Bytes $dl.installedSize)
         }
       }
     } catch { Write-Log ('Unity release list: ' + $_.Exception.Message) }
@@ -313,32 +364,40 @@ function Install-UnityEditor {
   New-Item -ItemType Directory -Force -Path $EditorRoot | Out-Null
 
   # First choice: Unity Hub installs it, so the Hub knows the editor and can add modules later.
-  Set-Step 'editor' 'running' ('Unity Hub is downloading Unity {0} ({1})' -f $rel.version, (Format-GB $rel.download)) 0.02
-  try {
-    Start-Process -FilePath $HubExe -ArgumentList @('--', '--headless', 'install-path', '--set', ('"' + $EditorRoot + '"')) -Wait -WindowStyle Hidden
-  } catch { Write-Log ('install-path: ' + $_.Exception.Message) }
-  $hubArgs = @('--', '--headless', 'install', '--version', $rel.version, '--changeset', $rel.changeset)
-  $drive = New-Object System.IO.DriveInfo('C')
-  $freeAtStart = [double]$drive.AvailableFreeSpace
-  $total = [Math]::Max(1.0, $rel.download + $rel.installed)
-  $p = Start-Process -FilePath $HubExe -ArgumentList $hubArgs -PassThru -WindowStyle Hidden
-  $start = Get-Date
-  while (-not $p.HasExited) {
-    Start-Sleep -Seconds 8
-    $mins = ((Get-Date) - $start).TotalMinutes
-    $drive.Refresh()
-    $used = [Math]::Max(0.0, $freeAtStart - [double]$drive.AvailableFreeSpace)
-    $frac = [Math]::Min(0.97, 0.02 + 0.95 * $used / $total)
-    if ($used -lt $rel.download) {
-      $msg = 'Downloading Unity {0}: {1} of {2}' -f $rel.version, (Format-GB $used), (Format-GB $rel.download)
-    } else {
-      $msg = 'Installing Unity {0} (about {1})' -f $rel.version, (Format-GB $rel.installed)
-    }
-    Set-Step 'editor' '' $msg $frac
-    if ($mins -gt 100) { try { $p.Kill() } catch { }; Write-Log 'Unity Hub install took too long'; break }
+  if (Test-Path -LiteralPath $HubExe) {
+    Set-Step 'editor' 'running' ('Unity Hub is downloading Unity {0} ({1})' -f $rel.version, (Format-GB $rel.download)) 0.02
+    try {
+      try {
+        Start-Process -FilePath $HubExe -ArgumentList @('--', '--headless', 'install-path', '--set', ('"' + $EditorRoot + '"')) -Wait -WindowStyle Hidden
+      } catch { Write-Log ('install-path: ' + $_.Exception.Message) }
+      $hubArgs = @('--', '--headless', 'install', '--version', $rel.version, '--changeset', $rel.changeset)
+      $drive = New-Object System.IO.DriveInfo('C')
+      $freeAtStart = [double]$drive.AvailableFreeSpace
+      $total = [Math]::Max(1.0, $rel.download + $rel.installed)
+      $p = Start-Process -FilePath $HubExe -ArgumentList $hubArgs -PassThru -WindowStyle Hidden
+      $null = $p.Handle
+      $start = Get-Date
+      while (-not $p.HasExited) {
+        Start-Sleep -Seconds 8
+        $mins = ((Get-Date) - $start).TotalMinutes
+        $drive.Refresh()
+        $used = [Math]::Max(0.0, $freeAtStart - [double]$drive.AvailableFreeSpace)
+        $frac = [Math]::Min(0.97, 0.02 + 0.95 * $used / $total)
+        if ($used -lt $rel.download) {
+          $msg = 'Downloading Unity {0}: {1} of {2}' -f $rel.version, (Format-GB $used), (Format-GB $rel.download)
+        } else {
+          $msg = 'Installing Unity {0} (about {1})' -f $rel.version, (Format-GB $rel.installed)
+        }
+        Set-Step 'editor' '' $msg $frac
+        if ($mins -gt 100) { try { $p.Kill() } catch { }; Write-Log 'Unity Hub install took too long'; break }
+      }
+      Write-Log ('Unity Hub finished the editor install (exit {0})' -f $p.ExitCode)
+      # The Hub can return before the editor files are complete; wait for Unity.exe.
+      for ($i = 0; $i -lt 30 -and -not (Test-Editor $rel.version); $i++) { Start-Sleep -Seconds 4 }
+    } catch { Write-Log ('Unity Hub install: ' + $_.Exception.Message) }
+  } else {
+    Write-Log 'Unity Hub is not installed, so the Unity installer is used for the editor'
   }
-  # The Hub can return before the editor files are complete; wait for Unity.exe.
-  for ($i = 0; $i -lt 30 -and -not (Test-Editor $rel.version); $i++) { Start-Sleep -Seconds 4 }
 
   if (-not (Test-Editor $rel.version)) {
     # Second choice: the editor's own installer.
@@ -463,9 +522,7 @@ foreach ($s in $steps) {
 }
 Invoke-Safely 'desktop' { Set-Desktop }
 
-# Tidy up and give the freed space back to the host disk.
 Remove-Item -LiteralPath $Downloads -Recurse -Force -ErrorAction SilentlyContinue
-Invoke-Safely 'retrim' { Optimize-Volume -DriveLetter C -ReTrim -ErrorAction Stop | Out-Null }
 
 $State.finished = (Get-Date).ToUniversalTime().ToString('o')
 $failed = @($State.steps.Keys | Where-Object { $State.steps[$_] -ne 'done' })
@@ -482,5 +539,7 @@ if ($failed.Count -eq 0) {
 # Show Unity Hub so the first thing to do (sign in) is right there.
 if (Test-Path -LiteralPath $HubExe) { Start-Process -FilePath $HubExe }
 Write-Log 'Cloud PC setup finished'
+# Give the space of the deleted downloads back to the host disk (takes a few minutes).
+Invoke-Safely 'retrim' { Optimize-Volume -DriveLetter C -ReTrim -ErrorAction Stop | Out-Null }
 $mutex.ReleaseMutex()
 Start-Sleep -Seconds 5

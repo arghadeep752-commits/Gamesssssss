@@ -25,6 +25,8 @@ env:
   CLOUDPC_SHARED_DIR: /mnt/cloudpc/windows/shared
   CLOUDPC_RAM: 10G
   CLOUDPC_CPUS: "4"
+  # Test this commit's portal, not the newest one from the branch.
+  CLOUDPC_NO_UPDATE: "1"
   RESULTS: ${{ github.workspace }}/ci-results
 
 jobs:
@@ -62,8 +64,13 @@ jobs:
           YML
           docker compose -f .devcontainer/compose.yml -f /tmp/ci.override.yml up -d
           docker image ls | tee "$RESULTS/docker-images.txt"
-          sleep 5
-          docker exec -e CLOUDPC_NO_UPDATE=1 cloudpc-windows bash /workspaces/cloudpc/cloudpc/start.sh
+          # The container's startup hook starts the portal by itself (no start.sh here).
+          for i in $(seq 1 60); do
+            curl -s -o /dev/null http://127.0.0.1:8080/api/ping && { echo "portal up after $((i * 2)) s"; break; }
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:8080/api/ping > /dev/null
+          docker exec cloudpc-windows cat /tmp/cloudpc/hook.log || true
           docker exec cloudpc-windows cat /etc/version | tee "$RESULTS/dockur-version.txt" || true
 
       - name: First start - Windows, Unity and apps install by themselves
@@ -84,7 +91,17 @@ jobs:
           python3 -m playwright install --with-deps chromium > /dev/null
           python3 .github/scripts/portal_shot.py "$RESULTS"
 
-      - name: Restart - Windows boots from its disk without reinstalling
+      - name: Stays on past the hour (Windows evaluation activated)
+        if: always()
+        continue-on-error: true
+        run: python3 .github/scripts/e2e_lifecycle.py "$RESULTS" stay
+
+      - name: Windows shut down - the PC starts again by itself
+        if: always()
+        continue-on-error: true
+        run: python3 .github/scripts/e2e_lifecycle.py "$RESULTS" shutdown
+
+      - name: Restart - Windows boots from its disk, the portal comes back by itself
         if: always()
         continue-on-error: true
         env:
@@ -92,8 +109,6 @@ jobs:
         run: |
           ls -la "$CLOUDPC_STORAGE_DIR" | tee "$RESULTS/storage-before-restart.txt"
           docker restart -t 150 cloudpc-windows
-          sleep 5
-          docker exec -e CLOUDPC_NO_UPDATE=1 cloudpc-windows bash /workspaces/cloudpc/cloudpc/start.sh
           python3 .github/scripts/e2e_wait.py "$RESULTS" 25 ready-only
 
       - name: Collect results

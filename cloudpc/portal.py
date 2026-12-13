@@ -41,7 +41,7 @@ import threading
 import time
 import urllib.parse
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("CLOUDPC_PORT", "8080"))
@@ -200,7 +200,11 @@ class Status:
         now = time.time()
         msg = self.dockur_message()
         running = qemu_running()
-        installed = os.path.exists(os.path.join(STORAGE, "windows.boot"))
+        # dockur writes windows.boot only when Windows first shuts down; setup
+        # and agent files on the share prove the installed Windows has started.
+        installed = (os.path.exists(os.path.join(STORAGE, "windows.boot"))
+                     or os.path.exists(os.path.join(STATE_DIR, "setup.json"))
+                     or os.path.exists(os.path.join(STATE_DIR, "agent.json")))
         iso_files = []
         try:
             iso_files = [f for f in os.listdir(STORAGE) if f.lower().endswith(".iso")]
@@ -267,6 +271,12 @@ class Status:
             phase, title = "finishing", "Finishing Windows setup"
             detail = "Windows is getting ready for its first start."
             progress = None
+
+        lic = agent.get("license") if isinstance(agent, dict) else None
+        if phase == "ready" and isinstance(lic, dict) and lic.get("status") not in (None, 1):
+            title = "Your PC is ready (with warnings)"
+            note = "Windows is not activated yet, so it restarts about once an hour; the agent keeps trying."
+            error = (error + "; " + note) if error else note
 
         if phase in ("ready", "booting", "installing", "finishing"):
             progress = None if phase != "setup" else progress

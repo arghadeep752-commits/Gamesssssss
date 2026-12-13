@@ -24,6 +24,7 @@ services:
       LOSSY: "Y"
       # Port 8080 is the Cloud PC portal: do not send it on to Windows.
       HOST_PORTS: "8080"
+      CLOUDPC_NO_UPDATE: "${CLOUDPC_NO_UPDATE:-0}"
     devices:
       - /dev/kvm
       - /dev/net/tun
@@ -35,6 +36,10 @@ services:
       - ${CLOUDPC_STORAGE_DIR:-./windows}:/storage
       - ${CLOUDPC_SHARED_DIR:-./windows/shared}:/shared
       - ../cloudpc/oem:/oem:ro
+      # The container runs this hook every time it starts: it starts the portal.
+      - ../cloudpc/hook.sh:/run/start.sh:ro
       - ..:/workspaces/cloudpc:cached
-    restart: on-failure
+    # If Windows shuts down (for example the evaluation's hourly shutdown before it
+    # is activated), start it again: inside a running codespace it should always run.
+    restart: unless-stopped
     stop_grace_period: 2m
