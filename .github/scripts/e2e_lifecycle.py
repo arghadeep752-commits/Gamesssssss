@@ -102,7 +102,10 @@ elif MODE == 'shutdown':
         if line != last:
             note(line)
             last = line
-        if s.get('phase') == 'ready':
-            finish(True, 'the PC was back and ready %d s after Windows shut down' % (time.time() - t0))
+        beat = (s.get('agent') or {}).get('time') or 0
+        if s.get('phase') == 'ready' and beat > t0 + 5:
+            finish(True, 'the PC was back and ready %d s after Windows shut down (agent heartbeat is new)' % (time.time() - t0))
+        if s.get('phase') == 'ready' and beat <= t0 + 5:
+            note('portal says ready, but the last agent heartbeat is from before the shutdown')
         time.sleep(5)
     finish(False, 'the PC did not get ready again within 20 minutes')

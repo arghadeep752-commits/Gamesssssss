@@ -14,14 +14,20 @@ def api(path, body=None):
     with urllib.request.urlopen(req, timeout=20) as r:
         return json.load(r)
 
-def command(cmd, args, wait=20):
+LATENCY = []
+
+
+def command(cmd, args, wait=30):
+    t0 = time.time()
     cid = api('/api/command', {'cmd': cmd, 'args': args})['id']
-    end = time.time() + wait
+    end = t0 + wait
     while time.time() < end:
         r = api('/api/command/' + cid)
         if r.get('done'):
+            LATENCY.append((cmd, time.time() - t0))
             return r['result']
-        time.sleep(1)
+        time.sleep(0.25)
+    LATENCY.append((cmd, None))
     return None
 
 def shot(tag):
@@ -43,11 +49,15 @@ for a in ('vscode', 'git', '7zip', 'edge'):
     check('app %s' % a, apps.get(a) == 'installed', apps.get(a) or 'missing')
 check('agent lists screen sizes', len(agent.get('modes') or []) > 2, ', '.join((agent.get('modes') or [])[:12]))
 
+# The agent picks the closest size the display driver offers (1600x900 may not
+# be one); the screen must end up at the size it reports.
 r = command('resolution', {'w': 1600, 'h': 900})
 time.sleep(6)
 st = api('/api/status')
 scr = (st.get('agent') or {}).get('screen') or {}
-check('screen size 1600x900', bool(r and r.get('ok')) and scr.get('w') == 1600, '%s -> %s' % (r, scr))
+msg = str((r or {}).get('message') or '')
+want = '%dx%d' % (scr.get('w', 0), scr.get('h', 0))
+check('screen size (closest to 1600x900)', bool(r and r.get('ok')) and (want in msg or scr.get('w') == 1600), '%s -> %s' % (r, scr))
 shot('1600x900')
 r = command('resolution', {'w': 1366, 'h': 768})
 time.sleep(4)
@@ -67,6 +77,10 @@ r = command('open', {'app': 'vscode'})
 check('open VS Code', bool(r and r.get('ok')), str(r))
 time.sleep(25)
 shot('vscode')
+
+slow = [(c, t) for c, t in LATENCY if t is None or t > 8]
+check('commands reach Windows quickly', not slow,
+      ', '.join('%s %s' % (c, 'no answer' if t is None else '%.1fs' % t) for c, t in LATENCY))
 
 with open(os.path.join(RESULTS, 'checks.txt'), 'w') as f:
     f.write('\n'.join(out) + '\n')

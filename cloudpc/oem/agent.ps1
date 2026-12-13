@@ -12,7 +12,7 @@
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 
-$AgentVersion = '1.0.1'
+$AgentVersion = '1.0.3'
 $Root = 'C:\CloudPC'
 $StateDir = '\\host.lan\Data\.cloudpc'
 $Inbox = Join-Path $StateDir 'inbox'
@@ -22,6 +22,10 @@ $LogFile = Join-Path $Root 'agent.log'
 $LogDir = Join-Path $Root 'logs'
 $DoneFlag = Join-Path $Root 'setup.done'
 $HubExe = 'C:\Program Files\Unity Hub\Unity Hub.exe'
+# Commands come straight from the portal over HTTP (the shared folder is the
+# fallback: Windows can see its folder listing late).
+$PortalUrl = 'http://host.lan:8080'
+$TokenFile = Join-Path $StateDir 'agent-token'
 $EditorRoot = 'C:\Program Files\Unity\Hub\Editor'
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 
@@ -159,6 +163,29 @@ foreach ($k in @($Apps.Keys)) { if ($Apps[$k] -eq 'installing' -or $Apps[$k] -eq
 
 function Save-Apps { try { Write-JsonFile $AppsFile $Apps } catch { } }
 
+# Unity Hub 3 lives in Program Files; the newer native Hub is an app package
+# (UnityTechnologies.UnityHub) that Hub 3 can update itself into.
+function Get-HubPackage {
+  try { return Get-AppxPackage -Name 'UnityTechnologies.UnityHub' -ErrorAction Stop | Select-Object -First 1 } catch { return $null }
+}
+
+function Test-Hub {
+  if (Test-Path -LiteralPath $HubExe) { return $true }
+  return [bool](Get-HubPackage)
+}
+
+function Start-Hub {
+  if (Test-Path -LiteralPath $HubExe) { Start-Process -FilePath $HubExe; return $true }
+  $pkg = Get-HubPackage
+  if (-not $pkg) { return $false }
+  try { Start-Process -FilePath 'unityhub'; return $true } catch { }
+  try {
+    $appId = (Get-AppxPackageManifest -Package $pkg.PackageFullName).Package.Applications.Application.Id | Select-Object -First 1
+    Start-Process -FilePath 'explorer.exe' -ArgumentList ('shell:AppsFolder\' + $pkg.PackageFamilyName + '!' + $appId)
+    return $true
+  } catch { return $false }
+}
+
 function Update-Builtins {
   $checks = @{
     unityhub = $HubExe
@@ -171,6 +198,7 @@ function Update-Builtins {
     if (Test-Path -LiteralPath $checks[$k]) { $Apps[$k] = 'installed' }
     elseif ($Apps[$k] -eq 'installed') { $Apps.Remove($k) }
   }
+  if (-not $Apps['unityhub'] -and (Get-HubPackage)) { $Apps['unityhub'] = 'installed' }
 }
 
 function Get-UnityVersion {
@@ -319,6 +347,10 @@ function Open-App($a) {
   try {
     if ($id -eq 'shared') { Start-Process -FilePath 'explorer.exe' -ArgumentList '\\host.lan\Data'; return @{ ok = $true; message = 'Opened Shared' } }
     if ($id -eq 'settings') { Start-Process 'ms-settings:'; return @{ ok = $true; message = 'Opened Settings' } }
+    if ($id -eq 'unityhub') {
+      if (Start-Hub) { return @{ ok = $true; message = 'Opened' } }
+      return @{ ok = $false; message = 'Not installed yet' }
+    }
     if ($id -eq 'display') { Start-Process 'ms-settings:display'; return @{ ok = $true; message = 'Opened Display settings' } }
     if ($map.ContainsKey($id)) {
       $target = $map[$id]
@@ -359,6 +391,60 @@ function Invoke-Command1($c) {
   }
 }
 
+$script:Token = ''
+$script:HttpOk = $false
+$script:HttpRetryAt = [DateTime]::MinValue
+$script:Seen = New-Object 'System.Collections.Generic.HashSet[string]'
+
+function Read-Token {
+  try { $script:Token = ([IO.File]::ReadAllText($TokenFile)).Trim() } catch { $script:Token = '' }
+}
+
+function Invoke-Portal([string]$Method, [string]$Path, $Body = $null) {
+  $req = [System.Net.HttpWebRequest]::Create($PortalUrl + $Path)
+  $req.Method = $Method
+  $req.Timeout = 4000
+  $req.ReadWriteTimeout = 4000
+  $req.Proxy = $null
+  $req.KeepAlive = $true
+  $req.Headers.Add('X-CloudPC', '1')
+  $req.Headers.Add('X-CloudPC-Agent', $script:Token)
+  if ($null -ne $Body) {
+    $bytes = $Utf8.GetBytes(($Body | ConvertTo-Json -Depth 6 -Compress))
+    $req.ContentType = 'application/json'
+    $req.ContentLength = $bytes.Length
+    $stream = $req.GetRequestStream()
+    try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Close() }
+  }
+  $resp = $req.GetResponse()
+  try {
+    $reader = New-Object System.IO.StreamReader($resp.GetResponseStream(), $Utf8)
+    $text = $reader.ReadToEnd()
+    $reader.Close()
+  } finally { $resp.Close() }
+  if (-not $text) { return $null }
+  return ($text | ConvertFrom-Json)
+}
+
+function Send-Result($c, $res) {
+  $res.id = [string]$c.id
+  $res.time = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+  if ($script:HttpOk) {
+    try { $null = Invoke-Portal 'POST' '/api/agent/result' $res; return } catch { }
+  }
+  try { Write-JsonFile (Join-Path $Outbox ([string]$c.id + '.json')) $res } catch { }
+}
+
+function Invoke-AgentCommand($c) {
+  $id = [string]$c.id
+  if (-not $id -or -not $script:Seen.Add($id)) { return }
+  $res = $null
+  try { $res = Invoke-Command1 $c } catch { $res = @{ ok = $false; message = $_.Exception.Message } }
+  if (-not $res) { $res = @{ ok = $false; message = 'No result' } }
+  Send-Result $c $res
+  Write-Log ('{0}: {1}' -f $c.cmd, $res.message)
+}
+
 function Step-Inbox {
   if (-not (Test-Path -LiteralPath $Inbox)) { return }
   $files = Get-ChildItem -LiteralPath $Inbox -Filter '*.json' -ErrorAction SilentlyContinue | Sort-Object Name
@@ -366,14 +452,33 @@ function Step-Inbox {
     $c = Read-JsonFile $f.FullName
     Remove-Item -LiteralPath $f.FullName -Force -ErrorAction SilentlyContinue
     if (-not $c) { continue }
-    $res = $null
-    try { $res = Invoke-Command1 $c } catch { $res = @{ ok = $false; message = $_.Exception.Message } }
-    if (-not $res) { $res = @{ ok = $false; message = 'No result' } }
-    $res.id = [string]$c.id
-    $res.time = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-    try { Write-JsonFile (Join-Path $Outbox ([string]$c.id + '.json')) $res } catch { }
-    Write-Log ('{0}: {1}' -f $c.cmd, $res.message)
+    Invoke-AgentCommand $c
   }
+}
+
+function Step-Commands {
+  if ((Get-Date) -ge $script:HttpRetryAt) {
+    if (-not $script:Token) { Read-Token }
+    try {
+      for ($n = 0; $n -lt 10; $n++) {
+        $r = Invoke-Portal 'GET' '/api/agent/next'
+        if (-not $r -or -not $r.command) { break }
+        $script:HttpOk = $true
+        Invoke-AgentCommand $r.command
+      }
+      if (-not $script:HttpOk) { Write-Log ('Connected to the portal at ' + $PortalUrl) }
+      $script:HttpOk = $true
+      return
+    } catch {
+      if ($script:HttpOk -or $script:HttpRetryAt -eq [DateTime]::MinValue) {
+        Write-Log ('Portal link unavailable (' + $_.Exception.Message + '); using the shared folder')
+      }
+      $script:HttpOk = $false
+      $script:HttpRetryAt = (Get-Date).AddSeconds(15)
+      Read-Token
+    }
+  }
+  Step-Inbox
 }
 
 # ---- clipboard to phone ----------------------------------------------------------------------
@@ -396,12 +501,19 @@ function Step-Clipboard {
 # ---- heartbeat ------------------------------------------------------------------------------------
 $script:ModesCache = $null
 $script:ModesAt = [DateTime]::MinValue
+$script:HubFound = $false
+
+$script:AppsAt = [DateTime]::MinValue
 
 function Write-Heartbeat {
   if (((Get-Date) - $script:ModesAt).TotalMinutes -gt 2 -or -not $script:ModesCache) {
     try { $script:ModesCache = [CpcNative]::Modes() } catch { $script:ModesCache = @() }
     $script:ModesAt = Get-Date
+  }
+  if (((Get-Date) - $script:AppsAt).TotalSeconds -ge 20) {
     Update-Builtins
+    $script:HubFound = Test-Hub
+    $script:AppsAt = Get-Date
   }
   $cur = [CpcNative]::Current()
   $busy = $null
@@ -417,7 +529,7 @@ function Write-Heartbeat {
     idleMs  = [CpcNative]::IdleMs()
     busy    = $busy
     apps    = $script:Apps
-    unity   = [ordered]@{ hub = (Test-Path -LiteralPath $HubExe); editor = (Get-UnityVersion); running = $unityRunning }
+    unity   = [ordered]@{ hub = $script:HubFound; editor = (Get-UnityVersion); running = $unityRunning }
     setup   = $(if (Test-Path -LiteralPath $DoneFlag) { 'done' } else { 'running' })
     license = $script:License
   }
@@ -462,8 +574,9 @@ Update-Builtins
 $lastBeat = [DateTime]::MinValue
 $lastSetupCheck = Get-Date
 $lastLicense = [DateTime]::MinValue
+Read-Token
 while ($true) {
-  try { Step-Inbox } catch { Write-Log ('inbox: ' + $_.Exception.Message) }
+  try { Step-Commands } catch { Write-Log ('commands: ' + $_.Exception.Message) }
   try { Step-Clipboard } catch { }
   try { Step-Installs } catch { Write-Log ('installs: ' + $_.Exception.Message) }
   if (((Get-Date) - $lastBeat).TotalSeconds -ge 4) {

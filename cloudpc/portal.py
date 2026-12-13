@@ -41,7 +41,7 @@ import threading
 import time
 import urllib.parse
 
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("CLOUDPC_PORT", "8080"))
@@ -127,19 +127,32 @@ def strip_tags(text):
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
-def qemu_running():
+def qemu_started():
+    """When the running QEMU process started (seconds since the epoch), or None."""
     try:
         pids = [p for p in os.listdir("/proc") if p.isdigit()]
     except OSError:
-        return False
+        return None
     for pid in pids:
         try:
             with open("/proc/%s/cmdline" % pid, "rb") as f:
-                if b"qemu-system" in f.read(200):
-                    return True
+                if b"qemu-system" not in f.read(200):
+                    continue
+            try:
+                with open("/proc/%s/stat" % pid) as f:
+                    start_ticks = int(f.read().rsplit(")", 1)[1].split()[19])
+                with open("/proc/stat") as f:
+                    btime = next(int(line.split()[1]) for line in f if line.startswith("btime"))
+                return btime + start_ticks / os.sysconf("SC_CLK_TCK")
+            except (OSError, ValueError, IndexError, StopIteration):
+                return 0.0  # running, start time unknown
         except OSError:
             continue
-    return False
+    return None
+
+
+def qemu_running():
+    return qemu_started() is not None
 
 
 def allocated_bytes(path):
@@ -199,7 +212,8 @@ class Status:
     def compute(self):
         now = time.time()
         msg = self.dockur_message()
-        running = qemu_running()
+        qemu_t0 = qemu_started()
+        running = qemu_t0 is not None
         # dockur writes windows.boot only when Windows first shuts down; setup
         # and agent files on the share prove the installed Windows has started.
         installed = (os.path.exists(os.path.join(STORAGE, "windows.boot"))
@@ -217,7 +231,9 @@ class Status:
         setup = read_json(os.path.join(STATE_DIR, "setup.json")) or {}
         agent = read_json(os.path.join(STATE_DIR, "agent.json")) or {}
         agent_age = file_age(os.path.join(STATE_DIR, "agent.json"))
-        agent_alive = agent_age is not None and agent_age < 25 and running
+        # A heartbeat written before Windows (re)started does not count.
+        agent_alive = (agent_age is not None and agent_age < 25 and running
+                       and now - agent_age > (qemu_t0 or 0.0))
 
         try:
             du = shutil.disk_usage(STORAGE if os.path.isdir(STORAGE) else "/")
@@ -411,6 +427,35 @@ def keep_portal_port():
         console("Kept port %d for the Cloud PC app (Windows gets the other ports)." % PORT)
 
 
+SAMBA_CONF = "/etc/samba/smb.conf"
+SAMBA_MARK = "cloudpc: no client caching"
+
+
+def samba_no_caching():
+    """The portal writes into the shared folder from outside Samba (commands
+    for the agent, files from the phone). Samba cannot see those writes, so
+    oplocks and leases let Windows keep a stale folder listing for minutes.
+    dockur writes smb.conf at each start; add the settings and reload."""
+    try:
+        with open(SAMBA_CONF, encoding="utf-8") as f:
+            conf = f.read()
+    except OSError:
+        return
+    if SAMBA_MARK in conf or "[global]\n" not in conf:
+        return
+    extra = ("[global]\n    # %s: files the Cloud PC portal writes must show up in Windows at once\n"
+             "    oplocks = no\n    level2 oplocks = no\n    smb2 leases = no\n    smb3 directory leases = no\n"
+             % SAMBA_MARK)
+    tmp = SAMBA_CONF + ".cloudpc"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(conf.replace("[global]\n", extra, 1))
+    os.replace(tmp, SAMBA_CONF)
+    ctl = shutil.which("smbcontrol")
+    if ctl:
+        subprocess.run([ctl, "smbd", "reload-config"], capture_output=True, timeout=20)
+    console("Shared folder: Windows now sees new files at once (no caching).")
+
+
 def status_loop():
     tick = 0
     while True:
@@ -421,6 +466,10 @@ def status_loop():
         if tick % 5 == 0:
             try:
                 keep_portal_port()
+            except Exception:
+                pass
+            try:
+                samba_no_caching()
             except Exception:
                 pass
         tick += 1
@@ -479,6 +528,61 @@ def send_command(cmd, args):
     write_json_atomic(os.path.join(INBOX, cid + ".json"),
                       {"id": cid, "cmd": cmd, "args": clean, "time": time.time()})
     return cid
+
+
+AGENT_TOKEN_FILE = os.path.join(STATE_DIR, "agent-token")
+AGENT_TOKEN = ""
+AGENT_LOCK = threading.Lock()
+
+
+def load_agent_token():
+    """A secret the Windows agent reads from the shared folder and sends back,
+    so only the agent can take commands over HTTP."""
+    global AGENT_TOKEN
+    tok = ""
+    try:
+        with open(AGENT_TOKEN_FILE, encoding="utf-8") as f:
+            tok = f.read().strip()
+    except OSError:
+        pass
+    if not re.fullmatch(r"[0-9a-f]{32}", tok):
+        tok = secrets.token_hex(16)
+        try:
+            os.makedirs(STATE_DIR, exist_ok=True)
+            tmp = AGENT_TOKEN_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(tok)
+            os.replace(tmp, AGENT_TOKEN_FILE)
+        except OSError:
+            pass
+    AGENT_TOKEN = tok
+
+
+def next_command_for_agent():
+    """Hands the oldest queued command to the agent over HTTP. The inbox files
+    stay the queue, so agents that only read the shared folder still work."""
+    with AGENT_LOCK:
+        try:
+            names = sorted(n for n in os.listdir(INBOX) if n.endswith(".json"))
+        except OSError:
+            return None
+        for name in names:
+            path = os.path.join(INBOX, name)
+            data = read_json(path)
+            try:
+                os.remove(path)
+            except OSError:
+                continue
+            if isinstance(data, dict) and data.get("id"):
+                return data
+        return None
+
+
+def save_agent_result(res):
+    cid = str(res.get("id") or "") if isinstance(res, dict) else ""
+    if not re.fullmatch(r"[0-9a-f-]{6,40}", cid):
+        raise ValueError("bad id")
+    write_json_atomic(os.path.join(OUTBOX, cid + ".json"), res)
 
 
 def command_result(cid):
@@ -604,6 +708,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         raw = self.rfile.read(n) if n else b"{}"
         return json.loads(raw.decode("utf-8") or "{}")
 
+    def agent_ok(self):
+        tok = self.headers.get("X-CloudPC-Agent") or ""
+        if AGENT_TOKEN and secrets.compare_digest(tok, AGENT_TOKEN):
+            return True
+        self.send_json({"ok": False, "error": "not the agent"}, 403)
+        return False
+
     def require_app_header(self):
         # Cross-site pages cannot add this header without a CORS preflight,
         # which this server never allows.
@@ -631,6 +742,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send_json({"t": time.time()})
             if path == "/api/events":
                 return self.events(query)
+            if path == "/api/agent/next":
+                if not self.agent_ok():
+                    return None
+                return self.send_json({"ok": True, "command": next_command_for_agent()})
             if path.startswith("/api/command/"):
                 res = command_result(path.rsplit("/", 1)[-1])
                 return self.send_json({"ok": True, "done": res is not None, "result": res})
@@ -655,6 +770,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = url.path
         query = urllib.parse.parse_qs(url.query)
         try:
+            if path == "/api/agent/result":
+                if not self.agent_ok():
+                    return None
+                save_agent_result(self.read_body_json())
+                return self.send_json({"ok": True})
             if not self.require_app_header():
                 return None
             if path == "/api/activity":
@@ -1030,6 +1150,7 @@ def main():
             os.makedirs(d, exist_ok=True)
         except OSError:
             pass
+    load_agent_token()
     try:
         os.makedirs(os.path.join(SHARED, UPLOAD_DIR_NAME), exist_ok=True)
     except OSError:

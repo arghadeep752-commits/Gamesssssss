@@ -263,6 +263,11 @@ function Set-WindowsTuning {
   Set-Reg 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'BackgroundModeEnabled' 0
   Set-Reg 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'ShowRecommendationsEnabled' 0
   Set-Reg 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'DefaultBrowserSettingEnabled' 0
+  # The shared folder is also written from outside Windows (the app's uploads,
+  # commands for the agent): never trust a cached listing of it.
+  Invoke-Safely 'smb client' {
+    Set-SmbClientConfiguration -DirectoryCacheLifetime 0 -FileInfoCacheLifetime 0 -FileNotFoundCacheLifetime 0 -Confirm:$false -Force | Out-Null
+  }
   # Long paths help Unity packages and Git.
   Set-Reg 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' 'LongPathsEnabled' 1
 
@@ -299,10 +304,45 @@ function Install-Agent {
 }
 
 # ---- 3. Unity Hub -----------------------------------------------------------------------
+# Unity moved its Hub downloads to versioned links (the old UnityHubSetup.exe
+# link now fails). Try these in order; the first that answers is used. A known
+# checksum is checked when there is one.
+$HubSources = @(
+  @{ url = 'https://public-cdn.cloud.unity3d.com/hub/prod/UnityHubSetup-x64.exe'; sha256 = '' },
+  @{ url = 'https://public-cdn.cloud.unity3d.com/hub/prod/3.22.4/UnityHubSetup-3.22.4-x64.exe'; sha256 = '' },
+  @{ url = 'https://public-cdn.cloud.unity3d.com/hub/prod/3.21.2/UnityHubSetup-3.21.2-x64.exe'; sha256 = '157651a69f6cad252b38630714f0a24e8267ab89959164b000980d0a31bcabe1' },
+  @{ url = 'https://public-cdn.cloud.unity3d.com/hub/prod/UnityHubSetup.exe'; sha256 = '' }
+)
+
+# Quick check that a download link answers (fetches only its first kilobyte).
+function Test-Url([string]$Url) {
+  try {
+    $p = Start-Process -FilePath 'curl.exe' -NoNewWindow -PassThru -ArgumentList @('-s', '-L', '--fail',
+      '--connect-timeout', '15', '--max-time', '40', '-r', '0-1023', '-o', 'NUL', ('"' + $Url + '"'))
+    $null = $p.Handle
+    if (-not $p.WaitForExit(60000)) { try { $p.Kill() } catch { }; return $false }
+    return ($p.ExitCode -eq 0)
+  } catch { return $false }
+}
+
 function Install-UnityHub {
   if (Test-Path -LiteralPath $HubExe) { Write-Log 'Unity Hub is already installed'; return }
   $setup = Join-Path $Downloads 'UnityHubSetup.exe'
-  Get-File 'https://public-cdn.cloud.unity3d.com/hub/prod/UnityHubSetup.exe' $setup 'Unity Hub' 160MB 'hub' 0 0.7
+  $src = $null
+  foreach ($c in $HubSources) {
+    if (Test-Url $c.url) { $src = $c; break }
+    Write-Log ('Unity Hub is not available at ' + $c.url)
+  }
+  if (-not $src) { throw 'None of the Unity Hub download links work right now' }
+  Write-Log ('Downloading Unity Hub from ' + $src.url)
+  Get-File $src.url $setup 'Unity Hub' 120MB 'hub' 0 0.7
+  if ($src.sha256) {
+    $hash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
+    if ($hash -ne $src.sha256) {
+      Remove-Item -LiteralPath $setup -Force -ErrorAction SilentlyContinue
+      throw ('The Unity Hub download is damaged (checksum ' + $hash + ')')
+    }
+  }
   Set-Step 'hub' 'running' 'Installing Unity Hub' 0.8
   $code = Invoke-Quiet $setup @('/S') 20
   for ($i = 0; $i -lt 60 -and -not (Test-Path -LiteralPath $HubExe); $i++) { Start-Sleep -Seconds 2 }
