@@ -1,0 +1,14 @@
+PASS setup finished {"windows": "done", "hub": "done", "editor": "done", "apps": "done"}
+PASS unity editor installed {"hub": true, "editor": "6000.7.0f1", "running": false}
+PASS unity hub installed 
+PASS app vscode installed
+PASS app git installed
+FAIL app 7zip missing
+PASS app edge installed
+PASS agent lists screen sizes 1024x768, 800x600, 2048x1152, 1920x1080, 1920x1200, 1600x1200, 1680x1050, 1440x900, 1280x1024, 1280x960, 1280x768, 1360x768
+PASS screen size (closest to 1600x900) {'time': 1797144387, 'ok': True, 'message': '1600x900 is not available, using 1360x768', 'id': '1797144386998-30c085'} -> {'w': 1360, 'h': 768}
+PASS clipboard to Windows {'time': 1797144399, 'ok': True, 'message': 'Clipboard set', 'id': '1797144398939-dc4294'}
+PASS time zone {'time': 1797144400, 'ok': True, 'message': 'Time zone: India Standard Time', 'id': '1797144399697-eccb52'}
+PASS open Unity Hub {'time': 1797144401, 'ok': True, 'message': 'Opened', 'id': '1797144400207-16cd62'}
+PASS open VS Code {'time': 1797144480, 'ok': True, 'message': 'Opened', 'id': '1797144476382-d862ae'}
+PASS commands reach Windows quickly resolution 0.8s, resolution 1.0s, clipboard 0.8s, timezone 0.5s, open 1.0s, open 4.0s

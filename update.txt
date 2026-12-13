@@ -1,0 +1,3 @@
+06:48:25  the portal now offers agent 1.0.4.1 (Windows runs 1.0.4)
+06:48:45  Windows runs agent 1.0.4.1 after 20 s
+06:48:46  PASS agent 1.0.4.1 updated itself and answered a command in 0.5 s
