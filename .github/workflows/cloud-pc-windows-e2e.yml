@@ -11,6 +11,9 @@ on:
     branches: [cloud-pc-windows]
     paths:
       - 'cloudpc/oem/**'
+      - 'cloudpc/portal.py'
+      - 'cloudpc/start.sh'
+      - 'cloudpc/hook.sh'
       - '.devcontainer/compose.yml'
 
 permissions:

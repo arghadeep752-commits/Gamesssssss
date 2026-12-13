@@ -41,7 +41,7 @@ import threading
 import time
 import urllib.parse
 
-VERSION = "1.0.4"
+VERSION = "1.0.5"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("CLOUDPC_PORT", "8080"))
@@ -209,6 +209,23 @@ class Status:
         except OSError:
             return ""
 
+    def steady(self, key, path, now):
+        """Reads a JSON file Windows keeps replacing. Replacing a file over the
+        shared folder is not atomic (PowerShell removes the old file first), so
+        for a moment it can be missing: then keep the last good copy a while,
+        instead of saying Windows stopped for a split second."""
+        data, age = read_json(path), file_age(path)
+        cache = getattr(self, "_steady", None)
+        if cache is None:
+            cache = self._steady = {}
+        if data is not None and age is not None:
+            cache[key] = (data, now - age)
+            return data, age
+        last = cache.get(key)
+        if last and now - last[1] < 30:
+            return last[0], now - last[1]
+        return data, age
+
     def compute(self):
         now = time.time()
         msg = self.dockur_message()
@@ -228,9 +245,9 @@ class Status:
         for name in ("data.img", "data.qcow2"):
             disk_img = max(disk_img, allocated_bytes(os.path.join(STORAGE, name)))
 
-        setup = read_json(os.path.join(STATE_DIR, "setup.json")) or {}
-        agent = read_json(os.path.join(STATE_DIR, "agent.json")) or {}
-        agent_age = file_age(os.path.join(STATE_DIR, "agent.json"))
+        setup = self.steady("setup", os.path.join(STATE_DIR, "setup.json"), now)[0] or {}
+        agent, agent_age = self.steady("agent", os.path.join(STATE_DIR, "agent.json"), now)
+        agent = agent or {}
         # A heartbeat written before Windows (re)started does not count.
         agent_alive = (agent_age is not None and agent_age < 25 and running
                        and now - agent_age > (qemu_t0 or 0.0))
