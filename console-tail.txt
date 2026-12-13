@@ -6,3 +6,19 @@
 06:27:28  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
 06:27:34  Shared folder: Windows now sees new files at once (no caching).
 06:28:25  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:29:22  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:30:19  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:31:16  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:32:13  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:33:10  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:34:07  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:35:04  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:35:55  Installing Unity and apps — Setting up Windows for the cloud (0%)
+06:36:19  Installing Unity and apps — Installing Unity Hub (0%)
+06:36:34  Installing Unity and apps — Installing Unity Hub (80%)
+06:36:58  Installing Unity and apps — Unity Hub is downloading Unity 6000.7.0f1 (3.6 GB) (2%)
+06:37:22  Installing Unity and apps — Downloading Unity 6000.7.0f1: 0.4 GB of 3.6 GB (5%)
+06:37:37  Installing Unity and apps — Downloading Unity 6000.7.0f1: 2.2 GB of 3.6 GB (19%)
+06:37:52  Installing Unity and apps — Downloading Unity 6000.7.0f1: 3.2 GB of 3.6 GB (27%)
+06:38:07  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (30%)
+06:38:43  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (31%)

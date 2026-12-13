@@ -1,12 +1,12 @@
 {
   "ok": true,
   "version": "1.0.5",
-  "time": 1797143329.5237317,
-  "uptime": 120,
-  "phase": "installing",
-  "title": "Installing Windows 11",
-  "detail": "Windows Setup is running. This takes about 15\u201325 minutes.",
-  "progress": null,
+  "time": 1797143932.9717133,
+  "uptime": 724,
+  "phase": "setup",
+  "title": "Installing Unity and apps",
+  "detail": "Installing Unity 6000.7.0f1 (about 8.6 GB)",
+  "progress": 0.3104049791049359,
   "error": null,
   "steps": [
     {
@@ -17,22 +17,22 @@
     {
       "id": "install",
       "label": "Install Windows 11",
-      "state": "active"
+      "state": "done"
     },
     {
       "id": "windows",
       "label": "Set up Windows for the cloud",
-      "state": "pending"
+      "state": "done"
     },
     {
       "id": "hub",
       "label": "Install Unity Hub",
-      "state": "pending"
+      "state": "done"
     },
     {
       "id": "editor",
       "label": "Install the Unity 6 editor",
-      "state": "pending"
+      "state": "active"
     },
     {
       "id": "apps",
@@ -42,21 +42,88 @@
   ],
   "windows": {
     "running": true,
-    "installed": false,
+    "installed": true,
     "iso": [
       "win11x64-enterprise-ltsc-eval.iso"
     ]
   },
-  "setup": {},
+  "setup": {
+    "state": "running",
+    "step": "editor",
+    "message": "Installing Unity 6000.7.0f1 (about 8.6 GB)",
+    "progress": 0.3104049791049359,
+    "steps": {
+      "windows": "done",
+      "hub": "done",
+      "editor": "running",
+      "apps": "pending"
+    },
+    "errors": [],
+    "unity": {
+      "version": "6000.7.0f1",
+      "changeset": "ea2b73bb28cf",
+      "path": null
+    },
+    "started": "2026-12-13T06:35:52.7013295Z",
+    "updated": "2026-12-13T06:38:50.1913351Z",
+    "finished": null
+  },
   "agent": {
-    "alive": false,
-    "age": null
+    "time": 1797143928,
+    "version": "1.0.4",
+    "screen": {
+      "w": 1280,
+      "h": 800
+    },
+    "modes": [
+      "1024x768",
+      "800x600",
+      "2048x1152",
+      "1920x1080",
+      "1920x1200",
+      "1600x1200",
+      "1680x1050",
+      "1440x900",
+      "1280x1024",
+      "1280x960",
+      "1280x768",
+      "1360x768",
+      "1400x1050",
+      "1792x1344",
+      "1856x1392",
+      "1920x1440",
+      "1280x720",
+      "5120x2160",
+      "4096x2160",
+      "3840x2160",
+      "2560x1080",
+      "1280x800"
+    ],
+    "idleMs": 244188,
+    "busy": null,
+    "apps": {
+      "unityhub": "installed",
+      "edge": "installed"
+    },
+    "unity": {
+      "hub": true,
+      "editor": null,
+      "running": true
+    },
+    "setup": "running",
+    "license": {
+      "status": 1,
+      "name": "Windows(R), EnterpriseSEval edition",
+      "minutesLeft": 129600
+    },
+    "alive": true,
+    "age": 4.0
   },
   "disk": {
     "total": 154894188544,
-    "used": 32585891840,
-    "free": 122291519488,
-    "windows": 696041472
+    "used": 43249033216,
+    "free": 111628378112,
+    "windows": 11360542720
   },
   "stream": {
     "clients": 0,
