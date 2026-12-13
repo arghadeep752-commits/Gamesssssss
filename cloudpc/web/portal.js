@@ -299,6 +299,30 @@ function onStatus(s) {
   const setupDone = s.setup && (s.setup.state === 'done' || s.setup.state === 'error');
   if (mode === 'setup' && !userLeftDesktop && (s.phase === 'ready' || (s.phase === 'booting' && installed && setupDone))) showDesktop();
   if (s.agent && s.agent.alive) onAgentAlive(s.agent);
+  if (s.phase === 'ready' && s.agent && s.agent.version === '1.0.0') warnOldSetup();
+}
+
+// PCs set up by agent 1.0.0 never activate the Windows evaluation (so Windows
+// switches itself off about an hour after it starts), their Unity install
+// failed, and their agent cannot update itself. Only a new Cloud PC fixes that.
+let oldSetupWarned = false;
+function warnOldSetup() {
+  if (oldSetupWarned) return;
+  oldSetupWarned = true;
+  showDialog('Please make a new Cloud PC', `
+    <p>This Cloud PC was set up by an older version with two bugs: Windows switches itself off about an hour after it starts, and Unity did not install. Both are fixed for new Cloud PCs, and new ones keep themselves up to date.</p>
+    <p><b>1.</b> Delete this old one: tap <b>Open My codespaces</b>, then <b>⋯</b> next to it, then <b>Delete</b>.</p>
+    <p><b>2.</b> Back in the app, tap <b>Forget this PC</b>, then <b>Create my Cloud PC</b>. Setting it up takes about 20–25 minutes, once.</p>`,
+  [
+    { label: 'Later' },
+    {
+      label: 'Open My codespaces',
+      onClick: () => {
+        if (appHas('openCodespaces')) { appCall('openCodespaces'); return; }
+        window.open('https://github.com/codespaces', '_blank');
+      },
+    },
+  ]);
 }
 
 function showSetup() {
