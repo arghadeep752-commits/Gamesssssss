@@ -1,0 +1,63 @@
+# Fetches third-party source datasets that only live on Hugging Face and commits them
+# (with their checksums and the exact dataset revision) under content-sources/, so the
+# content build in scripts/content is reproducible and reviewable.
+name: Gitazen · fetch content sources
+
+on:
+  push:
+    branches: [gitazen]
+    paths:
+      - 'content-sources/sources.lock.json'
+      - '.github/workflows/gitazen-sources.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gitazen-sources
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gitazen
+
+      - name: Download Hugging Face datasets at a recorded revision
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, urllib.request
+
+          lock_path = 'content-sources/sources.lock.json'
+          lock = json.load(open(lock_path))
+          for src in lock['huggingface']:
+              repo = src['repo']
+              info = json.load(urllib.request.urlopen(f"https://huggingface.co/api/datasets/{repo}"))
+              revision = src.get('revision') or info['sha']
+              os.makedirs(src['dir'], exist_ok=True)
+              for f in src['files']:
+                  url = f"https://huggingface.co/datasets/{repo}/resolve/{revision}/{f}"
+                  out = os.path.join(src['dir'], os.path.basename(f))
+                  data = urllib.request.urlopen(url).read()
+                  open(out, 'wb').write(data)
+                  src.setdefault('sha256', {})[f] = hashlib.sha256(data).hexdigest()
+                  print(f"{repo}@{revision[:10]} {f} -> {out} ({len(data)} bytes)")
+              src['revision'] = revision
+              src['license'] = (info.get('cardData') or {}).get('license')
+          json.dump(lock, open(lock_path, 'w'), indent=2, ensure_ascii=False)
+          open(lock_path, 'a').write('\n')
+          PY
+
+      - name: Commit the downloaded sources
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add content-sources
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Gitazen: fetch Hugging Face content sources"
+          git push origin HEAD:gitazen
