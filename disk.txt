@@ -1,0 +1,22 @@
+== storage (allocated)
+18G	/mnt/cloudpc/windows/data.img
+60K	/mnt/cloudpc/windows/shared
+4.0K	/mnt/cloudpc/windows/windows.base
+0	/mnt/cloudpc/windows/windows.boot
+4.0K	/mnt/cloudpc/windows/windows.mac
+3.5M	/mnt/cloudpc/windows/windows.rom
+528K	/mnt/cloudpc/windows/windows.vars
+4.0K	/mnt/cloudpc/windows/windows.ver
+== storage (apparent)
+113G	/mnt/cloudpc/windows/data.img
+6.3K	/mnt/cloudpc/windows/shared
+34	/mnt/cloudpc/windows/windows.base
+0	/mnt/cloudpc/windows/windows.boot
+18	/mnt/cloudpc/windows/windows.mac
+3.5M	/mnt/cloudpc/windows/windows.rom
+528K	/mnt/cloudpc/windows/windows.vars
+5	/mnt/cloudpc/windows/windows.ver
+== df
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   44G  101G  31% /
+/dev/root       145G   44G  101G  31% /

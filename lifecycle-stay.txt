@@ -1,0 +1,3 @@
+06:49:39  Windows first started about 13 min ago; watching it until the 72-minute mark (58 min from now)
+06:49:39  licence now: {"status": 1, "name": "Windows(R), EnterpriseSEval edition", "minutesLeft": 129588}
+07:48:40  PASS Windows stayed on for 72 minutes; licence {"status": 1, "name": "Windows(R), EnterpriseSEval edition", "minutesLeft": 129538}

@@ -1,0 +1,2 @@
+   0.0 min  starting     Starting your Cloud PC - Starting the virtual machine…  [via port]
+   0.5 min  ready        Your PC is ready - Windows is running.  [via port]

@@ -1,0 +1,141 @@
+{
+  "ok": true,
+  "version": "1.0.5",
+  "time": 1797144386.3473592,
+  "uptime": 1177,
+  "phase": "ready",
+  "title": "Your PC is ready",
+  "detail": "Windows is running.",
+  "progress": null,
+  "error": null,
+  "steps": [
+    {
+      "id": "download",
+      "label": "Download Windows 11 from Microsoft",
+      "state": "done"
+    },
+    {
+      "id": "install",
+      "label": "Install Windows 11",
+      "state": "done"
+    },
+    {
+      "id": "windows",
+      "label": "Set up Windows for the cloud",
+      "state": "done"
+    },
+    {
+      "id": "hub",
+      "label": "Install Unity Hub",
+      "state": "done"
+    },
+    {
+      "id": "editor",
+      "label": "Install the Unity 6 editor",
+      "state": "done"
+    },
+    {
+      "id": "apps",
+      "label": "Install VS Code, Git and 7-Zip",
+      "state": "done"
+    }
+  ],
+  "windows": {
+    "running": true,
+    "installed": true,
+    "iso": [
+      "win11x64-enterprise-ltsc-eval.iso"
+    ]
+  },
+  "setup": {
+    "state": "done",
+    "step": "apps",
+    "message": "Your PC is ready",
+    "progress": 1,
+    "steps": {
+      "windows": "done",
+      "hub": "done",
+      "editor": "done",
+      "apps": "done"
+    },
+    "errors": [],
+    "unity": {
+      "version": "6000.7.0f1",
+      "changeset": "ea2b73bb28cf",
+      "path": "C:\\Program Files\\Unity\\Hub\\Editor\\6000.7.0f1\\Editor\\Unity.exe"
+    },
+    "started": "2026-12-13T06:35:52.7013295Z",
+    "updated": "2026-12-13T06:46:20.9206780Z",
+    "finished": "2026-12-13T06:46:20.8823871Z"
+  },
+  "agent": {
+    "time": 1797144381,
+    "version": "1.0.4",
+    "screen": {
+      "w": 1280,
+      "h": 800
+    },
+    "modes": [
+      "1024x768",
+      "800x600",
+      "2048x1152",
+      "1920x1080",
+      "1920x1200",
+      "1600x1200",
+      "1680x1050",
+      "1440x900",
+      "1280x1024",
+      "1280x960",
+      "1280x768",
+      "1360x768",
+      "1400x1050",
+      "1792x1344",
+      "1856x1392",
+      "1920x1440",
+      "1280x720",
+      "5120x2160",
+      "4096x2160",
+      "3840x2160",
+      "2560x1080",
+      "1280x800"
+    ],
+    "idleMs": 697235,
+    "busy": null,
+    "apps": {
+      "git": "installed",
+      "unityhub": "installed",
+      "edge": "installed",
+      "vscode": "installed"
+    },
+    "unity": {
+      "hub": true,
+      "editor": "6000.7.0f1",
+      "running": false
+    },
+    "setup": "done",
+    "license": {
+      "status": 1,
+      "name": "Windows(R), EnterpriseSEval edition",
+      "minutesLeft": 129590
+    },
+    "alive": true,
+    "age": 4.4
+  },
+  "disk": {
+    "total": 154894188544,
+    "used": 50284474368,
+    "free": 104592936960,
+    "windows": 18394796032
+  },
+  "stream": {
+    "clients": 0,
+    "bytes_out": 0,
+    "rate_out": 0
+  },
+  "codespace": {
+    "name": "",
+    "domain": ""
+  },
+  "password": "cloudpc",
+  "_via": "port"
+}

@@ -1,0 +1,125 @@
+06:26:49  Starting your Cloud PC — Starting the virtual machine…
+06:26:49  Cloud PC portal 1.0.5 is listening on port 8080
+06:26:49  Shared folder: Windows now sees new files at once (no caching).
+06:26:52  Downloading Windows 11 — Downloading Windows 11 LTSC
+06:27:22  Preparing Windows 11 — Creating overlay image
+06:27:28  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:27:34  Shared folder: Windows now sees new files at once (no caching).
+06:28:25  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:29:22  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:30:19  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:31:16  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:32:13  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:33:10  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:34:07  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:35:04  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:35:55  Installing Unity and apps — Setting up Windows for the cloud (0%)
+06:36:19  Installing Unity and apps — Installing Unity Hub (0%)
+06:36:34  Installing Unity and apps — Installing Unity Hub (80%)
+06:36:58  Installing Unity and apps — Unity Hub is downloading Unity 6000.7.0f1 (3.6 GB) (2%)
+06:37:22  Installing Unity and apps — Downloading Unity 6000.7.0f1: 0.4 GB of 3.6 GB (5%)
+06:37:37  Installing Unity and apps — Downloading Unity 6000.7.0f1: 2.2 GB of 3.6 GB (19%)
+06:37:52  Installing Unity and apps — Downloading Unity 6000.7.0f1: 3.2 GB of 3.6 GB (27%)
+06:38:07  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (30%)
+06:38:43  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (31%)
+06:38:58  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (30%)
+06:39:22  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (33%)
+06:39:38  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (38%)
+06:39:53  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (49%)
+06:40:08  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (54%)
+06:40:23  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (57%)
+06:40:38  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (62%)
+06:40:53  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (66%)
+06:41:08  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (71%)
+06:41:23  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (82%)
+06:41:38  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (87%)
+06:41:53  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (93%)
+06:42:08  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (97%)
+06:43:05  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (97%)
+06:44:02  Installing Unity and apps — Installing Unity 6000.7.0f1 (about 8.6 GB) (97%)
+06:44:17  Installing Unity and apps — Downloading VS Code: 0.2 GB of 0.2 GB (30%)
+06:44:32  Installing Unity and apps — Installing VS Code (35%)
+06:45:20  Installing Unity and apps — Installing Git and 7-Zip (60%)
+06:46:17  Installing Unity and apps — Installing Git and 7-Zip (60%)
+06:46:23  Your PC is ready — Windows is running.
+----------------------------------------
+Exception occurred during processing of request from ('172.30.0.2', 49722)
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/http/server.py", line 438, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/http/server.py", line 404, in handle_one_request
+    self.raw_requestline = self.rfile.readline(65537)
+                           ~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/usr/lib/python3.13/socket.py", line 719, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~~^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('172.30.0.2', 61274)
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/http/server.py", line 438, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/http/server.py", line 404, in handle_one_request
+    self.raw_requestline = self.rfile.readline(65537)
+                           ~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/usr/lib/python3.13/socket.py", line 719, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~~^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+----------------------------------------
+07:48:49  Starting your Cloud PC — Starting the virtual machine…
+07:48:51  Preparing Windows 11 — Starting Windows for Docker
+07:48:51  Cloud PC portal 1.0.5 is listening on port 8080
+07:48:54  Starting Windows — Windows is starting up…
+07:49:06  Shared folder: Windows now sees new files at once (no caching).
+07:49:18  Your PC is ready — Windows is running.
+----------------------------------------
+Exception occurred during processing of request from ('172.30.0.2', 49682)
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/http/server.py", line 438, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/http/server.py", line 404, in handle_one_request
+    self.raw_requestline = self.rfile.readline(65537)
+                           ~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/usr/lib/python3.13/socket.py", line 719, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~~^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+----------------------------------------
+07:49:27  Starting your Cloud PC — Starting the virtual machine…
+07:49:28  Starting your Cloud PC — Starting the virtual machine…
+07:49:28  Cloud PC portal 1.0.5 is listening on port 8080
+07:49:31  Starting Windows — Windows is starting up…
+07:49:43  Shared folder: Windows now sees new files at once (no caching).
+07:49:52  Your PC is ready — Windows is running.

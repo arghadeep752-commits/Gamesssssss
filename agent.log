@@ -1,0 +1,19 @@
+﻿2026-12-12 22:36:00  Cloud PC agent 1.0.4 started
+2026-12-12 22:36:02  Connected to the portal at http://host.lan:8080
+2026-12-12 22:46:27  resolution: 1600x900 is not available, using 1360x768
+2026-12-12 22:46:34  resolution: 1366x768 is not available, using 1360x768
+2026-12-12 22:46:39  clipboard: Clipboard set
+2026-12-12 22:46:40  timezone: Time zone: India Standard Time
+2026-12-12 22:46:41  open: Opened
+2026-12-12 22:48:00  open: Opened
+2026-12-12 22:48:33  Updating the agent from 1.0.4 to 1.0.4.1
+2026-12-13 12:18:38  Cloud PC agent 1.0.4.1 started
+2026-12-13 12:18:39  Connected to the portal at http://host.lan:8080
+2026-12-13 12:18:46  clipboard: Clipboard set
+2026-12-13 12:19:25  resolution: Screen is now 1280x720
+2026-12-13 12:19:25  timezone: Time zone: UTC
+2026-12-13 13:18:41  shutdown: Shutting down
+2026-12-13 07:49:14  Cloud PC agent 1.0.4.1 started
+2026-12-13 07:49:14  Connected to the portal at http://host.lan:8080
+2026-12-13 07:49:49  Cloud PC agent 1.0.4.1 started
+2026-12-13 07:49:50  Connected to the portal at http://host.lan:8080

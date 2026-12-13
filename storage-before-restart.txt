@@ -1,0 +1,11 @@
+total 18286252
+drwxrwxrwx 3 root root         4096 Dec 13 07:48 .
+drwxrwxrwx 3 root root         4096 Dec 13 06:26 ..
+-rw-r--r-- 1 root root 121332826112 Dec 13 07:49 data.img
+drwxrwxrwx 4 root root         4096 Dec 13 07:48 shared
+-rw-r--r-- 1 root root           34 Dec 13 06:27 windows.base
+-rw-r--r-- 1 root root            0 Dec 13 07:48 windows.boot
+-rw-r--r-- 1 root root           18 Dec 13 06:27 windows.mac
+-rw-r--r-- 1 root root      3653632 Dec 13 06:27 windows.rom
+-rw-r--r-- 1 root root       540672 Dec 13 07:48 windows.vars
+-rw-r--r-- 1 root root            5 Dec 13 06:27 windows.ver

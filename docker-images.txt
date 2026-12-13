@@ -1,0 +1,2 @@
+REPOSITORY               TAG       IMAGE ID       CREATED        SIZE
+ghcr.io/dockur/windows   latest    cbfaef1f04b4   2 months ago   699MB

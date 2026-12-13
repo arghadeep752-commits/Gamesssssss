@@ -1,0 +1,6 @@
+07:48:40  asked Windows to shut down: {"ok": true, "id": "1797148120991-57c794"}
+07:48:53  Windows stopped and the container started it again after 12 s
+07:48:53  preparing - Preparing Windows 11
+07:48:58  booting - Starting Windows
+07:49:23  ready - Your PC is ready
+07:49:23  PASS the PC was back and ready 42 s after Windows shut down (agent heartbeat is new)
