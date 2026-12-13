@@ -44,6 +44,15 @@ setup = st.get('setup') or {}
 check('setup finished', setup.get('state') in ('done',), json.dumps(setup.get('steps')))
 check('unity editor installed', bool((agent.get('unity') or {}).get('editor')), json.dumps(agent.get('unity')))
 check('unity hub installed', bool((agent.get('unity') or {}).get('hub')))
+# The agent looks for installed apps every 20 s; setup may have finished
+# just now, so give it a moment to notice the last ones.
+want = ('vscode', 'git', '7zip', 'edge')
+for _ in range(15):
+    apps = agent.get('apps') or {}
+    if all(apps.get(a) == 'installed' for a in want):
+        break
+    time.sleep(3)
+    agent = api('/api/status').get('agent') or {}
 apps = agent.get('apps') or {}
 for a in ('vscode', 'git', '7zip', 'edge'):
     check('app %s' % a, apps.get(a) == 'installed', apps.get(a) or 'missing')
