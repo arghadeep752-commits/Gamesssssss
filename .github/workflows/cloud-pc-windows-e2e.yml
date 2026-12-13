@@ -83,13 +83,18 @@ jobs:
         continue-on-error: true
         run: python3 .github/scripts/e2e_checks.py "$RESULTS"
 
+      - name: The agent updates itself from the portal
+        if: always()
+        continue-on-error: true
+        run: python3 .github/scripts/e2e_update.py "$RESULTS"
+
       - name: Publish the checks to the live branch
         if: always()
         continue-on-error: true
         env:
           LIVE_PUSH_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
         run: |
-          mkdir -p /tmp/cloudpc-live && cp "$RESULTS/checks.txt" /tmp/cloudpc-live/ 2>/dev/null || true
+          mkdir -p /tmp/cloudpc-live && cp "$RESULTS/checks.txt" "$RESULTS/update.txt" /tmp/cloudpc-live/ 2>/dev/null || true
           cd /tmp/cloudpc-live && git init -q && git add -A
           git -c user.name=cloud-pc-ci -c user.email=cloud-pc-ci@users.noreply.github.com commit -q -m "checks" || true
           git push -q --force "$LIVE_PUSH_URL" HEAD:refs/heads/cloud-pc-windows-ci-live

@@ -12,7 +12,7 @@
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 
-$AgentVersion = '1.0.3'
+$AgentVersion = '1.0.4'
 $Root = 'C:\CloudPC'
 $StateDir = '\\host.lan\Data\.cloudpc'
 $Inbox = Join-Path $StateDir 'inbox'
@@ -557,6 +557,62 @@ function Step-License {
   }
 }
 
+# ---- self-update ---------------------------------------------------------------------------------
+# The portal updates itself from GitHub at every start and offers the newest
+# agent files. Fixes for Windows then reach this PC without making a new one.
+function Get-PortalBytes([string]$Path) {
+  $req = [System.Net.HttpWebRequest]::Create($PortalUrl + $Path)
+  $req.Timeout = 30000
+  $req.ReadWriteTimeout = 30000
+  $req.Proxy = $null
+  $req.Headers.Add('X-CloudPC-Agent', $script:Token)
+  $resp = $req.GetResponse()
+  try {
+    $ms = New-Object System.IO.MemoryStream
+    $resp.GetResponseStream().CopyTo($ms)
+    return ,$ms.ToArray()
+  } finally { $resp.Close() }
+}
+
+function Step-Update {
+  if (-not $script:HttpOk) { return }
+  $info = $null
+  try { $info = Invoke-Portal 'GET' '/api/agent/latest' } catch { return }
+  if (-not $info -or -not $info.version -or -not $info.files) { return }
+  try { if ([version][string]$info.version -le [version]$AgentVersion) { return } } catch { return }
+  $stage = Join-Path $Root 'update'
+  New-Item -ItemType Directory -Force -Path $stage | Out-Null
+  $names = @()
+  foreach ($p in $info.files.PSObject.Properties) {
+    $name = [string]$p.Name
+    if ($name -notmatch '^[A-Za-z0-9._-]+$') { return }
+    $bytes = Get-PortalBytes ('/api/agent/file/' + $name)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $hash = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '')
+    if ($hash -ne [string]$p.Value) { Write-Log ('update: ' + $name + ' did not download correctly'); return }
+    [IO.File]::WriteAllBytes((Join-Path $stage $name), $bytes)
+    $names += $name
+  }
+  # Only switch to an agent that PowerShell can at least read.
+  $tokens = $null
+  $errs = $null
+  [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $stage 'agent.ps1'), [ref]$tokens, [ref]$errs)
+  if ($errs -and $errs.Count -gt 0) { Write-Log ('update: the new agent has an error: ' + $errs[0].Message); return }
+  foreach ($name in $names) {
+    $dest = Join-Path $Root $name
+    if (Test-Path -LiteralPath $dest) { Copy-Item -LiteralPath $dest -Destination ($dest + '.prev') -Force }
+    Copy-Item -LiteralPath (Join-Path $stage $name) -Destination $dest -Force
+  }
+  Write-Log ('Updating the agent from {0} to {1}' -f $AgentVersion, $info.version)
+  $mutex.ReleaseMutex()
+  $mutex.Dispose()
+  & schtasks.exe /Run /TN 'CloudPC Agent' | Out-Null
+  if ($LASTEXITCODE -ne 0) {
+    Start-Process -FilePath 'wscript.exe' -ArgumentList @('//B', '//NoLogo', (Join-Path $Root 'agent.vbs'))
+  }
+  exit 0
+}
+
 # ---- resume an interrupted first-start setup ------------------------------------------------------------
 function Step-Setup {
   if (Test-Path -LiteralPath $DoneFlag) { return }
@@ -574,6 +630,7 @@ Update-Builtins
 $lastBeat = [DateTime]::MinValue
 $lastSetupCheck = Get-Date
 $lastLicense = [DateTime]::MinValue
+$lastUpdate = (Get-Date).AddSeconds(-150)
 Read-Token
 while ($true) {
   try { Step-Commands } catch { Write-Log ('commands: ' + $_.Exception.Message) }
@@ -588,6 +645,10 @@ while ($true) {
   if (((Get-Date) - $lastLicense).TotalSeconds -ge $licenseEvery) {
     try { Step-License } catch { }
     $lastLicense = Get-Date
+  }
+  if (((Get-Date) - $lastUpdate).TotalSeconds -ge 180) {
+    try { Step-Update } catch { Write-Log ('update: ' + $_.Exception.Message) }
+    $lastUpdate = Get-Date
   }
   if (((Get-Date) - $lastSetupCheck).TotalSeconds -ge 90) {
     try { Step-Setup } catch { }

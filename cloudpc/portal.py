@@ -41,7 +41,7 @@ import threading
 import time
 import urllib.parse
 
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("CLOUDPC_PORT", "8080"))
@@ -578,6 +578,30 @@ def next_command_for_agent():
         return None
 
 
+AGENT_FILES = ("agent.ps1", "agent.vbs", "install-app.ps1")
+
+
+def agent_bundle():
+    """The newest agent files (from this portal's own, self-updated copy), so
+    agents in older Windows installs can update themselves."""
+    oem = os.path.join(HERE, "oem")
+    try:
+        with open(os.path.join(oem, "agent.ps1"), "rb") as f:
+            m = re.search(rb"\$AgentVersion = '([0-9.]+)'", f.read())
+    except OSError:
+        return None
+    if not m:
+        return None
+    files = {}
+    for name in AGENT_FILES:
+        try:
+            with open(os.path.join(oem, name), "rb") as f:
+                files[name] = hashlib.sha256(f.read()).hexdigest()
+        except OSError:
+            return None
+    return {"version": m.group(1).decode(), "files": files}
+
+
 def save_agent_result(res):
     cid = str(res.get("id") or "") if isinstance(res, dict) else ""
     if not re.fullmatch(r"[0-9a-f-]{6,40}", cid):
@@ -746,6 +770,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if not self.agent_ok():
                     return None
                 return self.send_json({"ok": True, "command": next_command_for_agent()})
+            if path == "/api/agent/latest":
+                if not self.agent_ok():
+                    return None
+                return self.send_json(dict(agent_bundle() or {}, ok=True))
+            if path.startswith("/api/agent/file/"):
+                if not self.agent_ok():
+                    return None
+                name = path.rsplit("/", 1)[-1]
+                if name not in AGENT_FILES:
+                    raise FileNotFoundError(name)
+                with open(os.path.join(HERE, "oem", name), "rb") as f:
+                    body = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return None
             if path.startswith("/api/command/"):
                 res = command_result(path.rsplit("/", 1)[-1])
                 return self.send_json({"ok": True, "done": res is not None, "result": res})
