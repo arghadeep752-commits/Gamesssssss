@@ -442,6 +442,17 @@ public class MainActivity extends Activity {
         @Override
         public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
             if (view == probe && request.isForMainFrame() && response != null) probeHttp = response.getStatusCode();
+            if (view == web && request.isForMainFrame() && response != null && response.getStatusCode() >= 400
+                    && "portal".equals(state) && isPortal(request.getUrl().toString())) {
+                // Never leave the user on GitHub's error page: wait for the PC on the start screen.
+                int code = response.getStatusCode();
+                ui.post(() -> {
+                    String name = prefs.getString("codespace", "");
+                    if (name.isEmpty() || !"portal".equals(state)) return;
+                    startCodespace(name, "https://" + name + ".github.dev/");
+                    note = "Your PC did not answer yet (" + code + "), so the app keeps waiting for it.";
+                });
+            }
         }
 
         @Override
@@ -752,6 +763,19 @@ public class MainActivity extends Activity {
             String k = o.optString("k", "");
             if (!k.isEmpty()) ghText = "(the app pressed \"" + k + "\") " + ghText;
             String low = (ghTitle + " " + ghText).toLowerCase(Locale.ROOT);
+            if (!ghWorkbench && "starting".equals(state) && (low.contains("not found") || low.contains("not the web page you are looking for")
+                    || low.contains("does not exist") || low.contains("doesn't exist") || low.contains("no longer exist")
+                    || low.contains("has been deleted") || low.contains("was deleted"))) {
+                // The saved Cloud PC is gone (for example deleted under My codespaces).
+                ui.post(() -> {
+                    if (!"starting".equals(state)) return;
+                    stopStarting();
+                    state = "missing";
+                    note = "GitHub says this Cloud PC does not exist any more (it was deleted).";
+                    refreshHome();
+                });
+                return;
+            }
             if (low.contains("recovery mode")) problem = "recovery";
             else if (low.contains("usage limit") || low.contains("spending limit") || low.contains("limit reached")
                     || low.contains("limit has been reached") || low.contains("used all") || low.contains("exceeded")) problem = "limit";
@@ -843,6 +867,12 @@ public class MainActivity extends Activity {
         bg = null;
         destroyView(probe);
         probe = null;
+    }
+
+    void refreshHome() {
+        if (web == null) return;
+        if (!webUrl.startsWith(HOME)) web.loadUrl(HOME);
+        else web.evaluateJavascript("window.homeRefresh && homeRefresh()", null);
     }
 
     void stopStarting() {

@@ -170,6 +170,8 @@
     return lines;
   }
 
+  function stuck0() { return (st.probeGithub || 0) >= 3; }
+
   function renderStarting(dot, title, text, main, second, third) {
     var e = st.elapsed || 0;
     if (e < lastElapsed) { stage = -1; shown = 0; }
@@ -217,7 +219,7 @@
     var msg = msgs[stage];
     if (stage === 1 && t > (st.firstTime ? 480 : 240)) msg = 'GitHub is taking longer than usual. Tap "Show what GitHub is doing" to see its screen.';
     if (stage === 2 && t > 150) msg = 'Your PC is on, but the Cloud PC service has not answered yet. Tap "Show what GitHub is doing" to see your PC\'s screen.';
-    if (stage === 3 && t > 60) msg = 'Still connecting. If it stays here, tap "Open my PC now".';
+    if (stage === 3 && t > 60) msg = 'Still connecting to your PC.' + (stuck0() ? ' GitHub\'s sign-in seems stuck: tap "Open my PC now".' : '');
     if (st.problem === 'offline') msg = 'GitHub says this phone is offline. The app keeps trying.';
     if (st.note) msg += ' ' + st.note;
     text.textContent = msg;
@@ -228,7 +230,9 @@
     showSteps(START_STEPS, stage, stage);
     live(liveLines());
 
-    var stuck = (stage >= 2 && t > 60) || e > 300 || (st.probeGithub || 0) >= 3;
+    // Opening the PC's address only helps when GitHub's sign-in for it keeps
+    // stopping on a GitHub page; otherwise it would just show an error page.
+    var stuck = (st.probeGithub || 0) >= 3;
     main.hidden = !stuck;
     main.textContent = 'Open my PC now';
     main.onclick = function () { call('connectNow'); };
