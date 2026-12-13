@@ -404,6 +404,7 @@ function Install-UnityEditor {
   New-Item -ItemType Directory -Force -Path $EditorRoot | Out-Null
 
   # First choice: Unity Hub installs it, so the Hub knows the editor and can add modules later.
+  $p = $null
   if (Test-Path -LiteralPath $HubExe) {
     Set-Step 'editor' 'running' ('Unity Hub is downloading Unity {0} ({1})' -f $rel.version, (Format-GB $rel.download)) 0.02
     try {
@@ -417,11 +418,14 @@ function Install-UnityEditor {
       $p = Start-Process -FilePath $HubExe -ArgumentList $hubArgs -PassThru -WindowStyle Hidden
       $null = $p.Handle
       $start = Get-Date
+      $lastUsed = 0.0
+      $lastGrowth = Get-Date
       while (-not $p.HasExited) {
         Start-Sleep -Seconds 8
         $mins = ((Get-Date) - $start).TotalMinutes
-        $drive.Refresh()
+        # DriveInfo reads the free space afresh on every call.
         $used = [Math]::Max(0.0, $freeAtStart - [double]$drive.AvailableFreeSpace)
+        if ($used -gt $lastUsed + 20MB) { $lastUsed = $used; $lastGrowth = Get-Date }
         $frac = [Math]::Min(0.97, 0.02 + 0.95 * $used / $total)
         if ($used -lt $rel.download) {
           $msg = 'Downloading Unity {0}: {1} of {2}' -f $rel.version, (Format-GB $used), (Format-GB $rel.download)
@@ -429,12 +433,21 @@ function Install-UnityEditor {
           $msg = 'Installing Unity {0} (about {1})' -f $rel.version, (Format-GB $rel.installed)
         }
         Set-Step 'editor' '' $msg $frac
-        if ($mins -gt 100) { try { $p.Kill() } catch { }; Write-Log 'Unity Hub install took too long'; break }
+        if (((Get-Date) - $lastGrowth).TotalMinutes -gt 6) { Write-Log 'Unity Hub stopped making progress'; break }
+        if ($mins -gt 100) { Write-Log 'Unity Hub install took too long'; break }
       }
-      Write-Log ('Unity Hub finished the editor install (exit {0})' -f $p.ExitCode)
-      # The Hub can return before the editor files are complete; wait for Unity.exe.
-      for ($i = 0; $i -lt 30 -and -not (Test-Editor $rel.version); $i++) { Start-Sleep -Seconds 4 }
+      if ($p.HasExited) {
+        Write-Log ('Unity Hub finished the editor install (exit {0})' -f $p.ExitCode)
+        # The Hub can return before the editor files are complete; wait for Unity.exe.
+        for ($i = 0; $i -lt 30 -and -not (Test-Editor $rel.version); $i++) { Start-Sleep -Seconds 4 }
+      }
     } catch { Write-Log ('Unity Hub install: ' + $_.Exception.Message) }
+    # Never let a Hub install run on next to the installer below.
+    if ($p -and -not $p.HasExited) { try { $p.Kill() } catch { } }
+    if (-not (Test-Editor $rel.version)) {
+      Get-Process -Name 'UnitySetup*', 'Unity Hub' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      Start-Sleep -Seconds 5
+    }
   } else {
     Write-Log 'Unity Hub is not installed, so the Unity installer is used for the editor'
   }
