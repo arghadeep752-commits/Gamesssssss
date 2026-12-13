@@ -4,8 +4,17 @@
     {
       "repo": "JDhruv14/Bhagavad-Gita_Dataset",
       "dir": "content-sources/jdhruv14",
-      "files": ["geeta_dataset.csv", "README.md"],
-      "used_for": "Hindi verse translation (cross-checked verse by verse against the Sanskrit text)"
+      "files": [
+        "geeta_dataset.csv",
+        "README.md"
+      ],
+      "used_for": "Hindi verse translation (cross-checked verse by verse against the Sanskrit text)",
+      "sha256": {
+        "geeta_dataset.csv": "f3c32879e477b676750d7d618302d63d31f8102a14977754db22d11cf4d1db34",
+        "README.md": "e05b7064de91e9ef7d7720839315459b8be3cf41f1ff3a2e608541383fd71426"
+      },
+      "revision": "612a129641b0dbe701d4f4f3917bda3217142124",
+      "license": null
     }
   ]
 }
