@@ -1,0 +1,308 @@
+[
+ {
+  "id": 1,
+  "nameSa": "अर्जुनविषादयोग",
+  "verseCount": 47,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "अर्जुनविषादयोगो नाम प्रथमोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "arjunaviṣādayogo nāma prathamo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 2,
+  "nameSa": "सांख्ययोग",
+  "verseCount": 72,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "साङ्ख्ययोगो नाम द्वितीयोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "sāṅkhyayogo nāma dvitīyo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "nameSa": "कर्मयोग",
+  "verseCount": 43,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "कर्मयोगो नाम तृतीयोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "karmayogo nāma tṛtīyo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 4,
+  "nameSa": "ज्ञानकर्मसंन्यासयोग",
+  "verseCount": 42,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "ज्ञानकर्मसंन्यासयोगो नाम चतुर्थोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "jñānakarmasaṃnyāsayogo nāma caturtho'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 5,
+  "nameSa": "कर्मसंन्यासयोग",
+  "verseCount": 29,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "संन्यासयोगो नाम पञ्चमोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "saṃnyāsayogo nāma pañcamo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 6,
+  "nameSa": "ध्यानयोग",
+  "verseCount": 47,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "आत्मसंयमयोगो नाम षष्ठोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "ātmasaṃyamayogo nāma ṣaṣṭho'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 7,
+  "nameSa": "ज्ञानविज्ञानयोग",
+  "verseCount": 30,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "ज्ञानविज्ञानयोगो नाम सप्तमोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "jñānavijñānayogo nāma saptamo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 8,
+  "nameSa": "अक्षरब्रह्मयोग",
+  "verseCount": 28,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "अक्षरब्रह्मयोगो नामाष्टमोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "akṣarabrahmayogo nāmāṣṭamo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 9,
+  "nameSa": "राजविद्याराजगुह्ययोग",
+  "verseCount": 34,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "राजविद्याराजगुह्ययोगो नाम नवमोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "rājavidyārājaguhyayogo nāma navamo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 10,
+  "nameSa": "विभूतियोग",
+  "verseCount": 42,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "विभूतियोगो नाम दशमोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "vibhūtiyogo nāma daśamo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 11,
+  "nameSa": "विश्वरूपदर्शनयोग",
+  "verseCount": 55,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "विश्वरूपदर्शनयोगो नामैकादशोऽध्यायः ||१२-११||"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "viśvarūpadarśanayogo nāmaikādaśo'dhyāyaḥ ||12-11||"
+   ]
+  }
+ },
+ {
+  "id": 12,
+  "nameSa": "भक्तियोग",
+  "verseCount": 20,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "भक्तियोगो नाम द्वादशोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "bhaktiyogo nāma dvādaśo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 13,
+  "nameSa": "क्षेत्र-क्षेत्रज्ञविभागयोग",
+  "verseCount": 34,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "क्षेत्रक्षेत्रज्ञविभागयोगो नाम त्रयोदशोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "kṣetrakṣetrajñavibhāgayogo nāma trayodaśo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 14,
+  "nameSa": "गुणत्रयविभागयोग",
+  "verseCount": 27,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "गुणत्रयविभागयोगो नाम चतुर्दशोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "guṇatrayavibhāgayogo nāma caturdaśo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 15,
+  "nameSa": "पुरुषोत्तमयोग",
+  "verseCount": 20,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुन संवादे",
+    "पुरुषोत्तमयोगो नाम पञ्चदशोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjuna saṃvāde",
+    "puruṣottamayogo nāma pañcadaśo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 16,
+  "nameSa": "दैवासुरसम्पद्विभागयोग",
+  "verseCount": 24,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "दैवासुरसम्पद्विभागयोगो नाम षोडशोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "daivāsurasampadvibhāgayogo nāma ṣoḍaśo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 17,
+  "nameSa": "श्रद्धात्रयविभागयोग",
+  "verseCount": 28,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "श्रद्धात्रयविभागयोगो नाम सप्तदशोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "śraddhātrayavibhāgayogo nāma saptadaśo'dhyāyaḥ"
+   ]
+  }
+ },
+ {
+  "id": 18,
+  "nameSa": "मोक्षसंन्यासयोग",
+  "verseCount": 78,
+  "colophon": {
+   "sa": [
+    "ॐ तत्सदिति श्रीमद्भगवद्गीतासूपनिषत्सु",
+    "ब्रह्मविद्यायां योगशास्त्रे श्रीकृष्णार्जुनसंवादे",
+    "मोक्षसंन्यासयोगो नाम अष्टादशोऽध्यायः"
+   ],
+   "tr": [
+    "oṃ tatsaditi śrīmadbhagavadgītāsūpaniṣatsu",
+    "brahmavidyāyāṃ yogaśāstre śrīkṛṣṇārjunasaṃvāde",
+    "mokṣasaṃnyāsayogo nāma aṣṭādaśo'dhyāyaḥ"
+   ]
+  }
+ }
+]

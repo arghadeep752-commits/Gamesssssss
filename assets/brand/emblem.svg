@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F0D9A0"/>
+      <stop offset="0.55" stop-color="#D4AE63"/>
+      <stop offset="1" stop-color="#A97F37"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE6B0"/>
+      <stop offset="0.5" stop-color="#F0B45C"/>
+      <stop offset="1" stop-color="#D0782E"/>
+    </linearGradient>
+  </defs>
+  <g id="mark">
+    <circle cx="256" cy="256" r="196" fill="none" stroke="url(#gold)" stroke-width="7"/>
+    <g fill="url(#gold)">
+      <!-- outer petals -->
+      <path d="M248 344 C188 346 132 312 104 248 C160 244 222 280 248 344 Z"/>
+      <path d="M264 344 C324 346 380 312 408 248 C352 244 290 280 264 344 Z"/>
+      <!-- inner petals -->
+      <path d="M246 338 C204 322 172 276 170 210 C212 228 242 276 246 338 Z"/>
+      <path d="M266 338 C308 322 340 276 342 210 C300 228 270 276 266 338 Z"/>
+      <!-- water line -->
+      <path d="M150 366 C206 384 306 384 362 366" fill="none" stroke="url(#gold)" stroke-width="9" stroke-linecap="round"/>
+      <path d="M196 394 C236 402 276 402 316 394" fill="none" stroke="url(#gold)" stroke-width="7" stroke-linecap="round" opacity="0.8"/>
+    </g>
+    <!-- central flame petal -->
+    <path d="M256 340 C220 300 214 226 256 132 C298 226 292 300 256 340 Z" fill="url(#flame)"/>
+    <path d="M256 304 C240 282 238 242 256 200 C274 242 272 282 256 304 Z" fill="#FFF3D6" opacity="0.55"/>
+  </g>
+</svg>

@@ -1,0 +1,270 @@
+# Builds the Gitazen Android APK on GitHub's servers (no computer needed) and
+# smoke-tests it on an Android emulator: it walks through the main screens, saves
+# screenshots, and fails if the app crashes or logs a JavaScript error.
+# The APK is published as a pre-release named "Gitazen build N" — open that page on
+# an Android phone and tap the .apk file to install.
+name: Gitazen · Android APK
+
+on:
+  push:
+    branches: [gitazen]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'store/**'
+      - 'content-sources/**'
+      - 'supabase/**'
+      - 'scripts/art/**'
+      - '.github/workflows/gitazen-art.yml'
+      - '.github/workflows/gitazen-media.yml'
+      - '.github/workflows/gitazen-sources.yml'
+  workflow_dispatch:
+    inputs:
+      playstore:
+        description: Also build a signed Play Store bundle (.aab)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gitazen-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+  EXPO_NO_TELEMETRY: '1'
+  VERSION_CODE: ${{ github.run_number }}
+
+jobs:
+  # Fast feedback (about 4 minutes): type errors and bundling problems show up here
+  # while the APK keeps building in the other job.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund && npx expo install --fix
+
+      - name: Content tests
+        run: npm test
+
+      - name: Type-check
+        run: npx tsc --noEmit --pretty false
+
+      - name: Bundle JavaScript for Android
+        if: always()
+        run: npx expo export --platform android --output-dir dist-bundle
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Align native module versions with the Expo SDK
+        run: npx expo install --fix && node scripts/patch-reanimated.js
+
+      - name: Content tests (700 verses, references, search, translations)
+        run: npm test
+
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+
+      # One upload key for every build, so new APKs install over old ones and the same
+      # key can sign Play Store bundles. Kept in a draft release, which only people with
+      # write access to this repository can see.
+      - name: Release signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          KEYDIR="$RUNNER_TEMP/signing"
+          mkdir -p "$KEYDIR"
+          id=$(gh api "repos/$REPO/releases?per_page=100" -q '.[] | select(.draft and .tag_name=="gitazen-signing") | .id' | head -n1)
+          if [ -n "$id" ]; then
+            echo "Using the existing Gitazen upload key"
+            for name in gitazen-upload.jks signing.env; do
+              asset=$(gh api "repos/$REPO/releases/$id/assets" -q ".[] | select(.name==\"$name\") | .id")
+              gh api -H 'Accept: application/octet-stream' "repos/$REPO/releases/assets/$asset" > "$KEYDIR/$name"
+            done
+          else
+            echo "Creating the Gitazen upload key"
+            PASS=$(openssl rand -hex 24)
+            keytool -genkeypair -keystore "$KEYDIR/gitazen-upload.jks" -storetype PKCS12 -keyalg RSA -keysize 4096 \
+              -validity 10000 -alias gitazen -storepass "$PASS" -keypass "$PASS" -dname "CN=Gitazen, O=Gitazen, C=IN"
+            echo "GITAZEN_STORE_PASS=$PASS" > "$KEYDIR/signing.env"
+            gh release create gitazen-signing --repo "$REPO" --draft --title "gitazen-signing (private, do not publish)" \
+              --notes "Upload key for Gitazen APKs and Play Store bundles. Keep this release as a draft and back up both files." \
+              "$KEYDIR/gitazen-upload.jks" "$KEYDIR/signing.env"
+          fi
+          source "$KEYDIR/signing.env"
+          echo "::add-mask::$GITAZEN_STORE_PASS"
+          {
+            echo "GITAZEN_KEYSTORE=$KEYDIR/gitazen-upload.jks"
+            echo "GITAZEN_KEY_ALIAS=gitazen"
+            echo "GITAZEN_STORE_PASS=$GITAZEN_STORE_PASS"
+          } >> "$GITHUB_ENV"
+          GITAZEN_KEYSTORE="$KEYDIR/gitazen-upload.jks" python3 scripts/android/apply-signing.py
+          echo "Upload certificate SHA-256: $(keytool -list -v -keystore "$KEYDIR/gitazen-upload.jks" -storepass "$GITAZEN_STORE_PASS" | grep 'SHA256:' | head -1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release APK
+        working-directory: android
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee ../gradle.log
+
+      - name: Build Play Store bundle
+        if: inputs.playstore
+        working-directory: android
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          [ -f gradle.log ] || exit 0
+          python3 - <<'PY'
+          import re
+          log = open('gradle.log', errors='replace').read().splitlines()
+          keep = []
+          for i, line in enumerate(log):
+              if 'What went wrong' in line:
+                  keep += log[i:i + 30]
+          keep += [l for l in log if re.search(r'(^e: |error:|ERROR|FAILED|Could not|Unresolved|not found)', l)][:80]
+          text = '\n'.join(dict.fromkeys(keep))[-14000:]
+          for i in range(0, len(text), 3500):
+              chunk = text[i:i + 3500].replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+              print(f'::error title=Gradle {i // 3500 + 1}::{chunk}')
+          PY
+
+      - name: Collect APK
+        id: apk
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/Gitazen-${{ github.run_number }}.apk"
+          if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then
+            cp android/app/build/outputs/bundle/release/app-release.aab "dist/Gitazen-${{ github.run_number }}-playstore.aab"
+          fi
+          SIZE=$(du -h dist/*.apk | cut -f1)
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "### Gitazen APK: $SIZE (versionCode ${{ github.run_number }})" >> "$GITHUB_STEP_SUMMARY"
+          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          "$ANDROID_HOME/build-tools/$BT/aapt" dump badging dist/*.apk | grep -E "^package|sdkVersion|targetSdk" >> "$GITHUB_STEP_SUMMARY" || true
+          "$ANDROID_HOME/build-tools/$BT/aapt" dump permissions dist/*.apk >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          unzip -l dist/*.apk | sort -k1 -n -r | head -15 >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gitazen-apk-${{ github.run_number }}
+          path: dist/*
+
+      - name: Publish as a downloadable release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gitazen-build-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Gitazen build ${{ github.run_number }} (${{ steps.apk.outputs.size }})
+          body: |
+            Installable test build of Gitazen — the Bhagavad Gita app.
+            Open this page on your Android phone, tap **Gitazen-${{ github.run_number }}.apk** below and install it.
+            Updates install over the previous build; your library is kept.
+          files: dist/*
+          prerelease: true
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund && npx expo install --fix && node scripts/patch-reanimated.js
+
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build an emulator APK (x86_64)
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Walk through the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          arch: x86_64
+          target: google_apis
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash .github/scripts/gitazen-smoke.sh android/app/build/outputs/apk/release/app-release.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gitazen-smoke-${{ github.run_number }}
+          path: smoke-out/
+
+      # Draft releases are visible only to the repository owner; used to review screenshots.
+      - name: Pack screenshots
+        if: always()
+        run: cd smoke-out && zip -q -r ../gitazen-screens.zip . || true
+
+      - name: Remove older screenshot drafts
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/releases?per_page=100" \
+            -q '.[] | select(.draft and (.name | startswith("Gitazen screens"))) | .id' |
+            while read -r id; do gh api -X DELETE "repos/${{ github.repository }}/releases/$id" || true; done
+
+      - name: Attach screenshots to a private draft release
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gitazen-screens-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Gitazen screens ${{ github.run_number }} (private draft)
+          body: Emulator screenshots and logs from the automated walkthrough. Safe to delete.
+          draft: true
+          files: gitazen-screens.zip

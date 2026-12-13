@@ -1,0 +1,29 @@
+{
+  "model": "black-forest-labs/FLUX.1-schnell",
+  "license": "Apache-2.0",
+  "size": [768, 1024],
+  "style": "Painterly illustration in the spirit of Indian miniature painting with a refined modern minimalist finish, warm gold and muted saffron light against deep midnight navy, soft paper grain, gentle atmospheric depth, serene and reverent mood, balanced centred composition with calm negative space, no text, no letters, no symbols, no watermark, no frame",
+  "images": [
+    { "key": "ch01", "seed": 108, "prompt": "Two vast armies facing each other across the wide plain of Kurukshetra at dawn, a single golden chariot drawn by four white horses waits in the space between them, tall banners and conch shells, rising mist, tiny distant figures, epic scale" },
+    { "key": "ch02", "seed": 216, "prompt": "A charioteer and a sorrowful warrior seated together in a chariot under a vast twilight sky, seen from behind, a soft steady glow of light between them, the battlefield hushed and blurred in the distance" },
+    { "key": "ch03", "seed": 324, "prompt": "Hands offering grain into a small sacred fire at sunrise beside a field, farmers working terraced rice fields in the distance, rain clouds gathering over green hills, the cycle of rain and harvest" },
+    { "key": "ch04", "seed": 432, "prompt": "A radiant sun at the horizon whose light passes from one oil lamp to another along a long line of lamps held by silhouetted sages through the ages, a river of light across a dusky landscape" },
+    { "key": "ch05", "seed": 540, "prompt": "A single pink lotus and its broad leaf on a perfectly still pond, water droplets rolling off the leaf without wetting it, morning light, quiet reflections" },
+    { "key": "ch06", "seed": 648, "prompt": "A meditator seated perfectly still on a rock ledge high in the Himalayas, seen from behind, a small lamp flame burning steady in a windless alcove beside him, snow peaks and soft clouds below" },
+    { "key": "ch07", "seed": 756, "prompt": "Countless luminous pearls strung on a single glowing golden thread that winds across a deep night sky full of stars and galaxies" },
+    { "key": "ch08", "seed": 864, "prompt": "A single clay oil lamp floating on a dark river at dusk, drifting towards a golden horizon where a path of light rises into the sky, fireflies, stillness" },
+    { "key": "ch09", "seed": 972, "prompt": "Cupped devoted hands offering a simple leaf, a flower, a fruit and a little water in a small clay bowl, soft warm light falling on them, marigold petals" },
+    { "key": "ch10", "seed": 1080, "prompt": "A majestic panorama of creation: snow-capped Himalayan peaks, a great banyan tree, the ocean, the Ganges river winding through plains, the sun and the moon together in a luminous sky" },
+    { "key": "ch11", "seed": 1188, "prompt": "A cosmic vision filling the whole sky: swirling galaxies, blazing suns and countless stars forming one immense radiant presence above a tiny chariot on a dark plain, awe and wonder" },
+    { "key": "ch12", "seed": 1296, "prompt": "Hands holding a small brass oil lamp at the doorway of an old stone temple at night, garlands of marigolds, warm glow spilling onto the steps, devotion and tenderness" },
+    { "key": "ch13", "seed": 1404, "prompt": "A lone figure seen from behind standing at the edge of a vast cultivated field under a starry night sky, quietly watching the field, a soft glow around him" },
+    { "key": "ch14", "seed": 1512, "prompt": "Three flowing ribbons of light, one pale white, one warm red, one deep indigo, weaving across a landscape that moves from bright day through sunset into night" },
+    { "key": "ch15", "seed": 1620, "prompt": "A great sacred peepal tree growing upside down with its roots in a luminous sky and its branches and leaves spreading downward towards the earth, mystical light" },
+    { "key": "ch16", "seed": 1728, "prompt": "Two paths diverging in an ancient forest, one bathed in golden light climbing towards a peaceful mountain temple, the other descending into thick shadow and thorns" },
+    { "key": "ch17", "seed": 1836, "prompt": "Three offerings on stone steps by a river at dusk: a burning oil lamp, a plate of simple food, and a bowl of fresh flowers, incense smoke curling, serene" },
+    { "key": "ch18", "seed": 1944, "prompt": "A bow and a conch shell laid down in a golden chariot at sunrise after the battle has been averted, white horses resting, soft golden light flooding a peaceful plain" },
+    { "key": "onb2", "seed": 2052, "prompt": "An open palm-leaf manuscript resting on a low carved wooden stand beside a glowing oil lamp and a few lotus petals, warm light, the writing too small and soft to read" },
+    { "key": "onb3", "seed": 2160, "prompt": "A white conch shell resting on deep blue silk beside a small brass bell, soft concentric ripples of golden light spreading through a dim temple hall" },
+    { "key": "onb4", "seed": 2268, "prompt": "A golden chariot with four white horses crossing a misty plain at sunrise, painted like a storybook illustration, gentle and luminous" }
+  ]
+}

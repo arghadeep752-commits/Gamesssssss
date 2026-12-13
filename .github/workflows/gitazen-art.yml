@@ -1,0 +1,118 @@
+# Generates Gitazen's illustrations on Hugging Face (FLUX.1 [schnell], Apache-2.0)
+# using the repository secret HF_TOKEN, commits them to the gitazen branch, then
+# starts a new APK build so the app picks them up. Safe to re-run: images that
+# already exist are kept unless "force" is ticked.
+name: Gitazen · artwork
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Regenerate images that already exist
+        type: boolean
+        default: false
+      only:
+        description: Only these keys (comma-separated, e.g. ch01,ch02)
+        required: false
+        default: ''
+  push:
+    branches: [gitazen]
+    paths:
+      - 'scripts/art/**'
+      - '.github/workflows/gitazen-art.yml'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: gitazen-art
+  cancel-in-progress: false
+
+jobs:
+  art:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gitazen
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check the Hugging Face token
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::error title=HF_TOKEN missing::Add a Hugging Face access token (read access is enough, plus 'Make calls to Inference Providers') as the repository secret HF_TOKEN, then run this workflow again."
+            exit 1
+          fi
+          pip install --quiet "huggingface_hub>=0.30" gradio_client pillow
+          python3 - <<'PY'
+          import os
+          from huggingface_hub import whoami
+          info = whoami(token=os.environ['HF_TOKEN'])
+          print('Hugging Face account:', info.get('name'), '| plan:', 'PRO' if info.get('isPro') else 'free')
+          PY
+
+      - name: Generate illustrations
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          FORCE: ${{ inputs.force }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -- 
+          [ "$FORCE" = "true" ] && set -- "$@" --force
+          [ -n "$ONLY" ] && set -- "$@" --only "$ONLY"
+          python3 scripts/art/generate.py "$@"
+
+      - name: Contact sheet
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, os
+          from PIL import Image
+          files = sorted(glob.glob('assets/art/*.webp'))
+          if not files:
+              raise SystemExit(0)
+          tw, th, cols = 192, 256, 7
+          rows = (len(files) + cols - 1) // cols
+          sheet = Image.new('RGB', (cols * tw, rows * th), (11, 20, 36))
+          for i, f in enumerate(files):
+              im = Image.open(f).convert('RGB').resize((tw, th))
+              sheet.paste(im, ((i % cols) * tw, (i // cols) * th))
+          sheet.save('art-contact-sheet.jpg', quality=85)
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gitazen-art-${{ github.run_number }}
+          path: |
+            art-contact-sheet.jpg
+            assets/art/
+
+      - name: Commit the illustrations
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/art src/content/art.generated.ts
+          if git diff --cached --quiet; then
+            echo "No new illustrations"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "Gitazen: illustrations from Hugging Face (FLUX.1 schnell)"
+            git pull --rebase origin gitazen
+            git push origin HEAD:gitazen
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build a new APK with the illustrations
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run gitazen-android.yml --ref gitazen --repo "${{ github.repository }}"

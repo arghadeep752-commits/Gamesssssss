@@ -1,0 +1,129 @@
+# Publishes Gitazen's downloadable media as GitHub releases that the app streams from:
+#   gitazen-content-v1  classical Sanskrit commentary packs (gzip JSON, checksummed)
+#   gitazen-audio-v1    700 verse recitations (+13.0) renamed to <chapter>-<verse>.mp3
+# Everything is rebuilt from the pinned public sources, and the run fails if the
+# rebuilt verse data differs from what the app ships, so releases always match the app.
+name: Gitazen · media releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      audio:
+        description: Upload verse recitations
+        type: boolean
+        default: true
+      packs:
+        description: Upload commentary packs
+        type: boolean
+        default: true
+  push:
+    branches: [gitazen]
+    paths:
+      - '.github/workflows/gitazen-media.yml'
+      - 'scripts/content/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gitazen-media
+  cancel-in-progress: false
+
+env:
+  GITA_SHA: c6fce39595445768876ddbb8d1268a9c935e1d2b
+  VS_SHA: faac9854393888ba6217e6d45874a5e2ab975ef9
+
+jobs:
+  media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Fetch the pinned public sources
+        run: |
+          set -euo pipefail
+          git clone --quiet https://github.com/gita/gita "$RUNNER_TEMP/gita"
+          git -C "$RUNNER_TEMP/gita" checkout --quiet "$GITA_SHA"
+          git clone --quiet https://github.com/vedicscriptures/bhagavad-gita-data "$RUNNER_TEMP/vs"
+          git -C "$RUNNER_TEMP/vs" checkout --quiet "$VS_SHA"
+
+      - name: Rebuild the content and compare with the app's data
+        run: |
+          set -euo pipefail
+          python3 scripts/content/build_content.py --gita "$RUNNER_TEMP/gita" --vs "$RUNNER_TEMP/vs" \
+            --hindi content-sources/jdhruv14/geeta_dataset.csv --out src/content/data --packs dist/packs \
+            --report "$RUNNER_TEMP/REPORT.md"
+          if ! git diff --quiet -- src/content/data; then
+            git diff --stat -- src/content/data
+            echo "::error::Rebuilt verse data differs from the committed data"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import hashlib, json, os
+          for p in json.load(open('src/content/data/packs.json')):
+              data = open(os.path.join('dist/packs', p['file']), 'rb').read()
+              assert hashlib.sha256(data).hexdigest() == p['sha256'], p['file']
+              assert len(data) == p['bytes'], p['file']
+          print('packs match packs.json')
+          PY
+
+      - name: Publish commentary packs
+        if: github.event_name == 'push' || inputs.packs
+        run: |
+          set -euo pipefail
+          gh release view gitazen-content-v1 --repo "$REPO" >/dev/null 2>&1 || \
+            gh release create gitazen-content-v1 --repo "$REPO" --title "Gitazen content packs v1" --target "$GITHUB_SHA" \
+              --notes "Downloadable classical commentaries for the Gitazen app (Sanskrit, public domain). Built by .github/workflows/gitazen-media.yml from gita/gita@${GITA_SHA:0:10}. Checksums are listed in src/content/data/packs.json."
+          gh release upload gitazen-content-v1 dist/packs/*.json.gz --repo "$REPO" --clobber
+          gh release view gitazen-content-v1 --repo "$REPO" --json assets -q '.assets[] | .name + " " + (.size|tostring)'
+
+      - name: Prepare verse recitations
+        if: github.event_name == 'workflow_dispatch' && inputs.audio
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, shutil
+          src = os.path.join(os.environ['RUNNER_TEMP'], 'gita', 'data', 'verse_recitation')
+          out = 'dist/audio'
+          os.makedirs(out, exist_ok=True)
+          counts = {int(c['id']): c['verseCount'] for c in json.load(open('src/content/data/chapters.json'))}
+          n = 0
+          for ch in range(1, 19):
+              files = sorted((int(f[:-4]) for f in os.listdir(os.path.join(src, str(ch))) if f.endswith('.mp3')))
+              for k in files:
+                  # The source numbers chapter 13 from Arjuna's opening question (13.1);
+                  # the standard 700-verse count starts one later, so it becomes 13.0.
+                  v = k - 1 if ch == 13 else k
+                  shutil.copyfile(os.path.join(src, str(ch), f'{k}.mp3'), os.path.join(out, f'{ch}-{v}.mp3'))
+                  n += 1
+              expected = counts[ch] + (1 if ch == 13 else 0)
+              assert len(files) == expected, (ch, len(files), expected)
+          assert n == 701, n
+          total = sum(os.path.getsize(os.path.join(out, f)) for f in os.listdir(out))
+          print(f'{n} recitations, {total / 1048576:.1f} MB')
+          PY
+
+      - name: Publish verse recitations
+        if: github.event_name == 'workflow_dispatch' && inputs.audio
+        run: |
+          set -euo pipefail
+          gh release view gitazen-audio-v1 --repo "$REPO" >/dev/null 2>&1 || \
+            gh release create gitazen-audio-v1 --repo "$REPO" --title "Gitazen verse recitations v1" --target "$GITHUB_SHA" \
+              --notes "Sanskrit recitation of every verse, from The Gita Initiative's open dataset gita/gita (Unlicense) at ${GITA_SHA:0:10}. Files are named <chapter>-<verse>.mp3 in the standard 700-verse numbering; 13-0.mp3 is Arjuna's opening question in chapter 13."
+          have=$(gh release view gitazen-audio-v1 --repo "$REPO" --json assets -q '.assets[].name' | sort)
+          cd dist/audio
+          ls *.mp3 | sort > ../want.txt
+          comm -23 ../want.txt <(echo "$have") > ../missing.txt
+          echo "$(wc -l < ../missing.txt) files to upload"
+          if [ -s ../missing.txt ]; then
+            xargs -a ../missing.txt -n 40 sh -c 'gh release upload gitazen-audio-v1 --repo "$REPO" --clobber "$@"' _
+          fi
+          gh release view gitazen-audio-v1 --repo "$REPO" --json assets -q '.assets | length'
