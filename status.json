@@ -1,0 +1,72 @@
+{
+  "ok": true,
+  "version": "1.0.5",
+  "time": 1797143329.5237317,
+  "uptime": 120,
+  "phase": "installing",
+  "title": "Installing Windows 11",
+  "detail": "Windows Setup is running. This takes about 15\u201325 minutes.",
+  "progress": null,
+  "error": null,
+  "steps": [
+    {
+      "id": "download",
+      "label": "Download Windows 11 from Microsoft",
+      "state": "done"
+    },
+    {
+      "id": "install",
+      "label": "Install Windows 11",
+      "state": "active"
+    },
+    {
+      "id": "windows",
+      "label": "Set up Windows for the cloud",
+      "state": "pending"
+    },
+    {
+      "id": "hub",
+      "label": "Install Unity Hub",
+      "state": "pending"
+    },
+    {
+      "id": "editor",
+      "label": "Install the Unity 6 editor",
+      "state": "pending"
+    },
+    {
+      "id": "apps",
+      "label": "Install VS Code, Git and 7-Zip",
+      "state": "pending"
+    }
+  ],
+  "windows": {
+    "running": true,
+    "installed": false,
+    "iso": [
+      "win11x64-enterprise-ltsc-eval.iso"
+    ]
+  },
+  "setup": {},
+  "agent": {
+    "alive": false,
+    "age": null
+  },
+  "disk": {
+    "total": 154894188544,
+    "used": 32585891840,
+    "free": 122291519488,
+    "windows": 696041472
+  },
+  "stream": {
+    "clients": 0,
+    "bytes_out": 0,
+    "rate_out": 0
+  },
+  "codespace": {
+    "name": "",
+    "domain": ""
+  },
+  "password": "cloudpc",
+  "_via": "port"
+}

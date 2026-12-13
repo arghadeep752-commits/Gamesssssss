@@ -1,0 +1,8 @@
+06:26:49  Starting your Cloud PC — Starting the virtual machine…
+06:26:49  Cloud PC portal 1.0.5 is listening on port 8080
+06:26:49  Shared folder: Windows now sees new files at once (no caching).
+06:26:52  Downloading Windows 11 — Downloading Windows 11 LTSC
+06:27:22  Preparing Windows 11 — Creating overlay image
+06:27:28  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.
+06:27:34  Shared folder: Windows now sees new files at once (no caching).
+06:28:25  Installing Windows 11 — Windows Setup is running. This takes about 15–25 minutes.

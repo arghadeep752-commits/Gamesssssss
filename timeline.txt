@@ -1,0 +1,3 @@
+   0.0 min  starting     Starting your Cloud PC - Starting the virtual machine…  [via port]
+   0.5 min  downloading  Downloading Windows 11 - Downloading Windows 11 LTSC (99.9%) (100%)  [via port]
+   1.0 min  installing   Installing Windows 11 - Windows Setup is running. This takes about 15–25 minutes.  [via port]
