@@ -1,3 +1,4 @@
+import { CryptoDigestAlgorithm, digest } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import { ungzip } from 'pako';
 import { create } from 'zustand';
@@ -134,7 +135,16 @@ export async function downloadPack(pack: PackInfo): Promise<void> {
   setProgress(pack.id, 0);
   useDownloads.setState({ errors: { ...useDownloads.getState().errors, [pack.id]: '' } });
   try {
-    await downloadTo(packUrl(pack.file), sub('packs'), (p) => setProgress(pack.id, p));
+    const file = await downloadTo(packUrl(pack.file), sub('packs'), (p) => setProgress(pack.id, p));
+    // packs.json carries the SHA-256 of the uncompressed JSON; reject anything else.
+    const raw = new Uint8Array(ungzip(await file.bytes()));
+    const hash = Array.from(new Uint8Array(await digest(CryptoDigestAlgorithm.SHA256, raw)))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    if (hash !== pack.sha256) {
+      file.delete();
+      throw new Error('checksum mismatch');
+    }
     packCache.delete(pack.id);
   } catch (e) {
     useDownloads.setState({ errors: { ...useDownloads.getState().errors, [pack.id]: e instanceof Error ? e.message : 'failed' } });

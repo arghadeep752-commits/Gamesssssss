@@ -8,7 +8,7 @@
   "file": "commentary-shankara.json.gz",
   "bytes": 178538,
   "rawBytes": 991884,
-  "sha256": "8d81364ab1f02ff7e61ef66e270032f361f592c8d186041a66cf5d2e98895cdf",
+  "sha256": "c9c5d958d815c7290be82597571e55ba9409ead34fd430f6a4583a3133b94e69",
   "verses": 643
  },
  {
@@ -20,7 +20,7 @@
   "file": "commentary-ramanuja.json.gz",
   "bytes": 139139,
   "rawBytes": 884842,
-  "sha256": "bd683586c07c46eabafb9f5ac95f345cfd905814a95b31fe1e905ded72dc8b0f",
+  "sha256": "396013dd9e73a7fe99eef4a3d3de62a045c6afb2b629999e198456f87efb5ba7",
   "verses": 699
  },
  {
@@ -32,7 +32,7 @@
   "file": "commentary-madhva.json.gz",
   "bytes": 67837,
   "rawBytes": 377678,
-  "sha256": "6b09420d9e923efe628974e100c9c708a9df1bb41f335594620b394452dabd59",
+  "sha256": "773a8a629e9d81122c909efb893f60608cbced13cc6a49e75d083235ffb21a87",
   "verses": 395
  },
  {
@@ -44,7 +44,7 @@
   "file": "commentary-abhinavagupta.json.gz",
   "bytes": 75914,
   "rawBytes": 791976,
-  "sha256": "1cf14dbcc4851cfe649986213f583eca20638183ce2c6cd2b1c58064753fa44d",
+  "sha256": "32a61f2de48c7bef2314176f3213b6c4d0a25a1ed6212d3629bbb2be456fcc3a",
   "verses": 616
  },
  {
@@ -56,7 +56,7 @@
   "file": "commentary-sridhara.json.gz",
   "bytes": 121649,
   "rawBytes": 640869,
-  "sha256": "ef0c82b6fa203f76d8d2b4db60f8212a6e180cd015724cd95efd5d7d163d86e0",
+  "sha256": "b555bce84c03404af324f69f58b0f25c0b4977d813f05ab45450e01516b1fb26",
   "verses": 691
  },
  {
@@ -68,7 +68,7 @@
   "file": "commentary-madhusudana.json.gz",
   "bytes": 357173,
   "rawBytes": 2009459,
-  "sha256": "8688b7fabffcd7cc5f34bf0045f0a5638c636aad80ddcebea68e666c0190809e",
+  "sha256": "b9caf802110540cc5d755fe81a60f6e15f836201e765aa58b69aa963c87e2692",
   "verses": 698
  },
  {
@@ -80,7 +80,7 @@
   "file": "commentary-vallabha.json.gz",
   "bytes": 138918,
   "rawBytes": 768806,
-  "sha256": "0ceb035f32d31c24b89b0a66e5a28bd35dae670a17d3ada1c7864f4c927906d7",
+  "sha256": "32f4dcea526c03d584d7a6eda86ee1f3c23867613b19a1b20fd227b9d4e283e2",
   "verses": 662
  },
  {
@@ -92,7 +92,7 @@
   "file": "commentary-anandagiri.json.gz",
   "bytes": 273381,
   "rawBytes": 1629287,
-  "sha256": "b0b3c909cf13ded2dde07845ec331b73e31adec21669514f5c43c4648e954170",
+  "sha256": "934b1ccd4fba81132aa4e8cbbf1be11911c7608be290598d860825bfff2eb3d7",
   "verses": 699
  },
  {
@@ -104,7 +104,7 @@
   "file": "commentary-jayatirtha.json.gz",
   "bytes": 190388,
   "rawBytes": 1214010,
-  "sha256": "c67710f7373fd638e71cfc974c5367d991cf6dd7f3726bee62bac423c9807588",
+  "sha256": "673ba37fc3e52735f5a0e77e6e7f77fb1863607c593d295c6655513ffa3d6502",
   "verses": 410
  },
  {
@@ -116,7 +116,7 @@
   "file": "commentary-nilakantha.json.gz",
   "bytes": 192981,
   "rawBytes": 1013755,
-  "sha256": "df955bad7a07c0c8c686d55b395198436ae85c584d4ca55134ce08a841da176f",
+  "sha256": "7221b4265d126c89763cc7944ec40c42bfb33e692a6d6236e343d011263ab616",
   "verses": 692
  },
  {
@@ -128,7 +128,7 @@
   "file": "commentary-dhanapati.json.gz",
   "bytes": 339113,
   "rawBytes": 1860459,
-  "sha256": "4d186a56c730730cbaed77f250b15c650b2faba05df72084eb4ccd1cb64e2f9c",
+  "sha256": "7726aad4acc84223379d88d98f4d402aed2b2937d287ef991a34e1c81a608a09",
   "verses": 695
  },
  {
@@ -140,7 +140,7 @@
   "file": "commentary-purushottama.json.gz",
   "bytes": 153614,
   "rawBytes": 839390,
-  "sha256": "a1e2c5a7d4377dca15a5669e0c6b65af5bb2882786fca9f788dad873d8d3b5a7",
+  "sha256": "d2ee03cf7e59afa8d2840700f9e51d1df1cc5d29853553d13cfd8b7b48b9b63d",
   "verses": 699
  },
  {
@@ -152,7 +152,7 @@
   "file": "commentary-vedantadeshika.json.gz",
   "bytes": 543612,
   "rawBytes": 3474730,
-  "sha256": "1de168aebbb4cf73c55e7e338929c0e8ca859122100f75bc0e24c138473fa272",
+  "sha256": "e00685067581d5375ec3266bf4c49093fd79c250027a0af185039c19330b1dff",
   "verses": 646
  }
 ]

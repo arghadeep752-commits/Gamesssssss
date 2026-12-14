@@ -61,17 +61,26 @@ jobs:
           python3 scripts/content/build_content.py --gita "$RUNNER_TEMP/gita" --vs "$RUNNER_TEMP/vs" \
             --hindi content-sources/jdhruv14/geeta_dataset.csv --out src/content/data --packs dist/packs \
             --report "$RUNNER_TEMP/REPORT.md"
+          # Pack sizes depend on the runner's zlib build, so compare packs.json without them.
+          python3 - <<'PY'
+          import json, subprocess
+          new = json.load(open('src/content/data/packs.json'))
+          old = json.loads(subprocess.check_output(['git', 'show', 'HEAD:src/content/data/packs.json']))
+          strip = lambda c: [{k: v for k, v in p.items() if k != 'bytes'} for p in c]
+          assert strip(new) == strip(old), 'packs.json content differs'
+          PY
+          git checkout -- src/content/data/packs.json
           if ! git diff --quiet -- src/content/data; then
             git diff --stat -- src/content/data
             echo "::error::Rebuilt verse data differs from the committed data"
             exit 1
           fi
           python3 - <<'PY'
-          import hashlib, json, os
+          import gzip, hashlib, json, os
           for p in json.load(open('src/content/data/packs.json')):
-              data = open(os.path.join('dist/packs', p['file']), 'rb').read()
-              assert hashlib.sha256(data).hexdigest() == p['sha256'], p['file']
-              assert len(data) == p['bytes'], p['file']
+              raw = gzip.decompress(open(os.path.join('dist/packs', p['file']), 'rb').read())
+              assert hashlib.sha256(raw).hexdigest() == p['sha256'], p['file']
+              assert len(raw) == p['rawBytes'], p['file']
           print('packs match packs.json')
           PY
 

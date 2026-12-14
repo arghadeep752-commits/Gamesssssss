@@ -1,3 +1,4 @@
+/// <reference types="node" />
 // Content integrity tests. Run with `npm test` (node --test via tsx).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

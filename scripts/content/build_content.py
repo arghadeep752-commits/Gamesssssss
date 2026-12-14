@@ -463,7 +463,9 @@ def main() -> None:
             open(os.path.join(args.packs, fname), 'wb').write(gz)
             catalog.append({'id': f'commentary-{key}', 'kind': 'commentary', 'author': name, 'era': era,
                             'language': 'sa', 'file': fname, 'bytes': len(gz), 'rawBytes': len(body),
-                            'sha256': hashlib.sha256(gz).hexdigest(), 'verses': len(packs[key])})
+                            # Checksum of the uncompressed JSON: gzip bytes differ between zlib
+                            # builds, the content does not. 'bytes' is the approximate download size.
+                            'sha256': hashlib.sha256(body).hexdigest(), 'verses': len(packs[key])})
         with open(os.path.join(args.out, 'packs.json'), 'w', encoding='utf-8') as f:
             json.dump(catalog, f, ensure_ascii=False, indent=1)
 

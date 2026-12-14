@@ -1,5 +1,4 @@
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { router } from 'expo-router';
+import { router, type Tabs } from 'expo-router';
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -10,6 +9,9 @@ import { space, useTheme } from '../theme';
 import { Icon, type IconName } from './Icon';
 import { Tap } from './Tap';
 import { Txt } from './Txt';
+
+// Props expo-router passes to a custom tab bar (same shape as React Navigation's BottomTabBarProps).
+type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 const TABS: Record<string, { icon: IconName; label: StringKey }> = {
   index: { icon: 'home', label: 'tab.home' },
