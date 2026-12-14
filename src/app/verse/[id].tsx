@@ -27,7 +27,7 @@ import { STATUS_LABEL, TRANSLATIONS } from '../../content/sources';
 import { translationOf, type TranslationKey } from '../../features/reading/useTranslation';
 import { useT, type StringKey } from '../../i18n';
 import { isPackDownloaded, loadPack, useDownloads, type PackInfo } from '../../services/downloads';
-import { playback } from '../../services/player';
+import { playback, usePlayer } from '../../services/player';
 import { copyText, shareText, shareViewAsImage, verseText } from '../../services/share';
 import { speechLanguage } from '../../services/speech';
 import { isBookmarked, liveCollections, useLibrary } from '../../store/library';
@@ -176,6 +176,9 @@ export default function VerseScreen() {
     }
   }, [params.share, verse]);
 
+  // The recitation button doubles as pause while this verse is playing.
+  const reciting = usePlayer((s) => s.queue[s.index]?.id === `rec-${verse?.id}` && (s.status === 'playing' || s.status === 'loading'));
+
   const go = (target?: string, dir?: 'next' | 'prev') => {
     if (!target) return;
     setDirection(dir ?? null);
@@ -314,7 +317,7 @@ export default function VerseScreen() {
               </Txt>
               <View style={styles.attribution}>
                 <Txt v="caption" tone="muted" style={{ flex: 1 }}>
-                  {t('verse.translationBy', { name: translator.name })}
+                  {trKey === 'hi' ? t('verse.hindiCredit') : t('verse.translationBy', { name: translator.name })}
                 </Txt>
                 <View style={[styles.status, { borderColor: translator.status === 'verified' ? c.gold : c.saffron }]}>
                   <Txt v="caption" tone={translator.status === 'verified' ? 'gold' : 'saffron'} style={{ fontSize: 11 }}>
@@ -380,10 +383,10 @@ export default function VerseScreen() {
       {chrome ? (
         <View style={[styles.bottom, { paddingBottom: insets.bottom + 8, backgroundColor: focus ? c.bgElevated : c.bg, borderTopColor: c.line }]}>
           <IconButton name="chevronLeft" label={t('common.previous')} onPress={() => go(prev, 'prev')} color={prev ? c.ink : c.line} />
-          <Tap onPress={listen} label={t('verse.recitation')} style={[styles.listenBtn, { backgroundColor: c.primary }]}>
-            <Icon name="play" size={16} color={c.onPrimary} />
+          <Tap onPress={reciting ? () => playback.pause() : listen} label={reciting ? t('common.pause') : t('verse.recitation')} style={[styles.listenBtn, { backgroundColor: c.primary }]}>
+            <Icon name={reciting ? 'pause' : 'play'} size={16} color={c.onPrimary} />
             <Txt v="button" color={c.onPrimary}>
-              {t('verse.recitation')}
+              {reciting ? t('common.pause') : t('verse.recitation')}
             </Txt>
           </Tap>
           <IconButton name="volume" label={t('verse.readAloud')} onPress={readAloud} />

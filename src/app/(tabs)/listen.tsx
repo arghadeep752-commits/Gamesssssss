@@ -127,9 +127,9 @@ export default function Listen() {
             value={mode}
             onChange={setMode}
             options={[
-              { value: 'recitation', label: t('verse.recitation') },
-              { value: 'intro', label: t('listen.narrations') },
-              { value: 'aloud', label: t('verse.deviceVoice') },
+              { value: 'recitation', label: t('listen.modeRecitation') },
+              { value: 'intro', label: t('listen.modeIntros') },
+              { value: 'aloud', label: t('listen.modeAloud') },
             ]}
           />
         </View>

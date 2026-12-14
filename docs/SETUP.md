@@ -68,7 +68,8 @@ so the project ID can be added to `app.json`.
   (Settings → Profile → Delete account). No data shared with third parties, no ads, no analytics.
 * **Store graphics**: `store/icon-512.png`, `store/feature-graphic.png`; phone screenshots come
   from the emulator walkthrough (draft release "Gitazen screens N").
-* **Permissions** in the APK: internet, notifications, foreground media playback (background
-  recitation), vibration, and boot completed (to restore the daily reminder). Camera,
-  microphone, contacts, location and storage are blocked.
+* **Permissions** in the APK: internet and network state, notifications, foreground media
+  playback (recitation keeps playing with the screen off), wake lock, vibration, and boot
+  completed (to restore the daily reminder). Camera, microphone, contacts, location, storage,
+  biometrics, push messaging and launcher-badge permissions are blocked.
 * **Content rating**: reference / religious text, no user-to-user interaction.

@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,8 +33,11 @@ export default function Search() {
   const insets = useSafeAreaInsets();
   const lang = usePrefs((s) => s.uiLanguage);
   const index = useSearchIndex();
-  const [query, setQuery] = useState('');
-  const [debounced, setDebounced] = useState('');
+  // gitazen://search?q=karma opens with the query filled in.
+  const params = useLocalSearchParams<{ q?: string }>();
+  const initial = typeof params.q === 'string' ? params.q.slice(0, 80) : '';
+  const [query, setQuery] = useState(initial);
+  const [debounced, setDebounced] = useState(initial);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query), 180);

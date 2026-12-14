@@ -117,7 +117,7 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
             shrink={0.97}
             style={[styles.segItem, on && { backgroundColor: c.surface, shadowColor: c.shadow }]}
           >
-            <Txt v="bodyStrong" tone={on ? 'ink' : 'muted'} numberOfLines={1}>
+            <Txt v="bodyStrong" tone={on ? 'ink' : 'muted'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>
               {o.label}
             </Txt>
           </Tap>

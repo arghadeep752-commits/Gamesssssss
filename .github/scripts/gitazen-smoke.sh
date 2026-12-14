@@ -35,12 +35,19 @@ open() { # deep link
   adb shell am start -W -a android.intent.action.VIEW -d "gitazen://$1" "$PKG" >/dev/null 2>&1
   sleep "${2:-4}"
 }
-swipe_up() { adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 30 / 100)) 400; sleep 1.5; }
+swipe_up() { adb shell input swipe $((W / 2)) $((H * 62 / 100)) $((W / 2)) $((H * 22 / 100)) 450; sleep 1.5; }
 alive() { adb shell pidof "$PKG" >/dev/null 2>&1 || { log "app died after: $1"; echo "app not running after $1" >> "$OUT/errors.txt"; adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 8; }; }
 
 adb wait-for-device
 adb shell wm size ${W}x${H}
 adb shell wm density 280
+sleep 2
+# Use the real screen size (some emulator images ignore the override above).
+adb exec-out screencap -p > "$OUT/probe.png" 2>/dev/null
+SIZE=$(python3 -c "import struct,sys; d=open(sys.argv[1],'rb').read(24); print('%dx%d' % struct.unpack('>II', d[16:24]))" "$OUT/probe.png" 2>/dev/null)
+if [ -n "$SIZE" ]; then W=${SIZE%x*}; H=${SIZE#*x}; fi
+rm -f "$OUT/probe.png"
+log "screen ${W}x${H}"
 # Crash dialogs would block every later step; crashes are still caught from the log.
 adb shell settings put global hide_error_dialogs 1
 # Phase 1 runs with system animations off. The app then follows "reduce motion" (no
@@ -121,6 +128,7 @@ open settings/language 3 && shot 63-language
 open settings/reading 3 && shot 64-reading
 open settings/sources 3 && shot 65-sources
 open settings/downloads 3 && shot 66-downloads
+tapq "Download" && sleep 8 && shot 66b-pack-downloaded
 open "settings/legal?doc=privacy" 3 && shot 67-privacy
 open sign-in 3 && shot 68-sign-in
 open sign-up 3 && shot 69-sign-up
