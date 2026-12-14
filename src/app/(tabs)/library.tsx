@@ -95,7 +95,10 @@ export default function Library() {
   const bookmarks = useLibrary((s) => s.bookmarks);
   const notes = useLibrary((s) => s.notes);
   const history = useLibrary((s) => s.history);
-  const collections = useLibrary((s) => liveCollections(s.collections));
+  const collectionMap = useLibrary((s) => s.collections);
+  // Derive the list outside the selector: a selector that builds a new array on every
+  // call makes zustand re-render forever ("Maximum update depth exceeded").
+  const collections = useMemo(() => liveCollections(collectionMap), [collectionMap]);
   const clearHistory = useLibrary((s) => s.clearHistory);
   const createCollection = useLibrary((s) => s.createCollection);
   const [creating, setCreating] = useState(false);

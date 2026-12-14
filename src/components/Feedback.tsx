@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Modal, Pressable, StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, FadeIn, FadeOut, SlideInDown, SlideOutDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, cancelAnimation, FadeOut, SlideInDown, SlideOutDown, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { create } from 'zustand';
@@ -18,6 +18,7 @@ export function Skeleton({ width = '100%', height = 16, round = 8, style }: { wi
   useEffect(() => {
     if (reduceMotion) return;
     o.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) }), -1, true);
+    return () => cancelAnimation(o);
   }, [o, reduceMotion]);
   const anim = useAnimatedStyle(() => ({ opacity: o.value }));
   return <Animated.View style={[{ width, height, borderRadius: round, backgroundColor: c.surfaceAlt }, anim, style]} />;

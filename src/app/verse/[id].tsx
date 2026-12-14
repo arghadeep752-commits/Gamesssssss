@@ -143,7 +143,10 @@ export default function VerseScreen() {
   const toggleBookmark = useLibrary((s) => s.toggleBookmark);
   const note = useLibrary((s) => s.notes[id]);
   const setNote = useLibrary((s) => s.setNote);
-  const collections = useLibrary((s) => liveCollections(s.collections));
+  const collectionMap = useLibrary((s) => s.collections);
+  // Derive the list outside the selector: a selector that builds a new array on every
+  // call makes zustand re-render forever ("Maximum update depth exceeded").
+  const collections = useMemo(() => liveCollections(collectionMap), [collectionMap]);
   const toggleInCollection = useLibrary((s) => s.toggleInCollection);
   const createCollection = useLibrary((s) => s.createCollection);
   const [sheet, setSheet] = useState<null | 'menu' | 'note' | 'collections' | 'text'>(null);

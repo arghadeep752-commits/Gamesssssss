@@ -41,6 +41,13 @@ alive() { adb shell pidof "$PKG" >/dev/null 2>&1 || { log "app died after: $1"; 
 adb wait-for-device
 adb shell wm size ${W}x${H}
 adb shell wm density 280
+# Crash dialogs would block every later step; crashes are still caught from the log.
+adb shell settings put global hide_error_dialogs 1
+# Phase 1 runs with system animations off. The app then follows "reduce motion" (no
+# looping animations), which lets UI Automator find buttons to tap. Phase 2 below
+# turns animations back on and revisits the main screens.
+anim() { for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k "$1"; done; }
+anim 0
 adb install -r "$APK" > "$OUT/install.txt" 2>&1 || { log "install failed"; cat "$OUT/install.txt"; exit 1; }
 adb logcat -G 16M >/dev/null 2>&1 || true
 adb logcat -c
@@ -127,6 +134,17 @@ open verse/6.5 4 && shot 72-verse-dark
 open lesson/chapter-12 6 && shot 73-lesson-dark
 open experience 3 && shot 74-experience-dark
 alive dark
+
+# Phase 2: full motion. Relaunch so Reanimated re-reads the animation setting.
+anim 1
+adb shell am force-stop "$PKG"
+sleep 2
+open "" 8 && shot 90-motion-home
+open verse/2.47 5 && shot 91-motion-verse
+open lesson/chapter-11 7 && shot 92-motion-lesson
+open experience 4 && shot 93-motion-experience
+open listen 4 && shot 94-motion-listen
+alive motion
 
 # Restart: should land on Home (onboarding remembered) and keep the bookmark
 adb shell am force-stop "$PKG"

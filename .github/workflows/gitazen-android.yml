@@ -234,7 +234,7 @@ jobs:
           api-level: 31
           arch: x86_64
           target: google_apis
-          disable-animations: false
+          disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: bash .github/scripts/gitazen-smoke.sh android/app/build/outputs/apk/release/app-release.apk
 

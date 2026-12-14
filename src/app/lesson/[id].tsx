@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Speech from 'expo-speech';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions, type TextStyle } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -61,7 +61,7 @@ function estimateMs(text: string, rate: number): number {
   return Math.max(5200, (words / 2.5) * 1000 + 1600) / rate;
 }
 
-function KenBurns({ lesson, duration, playing }: { lesson: Lesson; duration: number; playing: boolean }) {
+function KenBurns({ lesson, duration, playing, height }: { lesson: Lesson; duration: number; playing: boolean; height: number }) {
   const { reduceMotion } = useTheme();
   const v = useSharedValue(0);
   useEffect(() => {
@@ -72,8 +72,60 @@ function KenBurns({ lesson, duration, playing }: { lesson: Lesson; duration: num
   const style = useAnimatedStyle(() => ({ transform: [{ scale: 1.02 + 0.1 * v.value }, { translateX: -12 * v.value }] }));
   return (
     <Animated.View style={[StyleSheet.absoluteFill, style]}>
-      <ChapterArt chapter={lesson.chapter} motif={lesson.motif} accent={lesson.accent} height={1000} radius={0} artKey={`lesson${String(lesson.chapter).padStart(2, '0')}`} />
+      <ChapterArt chapter={lesson.chapter} motif={lesson.motif} accent={lesson.accent} height={height} radius={0} artKey={`lesson${String(lesson.chapter).padStart(2, '0')}`} />
     </Animated.View>
+  );
+}
+
+/** Centres a scene and lets it scroll when the text is longer than the screen. */
+function Fit({ children, align = 'center' }: { children: React.ReactNode; align?: 'center' | 'stretch' }) {
+  return (
+    <ScrollView
+      style={{ flex: 1 }}
+      contentContainerStyle={[styles.fit, align === 'stretch' && { alignItems: 'stretch' }]}
+      showsVerticalScrollIndicator={false}
+      bounces={false}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+/** Illustration on top, narration below; long narration scrolls instead of running under the controls. */
+function ContextScene({
+  lesson,
+  narration,
+  captions,
+  duration,
+  playing,
+  textStyle,
+  maxCaption,
+}: {
+  lesson: Lesson;
+  narration: string;
+  captions: boolean;
+  duration: number;
+  playing: boolean;
+  textStyle?: TextStyle;
+  maxCaption: number;
+}) {
+  const [artH, setArtH] = useState(0);
+  return (
+    <View style={{ flex: 1, overflow: 'hidden' }}>
+      <View style={{ flex: 1, minHeight: 120, overflow: 'hidden' }} onLayout={(e) => setArtH(Math.round(e.nativeEvent.layout.height))}>
+        {artH > 0 ? <KenBurns lesson={lesson} duration={duration} playing={playing} height={artH} /> : null}
+        <View style={styles.fadeBottom} />
+      </View>
+      {captions ? (
+        <Animated.View entering={FadeInDown.delay(300).duration(600)} style={[styles.caption, { maxHeight: maxCaption }]}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: space.sm }}>
+            <Txt v="reading" color={INK} style={[{ fontSize: 19, lineHeight: 31 }, textStyle]}>
+              {narration}
+            </Txt>
+          </ScrollView>
+        </Animated.View>
+      ) : null}
+    </View>
   );
 }
 
@@ -109,28 +161,14 @@ function SceneView({ scene, lesson, lang, captions, duration, playing }: { scene
   }
 
   if (scene.kind === 'context') {
-    return (
-      <View style={{ flex: 1 }}>
-        <View style={{ height: height * 0.5, overflow: 'hidden' }}>
-          <KenBurns lesson={lesson} duration={duration} playing={playing} />
-          <View style={styles.fadeBottom} />
-        </View>
-        {captions ? (
-          <Animated.View entering={FadeInDown.delay(300).duration(600)} style={styles.caption}>
-            <Txt v="reading" color={INK} style={[{ fontSize: 19, lineHeight: 31 }, textStyle]}>
-              {narration}
-            </Txt>
-          </Animated.View>
-        ) : null}
-      </View>
-    );
+    return <ContextScene lesson={lesson} narration={narration} captions={captions} duration={duration} playing={playing} textStyle={textStyle} maxCaption={height * 0.42} />;
   }
 
   if (scene.kind === 'verse') {
     const v = getVerse(scene.ref);
     if (!v) return null;
     return (
-      <View style={styles.center}>
+      <Fit>
         <Txt v="overline" color={GOLD}>
           {`${t('exp.verse')} · ${v.id}`}
         </Txt>
@@ -157,13 +195,13 @@ function SceneView({ scene, lesson, lang, captions, duration, playing }: { scene
             </Txt>
           </Animated.View>
         ) : null}
-      </View>
+      </Fit>
     );
   }
 
   if (scene.kind === 'teaching') {
     return (
-      <View style={styles.center}>
+      <Fit>
         <Txt v="overline" color={GOLD}>
           {t('exp.teaching')}
         </Txt>
@@ -180,13 +218,13 @@ function SceneView({ scene, lesson, lang, captions, duration, playing }: { scene
         <Txt v="caption" color={GOLD} style={{ marginTop: space.md }}>
           {`Bhagavad Gita ${scene.ref}`}
         </Txt>
-      </View>
+      </Fit>
     );
   }
 
   if (scene.kind === 'practice') {
     return (
-      <View style={styles.center}>
+      <Fit>
         <Animated.View entering={FadeIn.duration(800)} style={{ width: '70%', height: height * 0.22 }}>
           <Motif motif="lamp" accent={lesson.accent} animate />
         </Animated.View>
@@ -200,13 +238,13 @@ function SceneView({ scene, lesson, lang, captions, duration, playing }: { scene
             </Txt>
           </Animated.View>
         ) : null}
-      </View>
+      </Fit>
     );
   }
 
   if (scene.kind === 'recap') {
     return (
-      <View style={[styles.center, { alignItems: 'stretch' }]}>
+      <Fit align="stretch">
         <Txt v="overline" color={GOLD} center>
           {t('exp.recap')}
         </Txt>
@@ -224,7 +262,7 @@ function SceneView({ scene, lesson, lang, captions, duration, playing }: { scene
             </Animated.View>
           ))}
         </View>
-      </View>
+      </Fit>
     );
   }
   return null;
@@ -363,7 +401,7 @@ export default function LessonPlayer() {
         </View>
       </View>
 
-      <Animated.View key={`${index}-${lang}-${ended}`} entering={FadeIn.duration(500)} exiting={FadeOut.duration(250)} style={{ flex: 1 }}>
+      <Animated.View key={`${index}-${lang}-${ended}`} entering={FadeIn.duration(500)} exiting={FadeOut.duration(250)} style={{ flex: 1, overflow: 'hidden' }}>
         {ended ? (
           <View style={styles.center}>
             <Txt v="overline" color={GOLD}>
@@ -425,6 +463,7 @@ const styles = StyleSheet.create({
   ctrl: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   chip: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 10, minHeight: 30, justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
+  fit: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl, paddingVertical: space.lg },
   caption: { paddingHorizontal: space.xl, paddingTop: space.lg },
   fadeBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 80, backgroundColor: 'rgba(11,20,36,0.55)' },
   recapRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
