@@ -1,0 +1,27 @@
+name: ahankar - fetch voiceover
+on:
+  push:
+    branches: [ahankar]
+    paths: ['fetch/urls.txt']
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the voice takes
+        run: |
+          mkdir -p audio
+          while read -r name url; do
+            [ -z "$name" ] && continue
+            curl -fsSL --retry 3 -o "audio/$name.mp3" "$url"
+            ls -la "audio/$name.mp3"
+          done < fetch/urls.txt
+      - name: Commit them back to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add audio
+          git commit -m "ahankar: voice takes from ElevenLabs" || echo "nothing new"
+          git push

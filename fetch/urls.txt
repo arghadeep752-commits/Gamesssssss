@@ -1,0 +1,2 @@
+take1 https://elevenlabsusercontent.com/database/workspace/90a1892f210a4167897b934549039a56/content_generation/5xQKZuxd4tXdAPuwdhH2/4EpI30XsahnQgQ6YPOej/content.mp3?Expires=1797325200&KeyName=assets-cdn-key-1&Signature=xSzDKuhf1Q5SUXCqCMx8kJP8LEQ=
+take2 https://elevenlabsusercontent.com/database/workspace/90a1892f210a4167897b934549039a56/content_generation/rfSLkFSGVAJtJ5wqj5o6/8CDOB9rToAXTCWYIet71/content.mp3?Expires=1797325200&KeyName=assets-cdn-key-1&Signature=CbEd7v0qqcWElolHEzSeSS0pqN4=
