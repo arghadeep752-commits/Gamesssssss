@@ -3,7 +3,7 @@ import numpy as np
 from scipy import signal
 from scipy.io import wavfile
 SR = 44100
-END = 156.82
+END = 162.26
 DUR = END + .4
 N = int(DUR * SR)
 rng = np.random.default_rng(3)
@@ -133,15 +133,21 @@ place(sfx, riser(1.5), 127.7, .25); place(sfx, boing(200, .6), 129.5, .35)
 place(sfx, popsfx(600), 133.3, .25); place(sfx, chime(1568, 1.2), 134.8, .3)
 place(sfx, riser(2.2), 138.0, .3); place(sfx, popsfx(600), 139.9, .35); place(sfx, thud(90, .25, .6), 140.25, .5)
 place(sfx, popsfx(500), 143.4, .45)
-# outro: Golpo Verse card, subscribe click + bell, like, share
+# outro: Golpo Verse card, subscribe click + bell, like, share, 1K target, red heart
 O = 145.5
 place(sfx, whoosh(.4), 145.1, .35); place(sfx, popsfx(450), 145.35, .55); place(sfx, sparkle_sfx(), 145.5, .35)
 place(sfx, popsfx(650), 145.7, .35); place(sfx, popsfx(800), 146.05, .3)
-place(sfx, thud(160, .08, .5), O + 2.55, .6); place(sfx, hp(rng.standard_normal(int(.03 * SR)), 2500) * .6, O + 2.55, .5)
-for k in range(3): place(sfx, chime(1975, .7) * .7, O + 2.75 + k * .16, .4)
+place(sfx, thud(160, .08, .5), O + 2.51, .6); place(sfx, hp(rng.standard_normal(int(.03 * SR)), 2500) * .6, O + 2.51, .5)
+for k in range(3): place(sfx, chime(1975, .7) * .7, O + 2.71 + k * .16, .4)
 place(sfx, chime(1318, 1.2), O + 4.4, .3)
-place(sfx, popsfx(700), O + 6.76, .5); place(sfx, sparkle_sfx(), O + 6.8, .3)
-place(sfx, whoosh(.3), O + 8.6, .4); place(sfx, sparkle_sfx(), O + 8.7, .3)
+place(sfx, popsfx(700), O + 6.67, .5); place(sfx, sparkle_sfx(), O + 6.7, .3)
+place(sfx, whoosh(.3), O + 8.45, .4); place(sfx, sparkle_sfx(), O + 8.55, .3)
+place(sfx, whoosh(.45), O + 9.5, .4)
+for i in range(22): place(sfx, hp(rng.standard_normal(int(.02 * SR)), 3000) * np.exp(-T(int(.02 * SR)) * 150) * .6, O + 9.9 + i * .075, .35)
+place(sfx, stamp(), O + 11.6, .55); place(sfx, sparkle_sfx(), O + 11.65, .4); place(sfx, chime(1568, 1.0), O + 11.65, .3)
+place(sfx, popsfx(600), O + 11.65, .35)
+place(sfx, popsfx(900), O + 13.84, .5); place(sfx, chime(2093, .8), O + 13.9, .3)
+for k in range(8): place(sfx, popsfx(1000 + k * 80) * .5, O + 14.2 + k * .2, .25)
 
 # ---------------- music: soft Indian-flavoured underscore ----------------
 music = np.zeros(N)
@@ -204,10 +210,10 @@ pad((50, 57, 62, 65), 93.5, 14.5, .22); melody(95.8, 107.5, MIN, 60, .4, 0)
 tanpura(108.0, 135.9, 50, .7); melody(110.4, 135.5, MAJ, 84, .6); tabla(110.4, 135.5, 84, .4)
 tanpura(135.8, 145.4, 50, .8); pad((50, 57, 62, 66), 135.9, 9.4, .25); melody(135.9, 144.8, MAJ, 66, .5)
 # outro: bright and upbeat
-tanpura(145.2, 156.9, 50, .7); melody(145.4, 155.4, MAJ, 100, .8); tabla(145.4, 155.4, 100, .6)
-pad((50, 57, 62, 66), 145.3, 10.0, .2)
-pad((50, 57, 62, 66, 69), 155.2, 1.7, .4)
-for m in (62, 66, 69, 74): place(music, sitar(m - 12, 1.6, .5), 155.3)
+tanpura(145.2, 162.4, 50, .7); melody(145.4, 160.6, MAJ, 100, .8); tabla(145.4, 160.6, 100, .6)
+pad((50, 57, 62, 66), 145.3, 15.3, .2)
+pad((50, 57, 62, 66, 69), 160.5, 1.8, .4)
+for m in (62, 66, 69, 74): place(music, sitar(m - 12, 1.6, .5), 160.6)
 music = lp(music, 7000)
 
 # ---------------- VO + mix ----------------

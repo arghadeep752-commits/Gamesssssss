@@ -549,44 +549,86 @@ function bellIcon(ctx, x, y, s, rot, fill) {
   circle(ctx, 0, -56, 9); fillStroke(ctx, fill, 6);
   ctx.restore();
 }
-const wt = (needle, after) => { const w = WORDS.find(w => w.s >= after && w.w.includes(needle)); return w ? w.s : after; };
+const wt = (needle, after, nth = 0) => { const ws = WORDS.filter(w => w.s >= after && w.w.includes(needle)); const w = ws[Math.min(nth, ws.length - 1)]; return w ? w.s : after; };
+function heart(ctx, x, y, s, col = '#e8283a', lw = 7) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.beginPath(); ctx.moveTo(0, 30); ctx.bezierCurveTo(-8, 22, -50, -2, -50, -26); ctx.bezierCurveTo(-50, -48, -30, -58, -16, -56); ctx.bezierCurveTo(-6, -54, 0, -46, 0, -40);
+  ctx.bezierCurveTo(0, -46, 6, -54, 16, -56); ctx.bezierCurveTo(30, -58, 50, -48, 50, -26); ctx.bezierCurveTo(50, -2, 8, 22, 0, 30); ctx.closePath();
+  fillStroke(ctx, col, lw); ellipse(ctx, -24, -34, 10, 6, -.6); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fill();
+  ctx.restore();
+}
 S(OUTRO_START, OUTRO_END, 'cut', (ctx, lt, t) => {
   const T0 = OUTRO_START;
   const tSub = wt('সাবস্ক্রাইব', T0), tName = wt('ভার্স', T0), tLike = wt('লাইক', T0), tShare = wt('শেয়ার', T0);
+  const tGoal = wt('লক্ষ্য', T0), tK = wt('হাজার', T0), tCom = wt('কমেন্ট', T0), tHeart = wt('হার্ট', T0);
   studio(ctx, '#fff6a8', '#f2a900', 540, 640, 1450);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); rays(ctx, 540, 560, 22, 1500, .9, t * .12, '255,255,255');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); rays(ctx, 540, 520, 22, 1500, .9, t * .12, '255,255,255');
   for (let i = 0; i < 26; i++) { const R = rng(i + 300); const py = ((R() * 1900 + (t - T0) * (120 + R() * 160)) % 1900) - 40; ctx.save(); ctx.translate(R() * 1080, py); ctx.rotate(t * (1 + R() * 3) + i); ctx.fillStyle = ['#e0392f', '#2f8fd8', '#3fa35b', '#ffffff', '#7a4bc4'][i % 5]; ctx.fillRect(-9, -5, 18, 10); ctx.restore(); }
-  // channel icon
+  // channel icon + name
   const k = pop(t, T0 + .05, .5), fl = Math.sin(t * 2) * 8;
-  if (k > .01) { ctx.save(); ctx.translate(540, 500 + fl); ctx.scale(k, k);
-    ctx.shadowColor = 'rgba(80,40,0,.35)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18; circle(ctx, 0, 0, 205); ctx.fillStyle = '#fff'; ctx.fill(); ctx.shadowColor = 'transparent';
-    drawIconCircle(ctx, 0, 0, 190, '#ffffff', .07); ctx.restore(); }
-  const nameK = pop(t, T0 + .35, .45);
+  if (k > .01) { ctx.save(); ctx.translate(540, 450 + fl); ctx.scale(k, k);
+    ctx.shadowColor = 'rgba(80,40,0,.35)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18; circle(ctx, 0, 0, 190); ctx.fillStyle = '#fff'; ctx.fill(); ctx.shadowColor = 'transparent';
+    drawIconCircle(ctx, 0, 0, 176, '#ffffff', .07); ctx.restore(); }
   const glow = clamp(1 - Math.abs(t - tName - .3) / .6);
-  bigText(ctx, BRAND_NAME, 540, 800, 108, '#ffffff', nameK * (1 + glow * .06), 0, .13, 'Poppins', 700);
-  bigText(ctx, 'গল্প ভার্স', 540, 905, 66, '#3a1d0a', pop(t, T0 + .55, .4), 0, 0, 'Baloo', 800);
-  // subscribe button
-  const press = t > tSub - .05 && t < tSub + .2 ? .92 : 1, done = t > tSub + .1;
-  const bk = pop(t, T0 + .7, .4) * press;
-  if (bk > .01) { ctx.save(); ctx.translate(510, 1030); ctx.scale(bk, bk);
-    ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 8;
-    ctx.beginPath(); ctx.roundRect(-235, -62, 470, 124, 62); ctx.fillStyle = done ? '#4a4a55' : '#e62117'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.lineWidth = 8; ctx.strokeStyle = INK; ctx.stroke();
-    text(ctx, done ? 'SUBSCRIBED' : 'SUBSCRIBE', done ? -12 : 0, 3, 54, '#fff', INK, 0, 'Poppins', 700);
-    if (done) { ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(170, 2); ctx.lineTo(185, 18); ctx.lineTo(210, -14); ctx.stroke(); }
+  bigText(ctx, BRAND_NAME, 540, 730, 104, '#ffffff', pop(t, T0 + .35, .45) * (1 + glow * .06), 0, .13, 'Poppins', 700);
+  bigText(ctx, 'গল্প ভার্স', 540, 830, 64, '#3a1d0a', pop(t, T0 + .55, .4), 0, 0, 'Baloo', 800);
+  // phase A: subscribe / like / share  -> slides out when the target line starts
+  const out = easeIn(clamp((t - (tGoal - .35)) / .35));
+  if (out < 1) {
+    ctx.save(); ctx.translate(-out * 1100, 0);
+    const press = t > tSub - .05 && t < tSub + .2 ? .92 : 1, done = t > tSub + .1;
+    const bk = pop(t, T0 + .7, .4) * press;
+    if (bk > .01) { ctx.save(); ctx.translate(510, 990); ctx.scale(bk, bk);
+      ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 8;
+      ctx.beginPath(); ctx.roundRect(-235, -62, 470, 124, 62); ctx.fillStyle = done ? '#4a4a55' : '#e62117'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.lineWidth = 8; ctx.strokeStyle = INK; ctx.stroke();
+      text(ctx, done ? 'SUBSCRIBED' : 'SUBSCRIBE', done ? -12 : 0, 3, 54, '#fff', INK, 0, 'Poppins', 700);
+      if (done) { ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(170, 2); ctx.lineTo(185, 18); ctx.lineTo(210, -14); ctx.stroke(); }
+      ctx.restore();
+      const rp = clamp((t - tSub) / .6); if (rp > 0 && rp < 1) { circle(ctx, 560, 1000, 40 + rp * 200); ctx.lineWidth = 10 * (1 - rp); ctx.strokeStyle = `rgba(255,255,255,${1 - rp})`; ctx.stroke(); }
+      const rr = t > tSub + .15 ? Math.sin((t - tSub) * 18) * .35 * clamp(1 - (t - tSub - .15) / 1.2) : 0;
+      bellIcon(ctx, 850, 990, .95 * bk, rr, done ? '#ffd23a' : '#ffffff');
+    }
+    const lk = pop(t, T0 + .9, .4), likeOn = t > tLike, shareOn = t > tShare;
+    const lb = likeOn ? 1 + .25 * Math.sin(clamp((t - tLike) / .35) * Math.PI) : 1, sb = shareOn ? 1 + .25 * Math.sin(clamp((t - tShare) / .35) * Math.PI) : 1;
+    if (lk > .01) { tile(ctx, 380, 1150, 150, 130, likeOn ? '#d6ecff' : '#ffffff', lk); thumbIcon(ctx, 380, 1147, .78 * lk * lb, likeOn ? '#2f8fd8' : '#ffffff');
+      tile(ctx, 700, 1150, 150, 130, shareOn ? '#d9f7df' : '#ffffff', lk); shareIcon(ctx, 700, 1150, .8 * lk * sb, shareOn ? '#3fa35b' : '#ffffff'); }
+    if (likeOn && t < tLike + .8) for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + 1, p = clamp((t - tLike) / .8); sparkle(ctx, 380 + Math.cos(a) * 120 * p, 1150 + Math.sin(a) * 100 * p, 20, 1 - p); }
+    if (shareOn && t < tShare + .8) for (let i = 0; i < 5; i++) { const a = i * TAU / 5, p = clamp((t - tShare) / .8); sparkle(ctx, 700 + Math.cos(a) * 120 * p, 1150 + Math.sin(a) * 100 * p, 20, 1 - p); }
     ctx.restore();
-    const rp = clamp((t - tSub) / .6); if (rp > 0 && rp < 1) { circle(ctx, 560, 1040, 40 + rp * 200); ctx.lineWidth = 10 * (1 - rp); ctx.strokeStyle = `rgba(255,255,255,${1 - rp})`; ctx.stroke(); }
-    const rr = t > tSub + .15 ? Math.sin((t - tSub) * 18) * .35 * clamp(1 - (t - tSub - .15) / 1.2) : 0;
-    bellIcon(ctx, 850, 1030, .95 * bk, rr, done ? '#ffd23a' : '#ffffff');
   }
-  // like + share
-  const lk = pop(t, T0 + .9, .4), likeOn = t > tLike;
-  const lb = likeOn ? 1 + .25 * Math.sin(clamp((t - tLike) / .35) * Math.PI) : 1;
-  if (lk > .01) { tile(ctx, 380, 1165, 150, 130, likeOn ? '#d6ecff' : '#ffffff', lk); thumbIcon(ctx, 380, 1162, .78 * lk * lb, likeOn ? '#2f8fd8' : '#ffffff'); }
-  const shareOn = t > tShare;
-  const sb = shareOn ? 1 + .25 * Math.sin(clamp((t - tShare) / .35) * Math.PI) : 1;
-  if (lk > .01) { tile(ctx, 700, 1165, 150, 130, shareOn ? '#d9f7df' : '#ffffff', lk); shareIcon(ctx, 700, 1165, .8 * lk * sb, shareOn ? '#3fa35b' : '#ffffff'); }
-  if (likeOn && t < tLike + .8) for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + 1; const p = clamp((t - tLike) / .8); sparkle(ctx, 380 + Math.cos(a) * 120 * p, 1165 + Math.sin(a) * 100 * p, 20, 1 - p); }
-  if (shareOn && t < tShare + .8) for (let i = 0; i < 5; i++) { const a = i * TAU / 5; const p = clamp((t - tShare) / .8); sparkle(ctx, 700 + Math.cos(a) * 120 * p, 1165 + Math.sin(a) * 100 * p, 20, 1 - p); }
-  // fade to black at the very end
+  // phase B: 1K likes target + red heart in the comments
+  const inB = easeOut(clamp((t - (tGoal - .1)) / .4));
+  if (inB > 0) {
+    ctx.save(); ctx.translate((1 - inB) * 1100, 0);
+    const cy = 985;
+    ctx.shadowColor = 'rgba(80,40,0,.3)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+    ctx.beginPath(); ctx.roundRect(110, cy - 100, 860, 200, 40); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.lineWidth = 8; ctx.strokeStyle = INK; ctx.stroke();
+    circle(ctx, 215, cy, 66); fillStroke(ctx, '#2f8fd8', 7); thumbIcon(ctx, 215, cy - 2, .62, '#ffffff');
+    text(ctx, 'TARGET', 300, cy - 58, 30, '#7a6a5a', INK, 0, 'Poppins', 700, 'left');
+    const c = ease(clamp((t - tGoal) / Math.max(.6, tK - tGoal + .9)));
+    const n = Math.round(c * 1000);
+    text(ctx, n.toLocaleString('en-US') + ' LIKES', 300, cy - 8, 60, '#1d1a22', INK, 0, 'Poppins', 700, 'left');
+    ctx.beginPath(); ctx.roundRect(300, cy + 42, 620, 34, 17); ctx.fillStyle = '#ece6dc'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+    if (c > 0) { ctx.save(); ctx.beginPath(); ctx.roundRect(300, cy + 42, 620, 34, 17); ctx.clip(); const g = ctx.createLinearGradient(300, 0, 920, 0); g.addColorStop(0, '#2f8fd8'); g.addColorStop(1, '#3fd06a'); ctx.fillStyle = g; ctx.fillRect(300, cy + 42, 620 * c, 34); ctx.restore(); }
+    const done = t > tGoal + Math.max(.6, tK - tGoal + .9);
+    if (done) { const b = pop(t, tGoal + Math.max(.6, tK - tGoal + .9), .35); ctx.save(); ctx.translate(900, cy - 92); ctx.rotate(.18); ctx.scale(b, b); burst(ctx, 0, 0, 78, 12, '#ffd23a', 4); text(ctx, '1K', 0, 4, 52, '#e0392f', INK, 0, 'Poppins', 700); ctx.restore(); }
+    // comment box
+    const cb = pop(t, tCom - .15, .4);
+    if (cb > .01) {
+      const by = 1165; ctx.save(); ctx.translate(540, by); ctx.scale(cb, cb); ctx.translate(-540, -by);
+      ctx.beginPath(); ctx.roundRect(110, by - 58, 860, 116, 58); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 8; ctx.strokeStyle = INK; ctx.stroke();
+      circle(ctx, 178, by, 40); fillStroke(ctx, '#9aa3b0', 5); circle(ctx, 178, by - 10, 15); ctx.fillStyle = '#fff'; ctx.fill(); ctx.beginPath(); ctx.arc(178, by + 26, 24, Math.PI, 0); ctx.fill();
+      const typed = t > tHeart;
+      if (!typed) text(ctx, 'Add a comment...', 245, by + 2, 40, '#9a948c', INK, 0, 'Poppins', 600, 'left');
+      else { const hk = pop(t, tHeart, .35); heart(ctx, 290, by + 8, .78 * hk * (1 + .1 * Math.sin(t * 8))); }
+      circle(ctx, 900, by, 40); fillStroke(ctx, typed ? '#e8283a' : '#d9d3ca', 5);
+      ctx.beginPath(); ctx.moveTo(884, by - 18); ctx.lineTo(922, by); ctx.lineTo(884, by + 18); ctx.lineTo(890, by); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+    // floating hearts after the heart is posted
+    if (t > tHeart + .3) for (let i = 0; i < 14; i++) { const R = rng(i + 500); const st = tHeart + .3 + R() * 1.6; const p = (t - st) / 2.2; if (p <= 0 || p >= 1) continue;
+      heart(ctx, 160 + R() * 760 + Math.sin(p * 9 + i) * 30, 1120 - p * 900, (.5 + R() * .5) * (1 - p * .3), i % 4 === 0 ? '#ff5a7a' : '#e8283a', 6); }
+  }
   const fo = clamp((t - (OUTRO_END - .5)) / .5); if (fo > 0) darkness(ctx, fo);
 });
