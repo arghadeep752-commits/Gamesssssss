@@ -1,0 +1,25 @@
+name: Tridev video release
+on:
+  push:
+    branches: [tridev-video]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Download ElevenLabs narration
+        run: curl -fL --retry 3 -o vo.mp3 "https://elevenlabsusercontent.com/database/workspace/90a1892f210a4167897b934549039a56/content_generation/hFELWDfcB8nIhKpyplZw/yLMoT7eC1Ej8l6xRgI70/content.mp3?Expires=1797411600&KeyName=assets-cdn-key-1&Signature=NhZOKa0HSIIXXaQq3nmQTiHesjQ="
+      - name: Mix voice, music and picture
+        run: |
+          ffmpeg -v error -y -i tridev_bed.mp4 -i vo.mp3 -filter_complex "[1:a]aresample=48000,pan=stereo|c0=c0|c1=c0,loudnorm=I=-16:TP=-2:LRA=11,asplit=2[v1][v2];[0:a]aresample=48000,volume=0.63[bed];[bed][v1]sidechaincompress=threshold=0.03:ratio=5:attack=15:release=450[duck];[duck][v2]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89[a]" -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -movflags +faststart Tridev_Anant_Ka_Rahasya.mp4
+          ls -la Tridev_Anant_Ka_Rahasya.mp4
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete tridev-anant-ka-rahasya --yes --cleanup-tag 2>/dev/null || true
+          gh release create tridev-anant-ka-rahasya Tridev_Anant_Ka_Rahasya.mp4 --target tridev-video --title "Tridev - Anant Ka Rahasya (stick-figure story video)" --notes "Portrait 9:16 story video, 2 min 17 s, Hindi narration by ElevenLabs (Viraj), Hinglish captions. Tap Tridev_Anant_Ka_Rahasya.mp4 below to download."
