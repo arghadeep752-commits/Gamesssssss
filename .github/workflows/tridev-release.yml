@@ -12,14 +12,18 @@ jobs:
       - name: Install ffmpeg
         run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - name: Download ElevenLabs narration
-        run: curl -fL --retry 3 -o vo.mp3 "https://elevenlabsusercontent.com/database/workspace/90a1892f210a4167897b934549039a56/content_generation/hFELWDfcB8nIhKpyplZw/yLMoT7eC1Ej8l6xRgI70/content.mp3?Expires=1797411600&KeyName=assets-cdn-key-1&Signature=NhZOKa0HSIIXXaQq3nmQTiHesjQ="
+        run: |
+          curl -fL --retry 3 -o vo2.mp3 "https://elevenlabsusercontent.com/database/workspace/90a1892f210a4167897b934549039a56/content_generation/GL23AYMmOGvxHyBUdCOf/affga5qzSr1wILrijq8T/content.mp3?Expires=1797415200&KeyName=assets-cdn-key-1&Signature=u4shCujsso74fDLN4TU0bK72fBY="
+          curl -fL --retry 3 -o vo.mp3 "https://elevenlabsusercontent.com/database/workspace/90a1892f210a4167897b934549039a56/content_generation/hFELWDfcB8nIhKpyplZw/yLMoT7eC1Ej8l6xRgI70/content.mp3?Expires=1797411600&KeyName=assets-cdn-key-1&Signature=NhZOKa0HSIIXXaQq3nmQTiHesjQ="
       - name: Mix voice, music and picture
         run: |
-          ffmpeg -v error -y -i tridev_bed.mp4 -i vo.mp3 -filter_complex "[1:a]aresample=48000,pan=stereo|c0=c0|c1=c0,loudnorm=I=-16:TP=-2:LRA=11,asplit=2[v1][v2];[0:a]aresample=48000,volume=0.63[bed];[bed][v1]sidechaincompress=threshold=0.03:ratio=5:attack=15:release=450[duck];[duck][v2]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89[a]" -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -movflags +faststart Tridev_Anant_Ka_Rahasya.mp4
+          ffmpeg -v error -y -i vo.mp3 -i vo2.mp3 -filter_complex "[0:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=mono,asplit=2[o1][o2];[1:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=mono,asplit=2[n1][n2];[o1]atrim=0:118.0,asetpts=PTS-STARTPTS[a];[n1]atrim=0:25.05,asetpts=PTS-STARTPTS[b1];[n2]atrim=start=26.25,asetpts=PTS-STARTPTS[b2];[o2]atrim=start=118.0,asetpts=PTS-STARTPTS[c];anullsrc=r=44100:cl=mono,atrim=duration=0.3,aformat=sample_fmts=fltp[s1];anullsrc=r=44100:cl=mono,atrim=duration=0.08,aformat=sample_fmts=fltp[s2];[a][s1][b1][b2][s2][c]concat=n=6:v=0:a=1[out]" -map "[out]" -c:a pcm_s16le voice.wav
+          ffprobe -v error -show_entries format=duration -of csv=p=0 voice.wav
+          ffmpeg -v error -y -i tridev_bed.mp4 -i voice.wav -filter_complex "[1:a]aresample=48000,pan=stereo|c0=c0|c1=c0,loudnorm=I=-16:TP=-2:LRA=11,asplit=2[v1][v2];[0:a]aresample=48000,volume=0.63[bed];[bed][v1]sidechaincompress=threshold=0.03:ratio=5:attack=15:release=450[duck];[duck][v2]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89[a]" -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -movflags +faststart Tridev_Anant_Ka_Rahasya.mp4
           ls -la Tridev_Anant_Ka_Rahasya.mp4
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete tridev-anant-ka-rahasya --yes --cleanup-tag 2>/dev/null || true
-          gh release create tridev-anant-ka-rahasya Tridev_Anant_Ka_Rahasya.mp4 --target tridev-video --title "Tridev - Anant Ka Rahasya (stick-figure story video)" --notes "Portrait 9:16 story video, 2 min 17 s, Hindi narration by ElevenLabs (Viraj), Hinglish captions. Tap Tridev_Anant_Ka_Rahasya.mp4 below to download."
+          gh release create tridev-anant-ka-rahasya Tridev_Anant_Ka_Rahasya.mp4 --target tridev-video --title "Tridev - Anant Ka Rahasya (stick-figure story video)" --notes "Portrait 9:16 story video, 2 min 44 s, Hindi narration by ElevenLabs (Viraj), Hinglish captions. Tap Tridev_Anant_Ka_Rahasya.mp4 below to download."
