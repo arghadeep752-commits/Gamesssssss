@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+web/engine/lib/
+editor-app/src/main/assets/
+player-app/src/main/assets/
+signing/
+logs/
+node_modules/
