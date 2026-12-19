@@ -23,3 +23,5 @@ cp "$T/LICENSE" "$DEST/three/LICENSE.txt"
 cp "$TMP/node_modules/cannon-es/LICENSE" "$DEST/cannon-es-LICENSE.txt"
 rm -rf "$TMP"
 du -sh "$DEST"
+# addons import the bare specifier 'three'; point them at the local file so no import map is needed
+find "$DEST/three/addons" -name '*.js' -exec sed -i -E "s#from 'three'#from '../../three.module.js'#g" {} +
