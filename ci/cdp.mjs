@@ -22,6 +22,15 @@ export async function launchChrome({ width = 720, height = 1280, port = 9333, mo
   let wsUrl = null;
   for (let i = 0; i < 100 && !wsUrl; i++) { await new Promise(r => setTimeout(r, 150)); try { const j = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const pg = j.find(t => t.type === 'page'); if (pg) wsUrl = pg.webSocketDebuggerUrl; } catch {} }
   if (!wsUrl) throw new Error('chrome did not start');
+  const api = await connect(wsUrl);
+  await api.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+  if (mobile) await api.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  const close = api.close; api.close = () => { close(); proc.kill('SIGKILL'); };
+  return api;
+}
+
+/** Connects to any DevTools page target (headless Chrome or an Android WebView forwarded with adb). */
+export async function connect(wsUrl) {
   const ws = new WebSocket(wsUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let id = 0; const pending = new Map(); const logs = []; const listeners = [];
   ws.onmessage = (m) => {
@@ -34,8 +43,6 @@ export async function launchChrome({ width = 720, height = 1280, port = 9333, mo
   };
   const send = (method, params = {}) => new Promise((r, j) => { const i = ++id; pending.set(i, { r, j }); ws.send(JSON.stringify({ id: i, method, params })); });
   await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
-  if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   const api = {
     send, logs,
     async goto(url) { await send('Page.navigate', { url }); await new Promise(r => setTimeout(r, 500)); },
@@ -45,7 +52,7 @@ export async function launchChrome({ width = 720, height = 1280, port = 9333, mo
     async tap(x, y) { for (const type of ['touchStart', 'touchEnd']) await send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); },
     async click(x, y) { await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 }); await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); },
     async key(type, key, code, text) { await send('Input.dispatchKeyEvent', { type, key, code, text, windowsVirtualKeyCode: key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0 }); },
-    close() { try { ws.close(); } catch {} proc.kill('SIGKILL'); },
+    close() { try { ws.close(); } catch {} },
   };
   return api;
 }
