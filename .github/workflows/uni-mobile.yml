@@ -115,7 +115,7 @@ jobs:
           set -euo pipefail
           APK=editor-app/build/outputs/apk/release/editor-release.apk
           ls -la "$APK" | tee logs/apk.txt
-          unzip -l "$APK" | grep -E "assets/(player_template|export_key|editor/index|engine/lib/three)|classes.*\.dex" | tee -a logs/apk.txt
+          unzip -l "$APK" | grep -E "assets/(player_template|export_key|editor/index|engine/lib/three/three)|classes.*\.dex" | tee -a logs/apk.txt
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
           "$AAPT2" dump badging "$APK" | grep -E "package:|sdkVersion|targetSdkVersion|application-label|launchable" | tee -a logs/apk.txt
           "$AAPT2" dump badging player-app/build/outputs/apk/release/player-release-unsigned.apk | grep -E "package:|application-label" | tee -a logs/apk.txt

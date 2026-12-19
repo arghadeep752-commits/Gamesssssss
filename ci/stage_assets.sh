@@ -4,12 +4,11 @@
 #   bash ci/stage_assets.sh editor <player-template.apk> <export.p12>
 set -euo pipefail
 cd "$(dirname "$0")/.."
-test -f web/engine/lib/three.module.js || { echo "web/engine/lib missing - run ci/fetch_libs.sh web/engine/lib"; exit 1; }
+test -f web/engine/lib/three/three.module.js || { echo "web/engine/lib missing - run ci/fetch_libs.sh web/engine/lib"; exit 1; }
 case "$1" in
   player)
     A=player-app/src/main/assets; rm -rf "$A"; mkdir -p "$A"
     cp -r web/engine "$A/engine"; cp -r web/player "$A/player"
-    rm -rf "$A/engine/lib/LICENSES" 2>/dev/null || true
     ;;
   editor)
     A=editor-app/src/main/assets; rm -rf "$A"; mkdir -p "$A"
