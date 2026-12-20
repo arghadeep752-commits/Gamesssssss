@@ -51,10 +51,10 @@ class ViewportPanel extends StatelessWidget {
                     const SizedBox(width: 4),
                   ]
                 : [
-                    SizedBox(width: 150, height: 20, child: GDropdown(height: 20, options: aspects.map((a) => a.$2).toList(), index: ai < 0 ? 0 : ai, onSelect: (i) => pref('aspect', aspects[i].$1))),
-                    const SizedBox(width: 4),
-                    _Chip('Maximize On Play', on: st.pref('maximizeOnPlay'), onTap: () => pref('maximizeOnPlay', !st.pref('maximizeOnPlay'))),
-                    _Chip('Stats', on: st.pref('stats'), onTap: () => pref('stats', !st.pref('stats'))),
+                    Flexible(child: SizedBox(width: 120, height: 20, child: GDropdown(height: 20, options: aspects.map((a) => a.$2).toList(), index: ai < 0 ? 0 : ai, label: ai <= 0 ? 'Free Aspect' : aspects[ai].$1, onSelect: (i) => pref('aspect', aspects[i].$1)))),
+                    const SizedBox(width: 2),
+                    _ChipIcon(Icons.fullscreen, on: st.pref('maximizeOnPlay'), tip: 'Maximize On Play', onTap: () => pref('maximizeOnPlay', !st.pref('maximizeOnPlay'))),
+                    _ChipIcon(Icons.bar_chart, on: st.pref('stats'), tip: 'Stats', onTap: () => pref('stats', !st.pref('stats'))),
                     const SizedBox(width: 4),
                   ],
           ),

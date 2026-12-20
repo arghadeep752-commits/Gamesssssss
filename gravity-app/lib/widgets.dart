@@ -48,6 +48,16 @@ class MI {
   final bool sep;
 }
 
+/// Top-level items of the editor's menu bar (File, Edit...): compact like a desktop menu bar.
+List<Widget> buildMenuBar(List<MI> items) => [
+      for (final m in items)
+        SubmenuButton(
+          style: const ButtonStyle(padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)), minimumSize: WidgetStatePropertyAll(Size(0, 32))),
+          menuChildren: buildMenu(m.children ?? const []),
+          child: Text(m.label, style: G.t(size: 12.5)),
+        ),
+    ];
+
 List<Widget> buildMenu(List<MI> items) {
   final out = <Widget>[];
   for (final m in items) {
@@ -157,7 +167,6 @@ class GButton extends StatelessWidget {
         child: Container(
           height: height,
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          alignment: Alignment.center,
           child: Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
             if (icon != null) ...[Icon(icon, size: 15, color: fg), if (label.isNotEmpty) const SizedBox(width: 5)],
             if (label.isNotEmpty) Flexible(child: Text(label, style: G.t(color: fg, size: 12), overflow: TextOverflow.ellipsis, maxLines: 1)),

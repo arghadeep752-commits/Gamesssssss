@@ -287,7 +287,7 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
 
   /* ------------------------------------------------------------------ top bar */
   Widget topBar(EditorState st, double width) {
-    final compact = width < 760;
+    final compact = width < 720;
     Widget playBtn(IconData ic, bool on, VoidCallback onTap, String tip) => Tooltip(
           message: tip,
           child: InkWell(
@@ -311,7 +311,7 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
         if (compact)
           MenuButton(items: () => allMenus(st), child: const SizedBox(width: 34, height: 32, child: Icon(Icons.menu, size: 18, color: G.text)))
         else
-          ConstrainedBox(constraints: BoxConstraints(maxWidth: width * 0.56), child: MenuBar(children: buildMenu(allMenus(st)))),
+          ConstrainedBox(constraints: BoxConstraints(maxWidth: width * 0.6), child: MenuBar(children: buildMenuBar(allMenus(st)))),
         Expanded(
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             playBtn(st.playing ? Icons.stop : Icons.play_arrow, st.playing, () => Core.I.send(st.playing ? 'stop' : 'play'), st.playing ? 'Stop' : 'Play'),

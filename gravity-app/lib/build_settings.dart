@@ -67,8 +67,8 @@ class _BuildSettingsState extends State<_BuildSettings> {
     return GWindow(
       title: 'Build Settings',
       icon: Icons.build_outlined,
-      width: 760,
-      height: 420,
+      width: 780,
+      height: 400,
       padding: EdgeInsets.zero,
       actions: [
         GButton('Player Settings...', onTap: () { Navigator.of(context).pop(); widget.openPlayerSettings(); }),
@@ -77,106 +77,97 @@ class _BuildSettingsState extends State<_BuildSettings> {
       ],
       child: loading
           ? const Center(child: CircularProgressIndicator())
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 4), child: Text('Scenes In Build', style: G.t(weight: FontWeight.w600))),
-              Container(
-                height: 104,
-                margin: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(color: G.list, border: Border.all(color: G.border)),
-                child: scenes.isEmpty
-                    ? Center(child: Text('No scenes. Tap "Add Open Scenes".', style: G.t(color: G.textDim)))
-                    : ListView(children: [
-                        for (var i = 0; i < scenes.length; i++)
-                          Container(
-                            height: 24,
-                            padding: const EdgeInsets.only(left: 6),
-                            child: Row(children: [
-                              const Icon(Icons.check_box, size: 14, color: G.text),
-                              const SizedBox(width: 6),
-                              Expanded(child: Text(scenes[i].replaceFirst('Assets/', ''), style: G.t(), overflow: TextOverflow.ellipsis)),
-                              GIconButton(Icons.arrow_upward, size: 14, height: 22, onTap: i == 0 ? null : () { final l = List<String>.of(scenes); final t = l[i - 1]; l[i - 1] = l[i]; l[i] = t; set({'scenes': l}); }),
-                              GIconButton(Icons.close, size: 14, height: 22, onTap: () { final l = List<String>.of(scenes)..removeAt(i); set({'scenes': l}); }),
-                              SizedBox(width: 22, child: Text('$i', style: G.t(color: G.textDim), textAlign: TextAlign.right)),
-                              const SizedBox(width: 6),
-                            ]),
-                          ),
-                      ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
-                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                  GButton('Add Scene...', onTap: () async {
-                    final list = await Core.I.call('sceneList');
-                    if (!context.mounted || list is! List) return;
-                    final names = list.map((x) => '$x').toList();
-                    final i = await pickDialog(context, 'Add Scene', names.map((p) => PickItem(p.split('/').last, sub: p, icon: 'scene')).toList());
-                    if (i != null && !scenes.contains(names[i])) set({'scenes': [...scenes, names[i]]});
-                  }),
-                  const SizedBox(width: 6),
-                  GButton('Add Open Scenes', onTap: () async {
-                    await Core.I.call('save');
-                    final p = Core.I.state.value.scenePath;
-                    if (p != null && !scenes.contains(p)) set({'scenes': [...scenes, p]});
-                  }),
-                ]),
-              ),
-              const Divider(),
+          : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Container(
-                    width: 210,
-                    color: G.list,
-                    child: ListView(children: [
-                      Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 4), child: Text('Platform', style: G.t(weight: FontWeight.w600))),
-                      Container(
-                        height: 30,
-                        color: G.sel,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Row(children: [const Icon(Icons.android, size: 18, color: Color(0xFF9CCC65)), const SizedBox(width: 8), Text('Android', style: G.t(color: G.textHi, weight: FontWeight.w500)), const Spacer(), const Icon(Icons.check, size: 14, color: G.textHi)]),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text('Scenes In Build', style: G.t(weight: FontWeight.w600)),
+                    const SizedBox(height: 4),
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(color: G.list, border: Border.all(color: G.border)),
+                        child: scenes.isEmpty
+                            ? Center(child: Text('No scenes. Tap "Add Open Scenes".', style: G.t(color: G.textDim)))
+                            : ListView(children: [
+                                for (var i = 0; i < scenes.length; i++)
+                                  Container(
+                                    height: 26,
+                                    padding: const EdgeInsets.only(left: 6),
+                                    child: Row(children: [
+                                      const Icon(Icons.check_box, size: 14, color: G.text),
+                                      const SizedBox(width: 6),
+                                      Expanded(child: Text(scenes[i].replaceFirst('Assets/', ''), style: G.t(), overflow: TextOverflow.ellipsis)),
+                                      GIconButton(Icons.arrow_upward, size: 14, height: 22, onTap: i == 0 ? null : () { final l = List<String>.of(scenes); final t = l[i - 1]; l[i - 1] = l[i]; l[i] = t; set({'scenes': l}); }),
+                                      GIconButton(Icons.close, size: 14, height: 22, onTap: () { final l = List<String>.of(scenes)..removeAt(i); set({'scenes': l}); }),
+                                      SizedBox(width: 18, child: Text('$i', style: G.t(color: G.textDim), textAlign: TextAlign.right)),
+                                      const SizedBox(width: 6),
+                                    ]),
+                                  ),
+                              ]),
                       ),
-                      for (final p in ['iOS', 'Windows, Mac, Linux', 'Web'])
-                        Container(
-                          height: 28,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Row(children: [const Icon(Icons.devices_other, size: 16, color: G.textOff), const SizedBox(width: 8), Text(p, style: G.t(color: G.textOff)), const Spacer(), Text('soon', style: G.t(size: 10, color: G.textOff))]),
-                        ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(alignment: WrapAlignment.end, spacing: 6, runSpacing: 4, children: [
+                      GButton('Add Scene...', onTap: () async {
+                        final list = await Core.I.call('sceneList');
+                        if (!context.mounted || list is! List) return;
+                        final names = list.map((x) => '$x').toList();
+                        final i = await pickDialog(context, 'Add Scene', names.map((p) => PickItem(p.split('/').last, sub: p, icon: 'scene')).toList());
+                        if (i != null && !scenes.contains(names[i])) set({'scenes': [...scenes, names[i]]});
+                      }),
+                      GButton('Add Open Scenes', onTap: () async {
+                        await Core.I.call('save');
+                        final p = Core.I.state.value.scenePath;
+                        if (p != null && !scenes.contains(p)) set({'scenes': [...scenes, p]});
+                      }),
                     ]),
-                  ),
-                  const VerticalDivider(width: 1, color: G.border),
-                  Expanded(
-                    child: ListView(padding: const EdgeInsets.all(10), children: [
-                      Text('Android', style: G.t(size: 14, weight: FontWeight.w600, color: G.textHi)),
-                      const SizedBox(height: 8),
-                      Text('Game Orientation', style: G.t(weight: FontWeight.w500)),
-                      const SizedBox(height: 4),
-                      Row(children: [
-                        for (final o in orientations)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: InkWell(
-                              onTap: () => set({'orientation': o.$1}),
-                              child: Container(
-                                width: 104,
-                                height: 58,
-                                decoration: BoxDecoration(color: orient == o.$1 ? const Color(0xFF2F4F6E) : G.field, borderRadius: BorderRadius.circular(4), border: Border.all(color: orient == o.$1 ? G.accentHi : G.border, width: orient == o.$1 ? 2 : 1)),
-                                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  Icon(o.$3, size: 22, color: orient == o.$1 ? G.textHi : G.textDim),
-                                  const SizedBox(height: 3),
-                                  Text(o.$2, style: G.t(size: 11.5, color: orient == o.$1 ? G.textHi : G.text)),
-                                ]),
-                              ),
+                  ]),
+                ),
+              ),
+              const VerticalDivider(width: 1, color: G.border),
+              SizedBox(
+                width: 330,
+                child: ListView(padding: const EdgeInsets.all(10), children: [
+                  Row(children: [
+                    Text('Platform', style: G.t(weight: FontWeight.w600)),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: G.sel, borderRadius: BorderRadius.circular(3)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.android, size: 15, color: Color(0xFF9CCC65)), const SizedBox(width: 5), Text('Android', style: G.t(color: G.textHi, weight: FontWeight.w500))]),
+                    ),
+                  ]),
+                  const SizedBox(height: 10),
+                  Text('Game Orientation', style: G.t(weight: FontWeight.w600)),
+                  const SizedBox(height: 5),
+                  Row(children: [
+                    for (final o in orientations)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 5),
+                          child: InkWell(
+                            onTap: () => set({'orientation': o.$1}),
+                            child: Container(
+                              height: 54,
+                              decoration: BoxDecoration(color: orient == o.$1 ? const Color(0xFF2F4F6E) : G.field, borderRadius: BorderRadius.circular(4), border: Border.all(color: orient == o.$1 ? G.accentHi : G.border, width: orient == o.$1 ? 2 : 1)),
+                              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                Icon(o.$3, size: 21, color: orient == o.$1 ? G.textHi : G.textDim),
+                                const SizedBox(height: 3),
+                                Text(o.$2, style: G.t(size: 11.5, color: orient == o.$1 ? G.textHi : G.text)),
+                              ]),
                             ),
                           ),
-                      ]),
-                      const SizedBox(height: 10),
-                      _kv('Product Name', '${s['productName'] ?? ''}'),
-                      _kv('Package Name', '${s['packageName'] ?? ''}'),
-                      _kv('Version', '${s['version'] ?? '1.0'} (${s['versionCode'] ?? 1})'),
-                      _kv('Output', 'Download/GravityGameMaker/*.apk'),
-                      const SizedBox(height: 6),
-                      Text('The APK is built and signed on this phone. "Build And Run" installs it right away.', style: G.t(size: 11, color: G.textDim)),
-                    ]),
-                  ),
+                        ),
+                      ),
+                  ]),
+                  const SizedBox(height: 10),
+                  _kv('Product Name', '${s['productName'] ?? ''}'),
+                  _kv('Package Name', '${s['packageName'] ?? ''}'),
+                  _kv('Version', '${s['version'] ?? '1.0'} (${s['versionCode'] ?? 1})'),
+                  _kv('Output', 'Download/GravityGameMaker'),
+                  const SizedBox(height: 6),
+                  Text('The APK is built and signed on this phone. "Build And Run" installs it right away.', style: G.t(size: 11, color: G.textDim)),
                 ]),
               ),
             ]),
