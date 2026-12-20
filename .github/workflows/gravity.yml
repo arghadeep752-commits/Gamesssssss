@@ -1,0 +1,209 @@
+# Builds Gravity Game Maker (Flutter editor + game player template) and publishes the APK
+# as a GitHub release. Add [check] to the commit message to also test it on an Android emulator,
+# [ci-only] to skip publishing.
+name: Gravity Game Maker
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [gravity-game-maker]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gravity-game-maker
+  cancel-in-progress: true
+
+env:
+  REPO: ${{ github.repository }}
+  BUILD: ${{ github.run_number }}
+
+jobs:
+  build:
+    name: Test and build the APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Engine libraries (three.js r160, cannon-es)
+        run: bash ci/fetch_libs.sh web/engine/lib
+
+      - name: C# compiler tests
+        run: node ci/test_compiler.mjs
+
+      - name: Editor core and game player test in headless Chrome
+        run: node ci/smoke_test.mjs
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+          cache-read-only: false
+
+      - name: Signing keys
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p signing
+          if gh release download gravity-signing --repo "$REPO" --pattern '*' --dir signing 2>/dev/null; then
+            echo "Using the existing signing keys"
+          else
+            echo "Creating new signing keys"
+            PASS=$(openssl rand -hex 24)
+            keytool -genkeypair -keystore signing/gravity-release.jks -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 \
+              -alias gravity -storepass "$PASS" -keypass "$PASS" -dname "CN=Gravity Game Maker, O=Gravity, C=IN"
+            keytool -genkeypair -keystore signing/export.p12 -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias gravitygame -storepass gravity -keypass gravity -dname "CN=Gravity Game, O=Gravity Game Maker, C=IN"
+            echo "STORE_PASS=$PASS" > signing/signing.env
+            gh release create gravity-signing --repo "$REPO" --draft --title "gravity-signing (private, do not publish)" \
+              --notes "Signing keys for Gravity Game Maker and the games it exports. Keep this release as a draft." \
+              signing/gravity-release.jks signing/export.p12 signing/signing.env
+          fi
+          ls -la signing
+
+      - name: Build the game player template
+        run: |
+          set -euo pipefail
+          mkdir -p logs
+          rm -rf player-app/src/main/assets && mkdir -p player-app/src/main/assets
+          cp -r web/engine player-app/src/main/assets/engine
+          cp -r web/player player-app/src/main/assets/player
+          gradle --no-daemon --stacktrace :player:assembleRelease 2>&1 | tee logs/gradle-player.txt
+          bash ci/stage_assets.sh player-app/build/outputs/apk/release/player-release-unsigned.apk signing/export.p12
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Generate and patch the Android project
+        working-directory: gravity-app
+        run: |
+          set -euo pipefail
+          flutter --version | tee ../logs/flutter-version.txt
+          flutter create --platforms=android --org com.gravity --project-name gamemaker --no-pub . 2>&1 | tee ../logs/create.txt
+          python3 tool/patch_android.py 2>&1 | tee ../logs/patch.txt
+
+      - name: Resolve packages
+        working-directory: gravity-app
+        run: flutter pub get 2>&1 | tee ../logs/pub-get.txt
+
+      - name: Analyze
+        working-directory: gravity-app
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings > ../logs/analyze.txt 2>&1
+          code=$?
+          grep -E "^\s*(error|warning) " ../logs/analyze.txt | head -n 200
+          tail -n 5 ../logs/analyze.txt
+          exit $code
+
+      - name: Unit tests
+        working-directory: gravity-app
+        run: flutter test 2>&1 | tail -n 30
+
+      - name: Build the APK
+        working-directory: gravity-app
+        run: |
+          set -euo pipefail
+          source ../signing/signing.env
+          echo "::add-mask::$STORE_PASS"
+          cp ../signing/gravity-release.jks android/app/gravity-release.jks
+          printf 'storeFile=gravity-release.jks\nstorePassword=%s\nkeyAlias=gravity\nkeyPassword=%s\n' "$STORE_PASS" "$STORE_PASS" > android/key.properties
+          flutter build apk --release --build-number "$BUILD" --build-name "1.0.$BUILD" 2>&1 | tee ../logs/build.txt
+          mkdir -p ../apk
+          cp build/app/outputs/flutter-apk/app-release.apk "../apk/Gravity-Game-Maker-1.0.$BUILD.apk"
+          ls -la ../apk
+
+      - name: Inspect the APK
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          APK=apk/Gravity-Game-Maker-1.0.$BUILD.apk
+          "$BT/aapt2" dump badging "$APK" | grep -E "package:|sdkVersion|targetSdkVersion|application-label|launchable|native-code" | tee logs/apk.txt
+          "$BT/apksigner" verify --print-certs "$APK" | head -n 4 | tee -a logs/apk.txt
+          unzip -l "$APK" | grep -E "web.zip|player_template.apk|export_key|libapp.so" | tee -a logs/apk.txt
+
+      - name: Export a game APK the way the phone does
+        run: bash ci/export_check.sh
+
+      - name: Publish release
+        if: ${{ !contains(github.event.head_commit.message, '[ci-only]') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd apk
+          sha256sum Gravity-Game-Maker-*.apk > SHA256SUMS.txt
+          cat > notes.md <<EOF
+          **Gravity Game Maker 1.0 (build $BUILD)** — a full game engine and editor for Android phones.
+
+          Download **Gravity-Game-Maker-1.0.$BUILD.apk** below and install it.
+
+          - Editor in landscape: Hierarchy, Scene/Game view, Inspector, Project, Console
+          - C# scripting with the familiar MonoBehaviour API, code editor with highlighting and autocomplete
+          - Physics, UI, audio, particles, animation, prefabs, materials, lighting
+          - Build Settings: export your game as an APK on the phone (Portrait / Landscape / Auto Rotate)
+          EOF
+          gh release create "gravity-game-maker-v1.0.$BUILD" --repo "$REPO" --target "$GITHUB_SHA" --latest \
+            --title "Gravity Game Maker 1.0 (build $BUILD)" --notes-file notes.md Gravity-Game-Maker-*.apk SHA256SUMS.txt
+          echo "https://github.com/$REPO/releases/tag/gravity-game-maker-v1.0.$BUILD" | tee ../logs/release-url.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apk
+          path: |
+            apk/*.apk
+            exported-test-game.apk
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs
+          path: logs/
+          if-no-files-found: ignore
+
+  emulator:
+    name: Run it on an Android emulator
+    needs: build
+    if: ${{ contains(github.event.head_commit.message, '[check]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: apk
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator walkthrough
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          arch: x86_64
+          target: google_apis
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -skin 720x1600
+          script: bash ci/emulator_check.sh apk

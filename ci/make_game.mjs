@@ -1,7 +1,7 @@
 // Creates a game bundle from a template (used by tests): node ci/make_game.mjs <templateId> <outDir>
 import fs from 'node:fs'; import path from 'node:path';
-import { templates } from '../web/editor/templates.js';
-import { makeBundle } from '../web/editor/bundle.js';
+import { templates } from '../web/core/templates.js';
+import { makeBundle } from '../web/core/bundle.js';
 export function makeGame(id, out) {
   const t = templates().find(x => x.id === id); const { files, settings } = t.make('Test ' + id);
   const entries = [];

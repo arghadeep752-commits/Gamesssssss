@@ -4,13 +4,13 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
     <application
-        android:label="UNIMOBILE_APP_LABEL_PLACEHOLDER"
+        android:label="GRAVITY_APP_LABEL_PLACEHOLDER"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
         android:hardwareAccelerated="true"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
         <activity
-            android:name="com.unimobile.player.PlayerActivity"
+            android:name="com.gravity.player.PlayerActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|smallestScreenSize|uiMode|density|navigation"

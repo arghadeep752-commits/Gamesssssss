@@ -1,0 +1,15 @@
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+android/
+ios/
+linux/
+macos/
+windows/
+web/
+.metadata
+pubspec.lock
+assets/web.zip
+android_overlay/assets/

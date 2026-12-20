@@ -1,4 +1,4 @@
-// Runs an exported Uni Mobile game: loads project.json, compiled scripts, assets and the first scene.
+// Runs an exported Gravity Game Maker game: loads project.json, compiled scripts, assets and the first scene.
 import { Engine } from '../engine/engine.js';
 import { Input, Debug, Application, Time, Screen } from '../engine/core.js';
 import { createMobileControls } from '../engine/controls.js';
@@ -16,15 +16,15 @@ async function boot() {
   const engine = new Engine({ canvas, overlay, mode: 'player', provider, settings: s });
   Object.assign(Application, { productName: s.productName || 'Game', companyName: s.companyName || '', version: s.version || '1.0', identifier: s.packageName || '', isEditor: false });
   engine.on('log', (l) => { (l.type === 'error' ? console.error : l.type === 'warning' ? console.warn : console.log)(l.msg + (l.stack ? '\n' + l.stack : '')); if (l.type === 'error' && s.showErrors) showError(l.msg); });
-  engine.on('quit', () => { if (window.UniNative && window.UniNative.quit) window.UniNative.quit(); });
+  engine.on('quit', () => { if (window.GravityNative && window.GravityNative.quit) window.GravityNative.quit(); });
   engine.assets.setEntries(project.assets || []);
   if (project.scripts && project.scripts.js) engine.loadCompiled(project.scripts.js, project.scripts.meta, project.scripts.lineMap, project.scripts.lineOffset);
   const resize = () => engine.resize(gameEl.clientWidth, gameEl.clientHeight);
   window.addEventListener('resize', resize); resize();
   Input.attach(gameEl);
   Input.uiBlocks = (e) => !!(e.target && e.target.closest && e.target.closest('.ui-hit'));
-  window.__uniBack = () => { Input._pendDown.add('Escape'); setTimeout(() => Input._pendUp.add('Escape'), 60); };
-  window.__uniPause = (p) => { for (const b of engine.behaviours) if (!b.$destroyed && typeof b.OnApplicationPause === 'function') engine.safeCall(b, 'OnApplicationPause', [p]); for (const b of engine.behaviours) if (!b.$destroyed && typeof b.OnApplicationFocus === 'function') engine.safeCall(b, 'OnApplicationFocus', [!p]); const ac = engine.assets.audioCtx; if (ac) p ? ac.suspend() : ac.resume(); };
+  window.__gravityBack = () => { Input._pendDown.add('Escape'); setTimeout(() => Input._pendUp.add('Escape'), 60); };
+  window.__gravityPause = (p) => { for (const b of engine.behaviours) if (!b.$destroyed && typeof b.OnApplicationPause === 'function') engine.safeCall(b, 'OnApplicationPause', [p]); for (const b of engine.behaviours) if (!b.$destroyed && typeof b.OnApplicationFocus === 'function') engine.safeCall(b, 'OnApplicationFocus', [!p]); const ac = engine.assets.audioCtx; if (ac) p ? ac.suspend() : ac.resume(); };
   const mc = s.mobileControls; if (mc && mc.enabled) createMobileControls(gameEl, mc);
   await engine.preloadResources();
   engine.beginPlayer();

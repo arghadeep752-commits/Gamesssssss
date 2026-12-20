@@ -1,5 +1,5 @@
-// Uni Mobile C# compiler: compiles Unity-style C# scripts (a large subset of C# 9) to JavaScript
-// that runs on the Uni Mobile engine. Pure JS, no dependencies.
+// Gravity Game Maker C# compiler: compiles Unity-style C# scripts (a large subset of C# 9) to JavaScript
+// that runs on the Gravity Game Maker engine. Pure JS, no dependencies.
 //   compileProject(files, {globals}) -> {ok, js, classes, errors, warnings, lineMap}
 //   files: [{path, source}]
 
@@ -457,8 +457,8 @@ class Parser {
               const lt = this.cur;
               // type pattern "case Foo f:" not supported, constants/enum members/strings are
               const ex = this.parseExpr();
-              if (this.cur.v === 'when') this.err('CS8120', 'Pattern guards (when) in switch are not supported by Uni Mobile');
-              if (this.isId()) this.err('CS8120', 'Type patterns in switch cases are not supported by Uni Mobile', lt);
+              if (this.cur.v === 'when') this.err('CS8120', 'Pattern guards (when) in switch are not supported by Gravity Game Maker');
+              if (this.isId()) this.err('CS8120', 'Type patterns in switch cases are not supported by Gravity Game Maker', lt);
               labels.push(ex); this.expect(':');
             }
             if (!labels.length) this.err('CS1513', '} expected');
@@ -476,7 +476,7 @@ class Parser {
         }
         case 'lock': { this.next(); this.expect('('); this.parseExpr(); this.expect(')'); return this.parseEmbedded(); }
         case 'checked': case 'unchecked': if (this.is('{', 1)) { this.next(); return this.parseBlock(); } break;
-        case 'goto': this.err('CS0159', 'goto is not supported by Uni Mobile');
+        case 'goto': this.err('CS0159', 'goto is not supported by Gravity Game Maker');
         case 'const': { this.next(); const d = this.tryLocalDecl(); if (!d) this.err('CS1001', 'Identifier expected'); this.expect(';'); d.isConst = true; return d; }
       }
     }

@@ -1,15 +1,15 @@
 plugins { id 'com.android.application' }
 
 android {
-    namespace 'com.unimobile.player'
+    namespace 'com.gravity.player'
     compileSdk 35
     defaultConfig {
         // placeholders are rewritten on the phone when a game is exported
-        applicationId 'com.unimobile.placeholder.gametemplate'
+        applicationId 'com.gravity.placeholder.gametemplate'
         minSdk 24
         targetSdk 34
         versionCode 1
-        versionName 'UNIMOBILE_VERSION_NAME_PLACEHOLDER'
+        versionName 'GRAVITY_VERSION_NAME_PLACEHOLDER'
     }
     buildTypes { release { minifyEnabled false; shrinkResources false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

@@ -191,7 +191,7 @@ export const Gyroscope = Input.gyro;
 
 /* ------------------------------------------------------------------ PlayerPrefs / Application / Screen / Cursor */
 export const PlayerPrefs = {
-  prefix: 'uni.prefs.', store: (() => { try { return window.localStorage; } catch { return null; } })(), mem: new Map(),
+  prefix: 'gravity.prefs.', store: (() => { try { return window.localStorage; } catch { return null; } })(), mem: new Map(),
   _g(k) { const key = this.prefix + k; if (this.store) return this.store.getItem(key); return this.mem.has(key) ? this.mem.get(key) : null; },
   _s(k, v) { const key = this.prefix + k; if (this.store) this.store.setItem(key, v); else this.mem.set(key, v); },
   SetInt(k, v) { this._s(k, 'i' + Math.trunc(v)); }, SetFloat(k, v) { this._s(k, 'f' + v); }, SetString(k, v) { this._s(k, 's' + v); },
@@ -206,11 +206,11 @@ export const PlayerPrefs = {
 export const RuntimePlatform = { Android: 'Android', IPhonePlayer: 'IPhonePlayer', WindowsEditor: 'WindowsEditor', WebGLPlayer: 'WebGLPlayer', LinuxEditor: 'LinuxEditor' };
 export const SystemLanguage = { English: 'English', Hindi: 'Hindi', Bengali: 'Bengali', Unknown: 'Unknown' };
 export const Application = {
-  isEditor: false, isPlaying: false, platform: 'Android', isMobilePlatform: true, productName: 'Game', companyName: 'Company', version: '1.0', identifier: 'com.company.game', unityVersion: 'Uni Mobile 1.0',
+  isEditor: false, isPlaying: false, platform: 'Android', isMobilePlatform: true, productName: 'Game', companyName: 'Company', version: '1.0', identifier: 'com.company.game', unityVersion: 'Gravity Game Maker 1.0',
   persistentDataPath: '/data/user/0/files', dataPath: '/assets', streamingAssetsPath: '/assets/StreamingAssets', temporaryCachePath: '/cache',
   targetFrameRate: -1, runInBackground: false, systemLanguage: 'English', internetReachability: 2, isFocused: true, genuine: true, backgroundLoadingPriority: 0,
   Quit() { ctx.engine && ctx.engine.quit(); },
-  OpenURL(url) { if (window.UniNative && window.UniNative.openUrl) window.UniNative.openUrl(String(url)); else window.open(url, '_blank'); },
+  OpenURL(url) { if (window.GravityNative && window.GravityNative.openUrl) window.GravityNative.openUrl(String(url)); else window.open(url, '_blank'); },
   logMessageReceived: null, quitting: null, focusChanged: null,
 };
 export const NetworkReachability = { NotReachable: 0, ReachableViaCarrierDataNetwork: 1, ReachableViaLocalAreaNetwork: 2 };
@@ -224,8 +224,8 @@ export const Screen = {
   get currentResolution() { return { width: this._w, height: this._h, refreshRate: 60 }; },
   fullScreen: true, fullScreenMode: 1, autorotateToPortrait: true, autorotateToLandscapeLeft: true, autorotateToLandscapeRight: true, autorotateToPortraitUpsideDown: false,
   _orientation: 5,
-  get orientation() { return this._orientation; }, set orientation(v) { this._orientation = v; if (window.UniNative && window.UniNative.setOrientation) window.UniNative.setOrientation(v); },
-  _sleep: -2, get sleepTimeout() { return this._sleep; }, set sleepTimeout(v) { this._sleep = v; if (window.UniNative && window.UniNative.keepScreenOn) window.UniNative.keepScreenOn(v === -1); },
+  get orientation() { return this._orientation; }, set orientation(v) { this._orientation = v; if (window.GravityNative && window.GravityNative.setOrientation) window.GravityNative.setOrientation(v); },
+  _sleep: -2, get sleepTimeout() { return this._sleep; }, set sleepTimeout(v) { this._sleep = v; if (window.GravityNative && window.GravityNative.keepScreenOn) window.GravityNative.keepScreenOn(v === -1); },
   SetResolution() {},
   get brightness() { return 1; }, set brightness(v) {},
 };

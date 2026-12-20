@@ -1,6 +1,6 @@
 // Compiles the template scripts plus a larger Unity-style script and checks the C# runtime helpers.
 import { compileProject } from '../web/engine/csharp.js';
-import { templates } from '../web/editor/templates.js';
+import { templates } from '../web/core/templates.js';
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
 for (const t of templates()) {
   const { files } = t.make('T');

@@ -1,6 +1,5 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
-rootProject.name = 'UniMobile'
-include ':player', ':editor'
+rootProject.name = 'GravityPlayerTemplate'
+include ':player'
 project(':player').projectDir = file('player-app')
-project(':editor').projectDir = file('editor-app')

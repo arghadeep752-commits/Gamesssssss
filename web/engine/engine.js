@@ -1,4 +1,4 @@
-// The Uni Mobile engine: owns the scene, runs the Unity player loop, renders with three.js,
+// The Gravity Game Maker engine: owns the scene, runs the Unity player loop, renders with three.js,
 // serializes scenes/prefabs and hosts compiled C# scripts.
 import * as THREE from './lib/three/three.module.js';
 import * as MathM from './math.js';
@@ -49,7 +49,7 @@ export class Engine {
     this.initRenderer();
     this.U = this.buildApi();
     Debug.sink = (type, msg, c, stack) => this.log(type, msg, stack, c);
-    PlayerPrefs.prefix = 'uni.prefs.' + (this.settings.companyName + '.' + this.settings.productName).replace(/\s+/g, '_') + '.';
+    PlayerPrefs.prefix = 'gravity.prefs.' + (this.settings.companyName + '.' + this.settings.productName).replace(/\s+/g, '_') + '.';
   }
   on(ev, f) { (this.listeners[ev] ||= []).push(f); }
   emit(ev, ...a) { for (const f of this.listeners[ev] || []) { try { f(...a); } catch (e) { console.error(e); } } }
@@ -803,7 +803,7 @@ export class Engine {
     U.GUI = { Label() {}, Button() { return false; }, Box() {} }; U.GUILayout = U.GUI;
     U.QualitySettings = { vSyncCount: 0, antiAliasing: 2, SetQualityLevel() {}, GetQualityLevel() { return 2; }, names: ['Low', 'Medium', 'High'], shadowDistance: 50 };
     U.SystemInfo = { deviceModel: navigator.userAgent.includes('Android') ? 'Android device' : 'Device', deviceName: 'Phone', operatingSystem: navigator.userAgent, processorCount: navigator.hardwareConcurrency || 4, systemMemorySize: (navigator.deviceMemory || 4) * 1024, graphicsDeviceName: 'WebGL', supportsAccelerometer: true, supportsGyroscope: false, deviceUniqueIdentifier: 'uni-device', batteryLevel: 1 };
-    U.Handheld = { Vibrate() { if (window.UniNative && window.UniNative.vibrate) window.UniNative.vibrate(80); else if (navigator.vibrate) navigator.vibrate(80); } };
+    U.Handheld = { Vibrate() { if (window.GravityNative && window.GravityNative.vibrate) window.GravityNative.vibrate(80); else if (navigator.vibrate) navigator.vibrate(80); } };
     U.RenderSettings = { get fog() { return eng.lighting.fog.enabled; }, set fog(v) { eng.lighting.fog.enabled = !!v; eng.applyLighting(); }, get fogColor() { return Color.fromArray(eng.lighting.fog.color); }, set fogColor(c) { eng.lighting.fog.color = [c.r, c.g, c.b]; eng.applyLighting(); }, get fogDensity() { return eng.lighting.fog.density; }, set fogDensity(v) { eng.lighting.fog.density = v; eng.applyLighting(); }, get ambientLight() { return Color.fromArray(eng.lighting.ambientColor); }, set ambientLight(c) { eng.lighting.ambientMode = 'Color'; eng.lighting.ambientColor = [c.r, c.g, c.b]; eng.applyLighting(); }, get ambientIntensity() { return eng.lighting.ambientIntensity; }, set ambientIntensity(v) { eng.lighting.ambientIntensity = v; eng.applyLighting(); }, skybox: null };
     U.Physics.gravity; // ensure exists
     return U;
