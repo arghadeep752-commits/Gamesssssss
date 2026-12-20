@@ -311,7 +311,7 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
         if (compact)
           MenuButton(items: () => allMenus(st), child: const SizedBox(width: 34, height: 32, child: Icon(Icons.menu, size: 18, color: G.text)))
         else
-          MenuBar(children: buildMenu(allMenus(st))),
+          ConstrainedBox(constraints: BoxConstraints(maxWidth: width * 0.56), child: MenuBar(children: buildMenu(allMenus(st)))),
         Expanded(
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             playBtn(st.playing ? Icons.stop : Icons.play_arrow, st.playing, () => Core.I.send(st.playing ? 'stop' : 'play'), st.playing ? 'Stop' : 'Play'),
@@ -393,7 +393,7 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
     return Material(
       child: Scaffold(
         backgroundColor: G.border,
-        resizeToAvoidBottomInset: false,
+        resizeToAvoidBottomInset: true,
         body: ValueListenableBuilder<EditorState>(
           valueListenable: Core.I.state,
           builder: (ctx, st, _) => LayoutBuilder(builder: (ctx, bc) {
@@ -417,10 +417,10 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
               ]);
             } else {
               final w = bc.maxWidth;
-              final right = lay.right.clamp(200.0, math.max(200.0, w * 0.45));
-              final left = lay.left.clamp(130.0, math.max(130.0, w * 0.35));
+              final right = lay.right.clamp(200.0, math.max<double>(200.0, w * 0.45));
+              final left = lay.left.clamp(130.0, math.max<double>(130.0, w * 0.35));
               final availH = bc.maxHeight - 52;
-              final bottom = lay.bottomOpen ? lay.bottom.clamp(80.0, math.max(80.0, availH * 0.7)) : 24.0;
+              final bottom = lay.bottomOpen ? lay.bottom.clamp(80.0, math.max<double>(80.0, availH * 0.7)) : 24.0;
               body = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
