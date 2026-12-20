@@ -26,10 +26,10 @@ class GWindow extends StatelessWidget {
       backgroundColor: G.panel,
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: math.min(width, size.width - 16), maxHeight: math.max(120, maxH)),
+        constraints: BoxConstraints(maxWidth: math.min(width, size.width - 16), maxHeight: math.max(120.0, maxH)),
         child: SizedBox(
           width: math.min(width, size.width - 16),
-          height: height == null ? null : math.min(height!, math.max(120, maxH)),
+          height: height == null ? null : math.min(height!, math.max(120.0, maxH)),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
               height: 28,
@@ -176,8 +176,8 @@ class _ColorPickerState extends State<_ColorPicker> {
   void initState() {
     super.initState();
     final s = widget.start;
-    hsv = HSVColor.fromColor(Color.from(alpha: 1, red: s[0].clamp(0, 1), green: s[1].clamp(0, 1), blue: s[2].clamp(0, 1)));
-    a = s.length > 3 ? s[3].clamp(0, 1).toDouble() : 1;
+    hsv = HSVColor.fromColor(Color.from(alpha: 1, red: s[0].clamp(0.0, 1.0), green: s[1].clamp(0.0, 1.0), blue: s[2].clamp(0.0, 1.0)));
+    a = s.length > 3 ? s[3].clamp(0.0, 1.0).toDouble() : 1.0;
     hex.text = _hex();
   }
 
@@ -204,7 +204,7 @@ class _ColorPickerState extends State<_ColorPicker> {
         height: 150,
         child: LayoutBuilder(builder: (ctx, bc) {
           void at(Offset p) {
-            hsv = hsv.withSaturation((p.dx / bc.maxWidth).clamp(0, 1)).withValue(1 - (p.dy / bc.maxHeight).clamp(0, 1));
+            hsv = hsv.withSaturation((p.dx / bc.maxWidth).clamp(0.0, 1.0)).withValue(1 - (p.dy / bc.maxHeight).clamp(0.0, 1.0));
             emit();
           }
           return GestureDetector(
@@ -222,7 +222,7 @@ class _ColorPickerState extends State<_ColorPicker> {
           ]),
           const SizedBox(height: 6),
           _label('Hue'),
-          SizedBox(height: 18, child: _GradientSlider(value: hsv.hue / 360, colors: const [Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00), Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF), Color(0xFFFF0000)], onChanged: (v) { hsv = hsv.withHue((v * 360).clamp(0, 359.9)); emit(); })),
+          SizedBox(height: 18, child: _GradientSlider(value: hsv.hue / 360, colors: const [Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00), Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF), Color(0xFFFF0000)], onChanged: (v) { hsv = hsv.withHue((v * 360).clamp(0.0, 359.9)); emit(); })),
           _label('Alpha'),
           SizedBox(height: 18, child: _GradientSlider(value: a, colors: [c.withValues(alpha: 0), c.withValues(alpha: 1)], onChanged: (v) { a = v; emit(updateHex: false); })),
           const SizedBox(height: 6),
@@ -276,7 +276,7 @@ class _GradientSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (ctx, bc) {
-      void at(double x) => onChanged((x / bc.maxWidth).clamp(0, 1));
+      void at(double x) => onChanged((x / bc.maxWidth).clamp(0.0, 1.0));
       return GestureDetector(
         onPanDown: (d) => at(d.localPosition.dx),
         onPanUpdate: (d) => at(d.localPosition.dx),

@@ -212,7 +212,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     var off = 0;
     for (var i = 0; i < math.min(line - 1, lines.length); i++) { off += lines[i].length + 1; }
     c.selection = TextSelection.collapsed(offset: math.min(off + (line - 1 < lines.length ? lines[line - 1].length - lines[line - 1].trimLeft().length : 0), c.text.length));
-    if (v.hasClients) v.jumpTo(((line - 3) * lineH).clamp(0, v.position.maxScrollExtent));
+    if (v.hasClients) v.jumpTo(((line - 3) * lineH).clamp(0.0, v.position.maxScrollExtent));
   }
 
   Future<void> save() async {
@@ -256,7 +256,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
     if (i < 0) { showToast('Not found'); return; }
     c.selection = TextSelection(baseOffset: i, extentOffset: i + q.length);
     final line = '\n'.allMatches(c.text.substring(0, i)).length;
-    if (v.hasClients) v.animateTo(((line - 3) * lineH).clamp(0, v.position.maxScrollExtent), duration: const Duration(milliseconds: 150), curve: Curves.easeOut);
+    if (v.hasClients) v.animateTo(((line - 3) * lineH).clamp(0.0, v.position.maxScrollExtent), duration: const Duration(milliseconds: 150), curve: Curves.easeOut);
   }
 
   void replace(bool all) {
@@ -320,8 +320,8 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
                       ]),
                     ),
                     GIconButton(Icons.search, tooltip: 'Find / Replace', height: 30, on: finding, onTap: () => setState(() => finding = !finding)),
-                    GIconButton(Icons.text_decrease, tooltip: 'Smaller', height: 30, onTap: () => setState(() { fs = math.max(9, fs - 1); c.fontSize = fs; })),
-                    GIconButton(Icons.text_increase, tooltip: 'Bigger', height: 30, onTap: () => setState(() { fs = math.min(20, fs + 1); c.fontSize = fs; })),
+                    GIconButton(Icons.text_decrease, tooltip: 'Smaller', height: 30, onTap: () => setState(() { fs = math.max(9.0, fs - 1); c.fontSize = fs; })),
+                    GIconButton(Icons.text_increase, tooltip: 'Bigger', height: 30, onTap: () => setState(() { fs = math.min(20.0, fs + 1); c.fontSize = fs; })),
                     const SizedBox(width: 4),
                     GButton('Save', icon: Icons.save_outlined, primary: dirty, height: 26, onTap: save),
                     const SizedBox(width: 6),

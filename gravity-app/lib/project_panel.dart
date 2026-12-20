@@ -82,7 +82,7 @@ class _ProjectPanelState extends State<ProjectPanel> {
       try {
         final d = jsonDecode(s) as Map;
         final col = (d['color'] as List).map((x) => (x as num).toDouble()).toList();
-        if (mounted) setState(() => matColors[f.path] = Color.from(alpha: 1, red: col[0].clamp(0, 1), green: col[1].clamp(0, 1), blue: col[2].clamp(0, 1)));
+        if (mounted) setState(() => matColors[f.path] = Color.from(alpha: 1, red: col[0].clamp(0.0, 1.0), green: col[1].clamp(0.0, 1.0), blue: col[2].clamp(0.0, 1.0)));
       } catch (_) {}
     }).catchError((Object _) {});
     return const Color(0xFFCCCCCC);

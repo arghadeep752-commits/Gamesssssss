@@ -41,7 +41,7 @@ class FieldItem extends StatelessWidget {
   Widget row(Widget value, {Widget? labelW}) => Padding(
         padding: EdgeInsets.only(left: 6.0 + depth * 12, right: 6, top: 1.5, bottom: 1.5),
         child: Row(children: [
-          SizedBox(width: math.max(60, labelWidth - depth * 12), child: labelW ?? Text(label, style: G.t(), overflow: TextOverflow.ellipsis, maxLines: 1)),
+          SizedBox(width: math.max(60.0, labelWidth - depth * 12), child: labelW ?? Text(label, style: G.t(), overflow: TextOverflow.ellipsis, maxLines: 1)),
           Expanded(child: value),
         ]),
       );
@@ -102,7 +102,7 @@ class FieldItem extends StatelessWidget {
         );
       case 'swatch':
         final c = _l(d['color']).map((x) => (x as num).toDouble()).toList();
-        final col = Color.from(alpha: 1, red: c[0].clamp(0, 1), green: c[1].clamp(0, 1), blue: c[2].clamp(0, 1));
+        final col = Color.from(alpha: 1, red: c[0].clamp(0.0, 1.0), green: c[1].clamp(0.0, 1.0), blue: c[2].clamp(0.0, 1.0));
         return Padding(
           padding: const EdgeInsets.all(10),
           child: Center(child: Container(
@@ -399,7 +399,7 @@ class _NumFieldState extends State<_NumField> {
           ]);
     return Padding(
       padding: EdgeInsets.only(left: 6.0 + widget.depth * 12, right: 6, top: 1.5, bottom: 1.5),
-      child: Row(children: [SizedBox(width: math.max(60, widget.labelWidth - widget.depth * 12), child: labelW), Expanded(child: valueW)]),
+      child: Row(children: [SizedBox(width: math.max(60.0, widget.labelWidth - widget.depth * 12), child: labelW), Expanded(child: valueW)]),
     );
   }
 }
@@ -429,7 +429,7 @@ class _VecFieldState extends State<_VecField> {
     return Padding(
       padding: EdgeInsets.only(left: 6.0 + widget.depth * 12, right: 6, top: 1.5, bottom: 1.5),
       child: Row(children: [
-        SizedBox(width: math.max(60, widget.labelWidth - widget.depth * 12), child: Text('${widget.d['l']}', style: G.t(), overflow: TextOverflow.ellipsis, maxLines: 1)),
+        SizedBox(width: math.max(60.0, widget.labelWidth - widget.depth * 12), child: Text('${widget.d['l']}', style: G.t(), overflow: TextOverflow.ellipsis, maxLines: 1)),
         for (var i = 0; i < v.length; i++) ...[
           _ScrubLabel(
             onStart: () { scrub = List.of(vals); act(widget.form, id, 'scrubStart'); },
@@ -474,7 +474,7 @@ class _ColorSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = _l(d['v']).map((x) => (x as num).toDouble()).toList();
-    final col = Color.from(alpha: 1, red: v[0].clamp(0, 1), green: v[1].clamp(0, 1), blue: v[2].clamp(0, 1));
+    final col = Color.from(alpha: 1, red: v[0].clamp(0.0, 1.0), green: v[1].clamp(0.0, 1.0), blue: v[2].clamp(0.0, 1.0));
     final a = v.length > 3 ? v[3].clamp(0.0, 1.0) : 1.0;
     final id = '${d['id']}';
     return GestureDetector(

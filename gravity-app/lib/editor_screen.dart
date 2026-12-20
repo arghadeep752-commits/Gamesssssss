@@ -502,8 +502,9 @@ class _FormWindow extends StatelessWidget {
             if (sidebar && m['k'] == 'tabs') { tabs = m; } else { rest.add(it); }
           }
           final list = Container(color: G.panel, child: FormView(form: form, items: rest, padding: const EdgeInsets.only(top: 6, bottom: 40)));
-          if (tabs == null) return list;
-          final opts = ((tabs['o'] as List?) ?? const []).map((x) => '$x').toList();
+          final t = tabs;
+          if (t == null) return list;
+          final opts = ((t['o'] as List?) ?? const []).map((x) => '$x').toList();
           return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
               width: 150,
@@ -511,8 +512,8 @@ class _FormWindow extends StatelessWidget {
               child: ListView(children: [
                 for (var i = 0; i < opts.length; i++)
                   InkWell(
-                    onTap: () => act(form, '${tabs!['id']}', 'set', i),
-                    child: Container(height: 28, color: tabs!['v'] == i ? G.sel : null, padding: const EdgeInsets.symmetric(horizontal: 10), alignment: Alignment.centerLeft, child: Text(opts[i], style: G.t(color: tabs['v'] == i ? G.textHi : G.text))),
+                    onTap: () => act(form, '${t['id']}', 'set', i),
+                    child: Container(height: 28, color: t['v'] == i ? G.sel : null, padding: const EdgeInsets.symmetric(horizontal: 10), alignment: Alignment.centerLeft, child: Text(opts[i], style: G.t(color: t['v'] == i ? G.textHi : G.text))),
                   ),
               ]),
             ),
