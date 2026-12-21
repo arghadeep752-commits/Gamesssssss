@@ -173,8 +173,9 @@ export class SceneView {
     const restore = this.applyFilters();
     const targets = [];
     try {
-      this.engine.root3d.traverseVisible(o => { if ((o.isMesh || o.isSprite || o.isPoints) && !o.userData.editorOnly) targets.push(o); });
-      for (const o of this.engine.scene3d.children) if (o.isPoints && o.userData.go && o.visible) targets.push(o);
+      const hasPos = (o) => !(o.isMesh || o.isPoints) || !!(o.geometry && o.geometry.attributes && o.geometry.attributes.position);
+      this.engine.root3d.traverseVisible(o => { if ((o.isMesh || o.isSprite || o.isPoints) && !o.userData.editorOnly && hasPos(o)) targets.push(o); });
+      for (const o of this.engine.scene3d.children) if (o.isPoints && o.userData.go && o.visible && hasPos(o)) targets.push(o);
     } finally { restore(); }
     if (withIcons) this.icons.children.forEach(o => { if (o.visible) targets.push(o); });
     const out = [];

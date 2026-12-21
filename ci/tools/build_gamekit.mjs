@@ -18,7 +18,7 @@ function euler([x, y, z]) { const d = Math.PI / 360; const cx = Math.cos(x * d),
 let idc = 1; const keys = new Map();
 const TR = (p = [0, 0, 0], e = [0, 0, 0], s = [1, 1, 1]) => ({ type: 'Transform', p, r: euler(e), s, e });
 function go(name, comps, o = {}) { const id = 'g' + (idc++); if (o.key) keys.set(o.key, id); const d = { id, name, active: o.active !== false, tag: o.tag || 'Untagged', layer: o.layer || 0, components: [TR(o.p, o.e, o.s), ...comps], children: o.children || [] }; if (o.static) d.static = true; if (o.bone) d.bone = o.bone; return d; }
-const ref = (k, comp) => ({ go: keys.get(k), ...(comp ? { comp } : {}) });
+const ref = (k, comp) => ({ get go() { return keys.get(k); }, ...(comp ? { comp } : {}) }); // resolved when written, so objects can point at objects made later
 const S = (name, fields = {}) => ({ type: 'Script', script: 'Gravity.' + name, enabled: true, fields });
 const prim = (kind, mat, shadows = true) => [{ type: 'MeshFilter', sharedMesh: { builtin: kind } }, { type: 'MeshRenderer', sharedMaterials: [A(mat)], castShadows: shadows ? 'On' : 'Off', receiveShadows: true }];
 const model = (rel) => [{ type: 'MeshFilter', sharedMesh: A(rel) }, { type: 'MeshRenderer', castShadows: 'On', receiveShadows: true }];

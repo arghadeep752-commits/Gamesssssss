@@ -404,7 +404,7 @@ export class ParticleSystem extends Component {
   get isPlaying() { return this._playing && !this._paused; } get isStopped() { return !this._playing && !this.parts.length; } get isPaused() { return this._paused; } get isEmitting() { return this._playing; }
   get particleCount() { return this.parts.length; }
   onAttach() {
-    const g = new THREE.BufferGeometry();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); // never without positions (raycasts read them)
     const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, useMap: { value: 0 }, scale: { value: 300 } }, vertexShader: PS_VERT, fragmentShader: PS_FRAG, transparent: true, depthWrite: false });
     this.points = new THREE.Points(g, mat); this.points.frustumCulled = false; this.points.userData.go = this.gameObject;
     this.reparentPoints(); this.gameObject.$engine.updatables.add(this);

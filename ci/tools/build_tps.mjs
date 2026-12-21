@@ -26,7 +26,7 @@ function go(name, comps, opts = {}) {
   if (opts.static) d.static = true; if (opts.bone) d.bone = opts.bone;
   return d;
 }
-const ref = (key, comp) => ({ go: ids.get(key), ...(comp ? { comp } : {}) });
+const ref = (key, comp) => ({ get go() { return ids.get(key); }, ...(comp ? { comp } : {}) }); // resolved when the scene is written, so an object can point at itself or at objects made after it
 const script = (name, fields = {}) => ({ type: 'Script', script: name, enabled: true, fields });
 const model = (rel, extra = {}) => [{ type: 'MeshFilter', sharedMesh: asset(rel) }, { type: 'MeshRenderer', castShadows: extra.shadows === false ? 'Off' : 'On', receiveShadows: true }];
 const prim = (kind, matRel, shadows = true) => [{ type: 'MeshFilter', sharedMesh: { builtin: kind } }, { type: 'MeshRenderer', sharedMaterials: [asset(matRel)], castShadows: shadows ? 'On' : 'Off', receiveShadows: true }];
