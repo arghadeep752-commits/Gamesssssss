@@ -46,6 +46,60 @@ try {
   await check('lighting form', async () => { await call('form', { form: 'lighting' }); return last('form', "m.name === 'lighting'"); }, f => f && f.items.length > 10);
   await check('save scene', async () => { await call('save'); return (await last('state')).dirty; }, d => d === false);
   await check('asset ops', async () => { const p = await call('createAsset', { kind: 'Material', folder: 'Assets/Materials' }); const r = await call('renameAsset', { path: p, name: 'Red' }); return r; }, r => r === 'Assets/Materials/Red.mat');
+  // --- Unity-style editor features ---
+  const mouse = async (type, x, y) => c.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'mouse' });
+  await check('multi-selection', async () => { const h = await last('hier'); const ids = h.nodes.filter(n => /Ground|Player/.test(n.n)).map(n => n.i); await call('select', { sids: ids }); const st = await last('state'); const sel = await last('sel'); const f = await last('form', "m.name === 'inspector'"); return { n: st.selCount, sids: sel.sids.length, note: !!f.items.find(i => i.k === 'note' && /selected/.test(i.l)) }; }, r => r.n === 2 && r.sids === 2 && r.note);
+  await check('multi-edit transform', async () => { const f = await last('form', "m.name === 'inspector'"); const tr = f.items.find(i => i.k === 'comp' && i.l === 'Transform'); await call('formAction', { form: 'inspector', id: tr.items[2].id, op: 'set', value: ['2', '1', '1'] }); return c.eval(`['Ground','Player'].map(n => window.gravity.core.engine.findByName(n).transform.localScale.x)`); }, r => r[0] === 2 && r[1] === 2);
+  await check('undo history', async () => { await call('undo'); return call('undoHistory'); }, r => r && Array.isArray(r.undo) && r.redo.length >= 1);
+  await check('scene tools and draw modes render', async () => {
+    for (const t of ['rect', 'transform', 'scale', 'rotate', 'move']) { await call('setTool', { tool: t }); await wait(120); }
+    for (const [k, v] of [['drawMode', 'wireframe'], ['drawMode', 'shadedWireframe'], ['sceneLighting', false], ['sceneFx', false], ['pivotMode', 'center'], ['snap', true], ['gridAxis', 'X']]) { await call('setPref', { key: k, value: v }); await wait(150); }
+    for (const [k, v] of [['drawMode', 'shaded'], ['sceneLighting', true], ['sceneFx', true], ['pivotMode', 'pivot'], ['snap', false], ['gridAxis', 'Y']]) await call('setPref', { key: k, value: v });
+    await call('toggleHidden', {}); await wait(150); const h = await last('hier'); const hid = h.nodes.filter(n => n.h).length; await call('showAll'); await call('setLayerMask', { mask: 1 }); await wait(150); await call('setLayerMask', { mask: -1 });
+    return { hid, errs: c.logs.filter(l => l.type === 'error' || l.type === 'exception').length };
+  }, r => r.hid === 2 && r.errs === 0);
+  await c.shot(path.join(shots, 'tools.png'));
+  await check('create empty parent + center on children', async () => { await call('createEmptyParent'); await call('centerOnChildren'); await wait(200); const h = await last('hier'); const p = h.nodes.find(n => n.n === 'GameObject'); return p ? p.c.map(x => x.n) : null; }, r => r && r.includes('Ground') && r.includes('Player'));
+  await call('undo'); await call('undo'); await wait(200);
+  await check('drag & drop: object into the Project makes a prefab', async () => { const h = await last('hier'); const cube = h.nodes.find(n => n.n === 'Cube'); await call('dropOnProject', { payload: { kind: 'go', sid: cube.i }, folder: 'Assets' }); await wait(300); return (await last('files')).files.some(f => f.p === 'Assets/Cube.prefab'); }, r => r);
+  await check('drag & drop: prefab from Project into the Hierarchy', async () => { const files = (await last('files')).files; const pf = files.find(f => f.t === 'Prefab'); const before = (await last('hier')).nodes.length; await call('dropOnHierarchy', { payload: { kind: 'asset', path: pf.p } }); await wait(300); return (await last('hier')).nodes.length - before; }, d => d === 1);
+  await check('drag & drop: object onto an object field', async () => {
+    await call('create', { kind: 'Camera' }); await wait(200); const h = await last('hier'); const player2 = h.nodes.find(n => n.n === 'Player');
+    const f = await last('form', "m.name === 'inspector'"); await call('addComponent', { value: 'AudioSource' }); const f2 = await last('form', "m.name === 'inspector'");
+    const audio = f2.items.find(i => i.k === 'comp' && i.l === 'Audio Source'); const clip = audio.items.find(i => i.k === 'obj');
+    await call('formAction', { form: 'inspector', id: clip.id, op: 'drop', value: { kind: 'go', sid: player2.i } }); // wrong type: rejected
+    return (await last('toast')).msg;
+  }, m => /Type mismatch/.test(m));
+  await check('Animation window: create clip, add property, keys', async () => {
+    await call('create', { kind: 'Cube' }); await wait(200); const st0 = await last('state');
+    await call('anim', { op: 'open' }); const path2 = await call('anim', { op: 'createClip', name: 'Bounce' });
+    await call('anim', { op: 'addProp', path: '', type: 'Transform', base: 'localPosition' });
+    await call('anim', { op: 'time', t: 0.5 }); const info0 = await last('anim');
+    const ky = info0.props.find(p => p.prop === 'localPosition.y');
+    await call('anim', { op: 'setValue', key: ky.key, v: 3 });
+    const info = await last('anim');
+    return { path2, props: info.props.length, keys: info.props.find(p => p.prop === 'localPosition.y').keys.length, len: info.length, sel: st0.selected };
+  }, r => r.path2 === 'Assets/Animations/Bounce.anim' && r.props === 3 && r.keys === 3);
+  await check('record mode keys inspector edits', async () => {
+    await call('anim', { op: 'record', on: true }); await call('anim', { op: 'time', t: 0.25 });
+    const f = await last('form', "m.name === 'inspector'"); const tr = f.items.find(i => i.k === 'comp' && i.l === 'Transform');
+    await call('formAction', { form: 'inspector', id: tr.items[1].id, op: 'set', value: ['0', '45', '0'] });
+    const info = await last('anim'); await call('anim', { op: 'record', on: false }); await call('anim', { op: 'preview', on: false });
+    return info.props.map(p => p.prop + ':' + p.keys.length).join(',');
+  }, r => /localEulerAngles\.y:1/.test(r) && /localPosition\.y:3/.test(r));
+  await check('animated clip plays in Play mode', async () => {
+    await call('play'); await wait(700); const y = await c.eval(`(() => { const g = [...window.gravity.core.engine.gos].filter(o => o.name === 'Cube').pop(); return g ? g.transform.localPosition.y : null; })()`); await call('stop'); await wait(300); return y;
+  }, y => y !== null && y > 0.3);
+  await check('profiler samples', async () => { await call('profiler', { on: true }); await call('setPref', { key: 'stats', value: false }); await wait(1200); await call('profiler', { on: false }); return last('prof'); }, p => p && typeof p.cpu === 'number' && p.gos > 5);
+  await check('Game view UI editing (drag a button)', async () => {
+    const h = await last('hier'); const canvas = h.nodes.find(n => n.n === 'Canvas'); const btn = canvas && canvas.c.find(n => n.n === 'Button'); if (!btn) return 'no button';
+    await call('select', { sid: btn.i }); await call('setMode', { mode: 'game' }); await wait(400);
+    const r = await c.eval(`(() => { const g = window.gravity.core.engine.resolveRef(${JSON.stringify(btn.i)}); const b = g.$rect.el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, p: g.$rect.anchoredPosition.x }; })()`);
+    await mouse('mousePressed', r.x, r.y); await mouse('mouseMoved', r.x + 30, r.y); await mouse('mouseMoved', r.x + 60, r.y); await mouse('mouseReleased', r.x + 60, r.y); await wait(200);
+    const p2 = await c.eval(`window.gravity.core.engine.resolveRef(${JSON.stringify(btn.i)}).$rect.anchoredPosition.x`); await call('setMode', { mode: 'scene' });
+    return { before: r.p, after: p2 };
+  }, r => r && r.after > r.before + 20);
+  await check('settings pages', async () => { const out = {}; for (const pg of ['Physics', 'Time', 'Audio', 'Input Manager', 'Editor']) { await call('form', { form: 'settings', page: pg }); out[pg] = (await last('form', "m.name === 'settings'")).items.length; } return out; }, o => o.Physics >= 3 && o['Input Manager'] >= 8);
   await check('bundle for APK export', () => call('bundle'), b => b.ok && b.files.length >= 4 && b.orientation === 'Portrait' && b.projectDir === 'projects/Roll-a-Ball');
   await c.shot(path.join(shots, 'scene.png'));
   const errs = c.logs.filter(l => l.type === 'error' || l.type === 'exception');

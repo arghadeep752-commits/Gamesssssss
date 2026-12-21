@@ -20,7 +20,7 @@ class FormView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (ctx, bc) {
-      final lw = (bc.maxWidth * 0.4).clamp(84.0, 170.0);
+      final lw = (bc.maxWidth * 0.36).clamp(80.0, 165.0);
       return ListView(padding: padding, children: [for (final it in items) FieldItem(form: form, d: _j(it), labelWidth: lw, depth: 0)]);
     });
   }
@@ -65,10 +65,18 @@ class FieldItem extends StatelessWidget {
           ]),
         );
       case 'addcomp':
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Center(child: SizedBox(width: 220, child: GButton('Add Component', expand: true, height: 28, onTap: () => addComponentDialog(context)))),
+        // drop a script (adds it) or a material (assigns it) here, like on Unity's Inspector
+        return DragTarget<DragPayload>(
+          onWillAcceptWithDetails: (dd) => dd.data.isAsset && (dd.data.type == 'MonoScript' || dd.data.type == 'Material'),
+          onAcceptWithDetails: (dd) => Core.I.send('dropOnInspector', {'payload': dd.data.toJson()}),
+          builder: (ctx, cand, rej) => Container(
+            margin: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(border: Border.all(color: cand.isNotEmpty ? G.accentHi : Colors.transparent), borderRadius: BorderRadius.circular(3)),
+            child: Center(child: SizedBox(width: 220, child: GButton(cand.isNotEmpty ? 'Drop to add' : 'Add Component', expand: true, height: 28, onTap: () => addComponentDialog(context)))),
+          ),
         );
+      case 'matrix': return _MatrixField(form: form, d: d);
       case 'header':
         return Padding(padding: EdgeInsets.fromLTRB(6.0 + depth * 12, 8, 6, 3), child: Text(label, style: G.t(weight: FontWeight.w600, color: G.textHi)));
       case 'note':
@@ -442,7 +450,7 @@ class _VecFieldState extends State<_VecField> {
             },
             onEnd: () { throttle.flush(); setState(() => scrub = null); act(widget.form, id, 'scrubEnd'); },
             child: Container(
-              width: 16,
+              width: 13,
               height: 22,
               alignment: Alignment.center,
               child: Text(i < names.length ? names[i] : '', style: G.t(size: 11.5, color: names.length >= 3 && i < 3 && names[0] == 'X' ? _axisColors[i] : G.textDim, weight: FontWeight.w600)),
@@ -450,6 +458,7 @@ class _VecFieldState extends State<_VecField> {
           ),
           Expanded(
             child: GTextField(
+              key: ValueKey('$id/$i'),
               value: fmtNum(v[i], isInt: isInt),
               numeric: true,
               onCommit: (s) {
@@ -505,9 +514,18 @@ class _ObjField extends StatelessWidget {
     final id = '${d['id']}';
     final none = d['none'] == true;
     final locked = d['locked'] == true;
+    // drag a GameObject from the Hierarchy or an asset from the Project window onto the field
+    return DragTarget<DragPayload>(
+      onWillAcceptWithDetails: (dd) => !locked,
+      onAcceptWithDetails: (dd) => act(form, id, 'drop', dd.data.toJson()),
+      builder: (ctx, cand, rej) => _box(context, id, none, locked, cand.isNotEmpty),
+    );
+  }
+
+  Widget _box(BuildContext context, String id, bool none, bool locked, bool hover) {
     return Container(
       height: 22,
-      decoration: BoxDecoration(color: locked ? const Color(0xFF333333) : G.field, border: Border.all(color: G.fieldBorder), borderRadius: BorderRadius.circular(2)),
+      decoration: BoxDecoration(color: locked ? const Color(0xFF333333) : hover ? const Color(0xFF2C4F73) : G.field, border: Border.all(color: hover ? G.accentHi : G.fieldBorder), borderRadius: BorderRadius.circular(2)),
       child: Row(children: [
         Expanded(
           child: InkWell(
@@ -613,6 +631,53 @@ class _EventField extends StatelessWidget {
           GIconButton(Icons.add, size: 15, height: 20, onTap: () => act(form, id, 'add')),
           GIconButton(Icons.remove, size: 15, height: 20, onTap: entries.isEmpty ? null : () => act(form, id, 'remove')),
         ]),
+      ]),
+    );
+  }
+}
+
+
+/// Physics Layer Collision Matrix: a triangle of toggles, one per pair of named layers.
+class _MatrixField extends StatelessWidget {
+  const _MatrixField({required this.form, required this.d});
+  final String form;
+  final J d;
+  @override
+  Widget build(BuildContext context) {
+    final labels = _l(d['labels']).map((x) => '$x').toList();
+    final idx = _l(d['idx']).map((x) => (x as num).toInt()).toList();
+    final v = _l(d['v']).map((r) => _l(r).map((x) => x == true).toList()).toList();
+    final n = labels.length;
+    const cell = 22.0;
+    const labelW = 110.0;
+    final id = '${d['id']}';
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // column headers, written vertically like Unity (last layer first)
+        Row(children: [
+          const SizedBox(width: labelW),
+          for (var c = n - 1; c >= 0; c--)
+            SizedBox(
+              width: cell,
+              height: 84,
+              child: RotatedBox(quarterTurns: 3, child: Align(alignment: Alignment.centerLeft, child: Text(labels[c], style: G.t(size: 11), overflow: TextOverflow.ellipsis))),
+            ),
+        ]),
+        for (var r = 0; r < n; r++)
+          Row(children: [
+            SizedBox(width: labelW, child: Text(labels[r], style: G.t(size: 11.5), textAlign: TextAlign.right, overflow: TextOverflow.ellipsis)),
+            const SizedBox(width: 4),
+            for (var c = n - 1; c >= 0; c--)
+              SizedBox(
+                width: cell,
+                height: cell,
+                child: c < r
+                    ? null
+                    : Center(child: GCheck(v[r][c], onChanged: (on) => act(form, id, 'set', [idx[r], idx[c], on]))),
+              ),
+          ]),
       ]),
     );
   }

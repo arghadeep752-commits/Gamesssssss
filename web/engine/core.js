@@ -75,10 +75,31 @@ const NAME_TO_KEY = { space: 'Space', escape: 'Escape', return: 'Return', enter:
 function normKey(k) { if (typeof k !== 'string') return String(k); if (KeyCode[k]) return k; const l = k.toLowerCase(); if (NAME_TO_KEY[l]) return NAME_TO_KEY[l]; if (/^[a-z]$/.test(l)) return l.toUpperCase(); if (/^[0-9]$/.test(l)) return 'Alpha' + l; return k; }
 export const TouchPhase = { Began: 0, Moved: 1, Stationary: 2, Ended: 3, Canceled: 4 };
 export class Touch { constructor() { this.fingerId = 0; this.position = new Vector2(); this.rawPosition = new Vector2(); this.deltaPosition = new Vector2(); this.deltaTime = 0; this.tapCount = 1; this.phase = 0; this.pressure = 1; this.radius = 10; this.type = 0; } }
-const AXES = {
-  Horizontal: { neg: ['A', 'LeftArrow'], pos: ['D', 'RightArrow'], v: 'h' }, Vertical: { neg: ['S', 'DownArrow'], pos: ['W', 'UpArrow'], v: 'v' },
-};
-const BUTTONS = { Jump: ['Space'], Fire1: ['LeftControl', 'Mouse0'], Fire2: ['LeftAlt', 'Mouse1'], Fire3: ['LeftShift', 'Mouse2'], Submit: ['Return', 'Space'], Cancel: ['Escape'] };
+// Input Manager axes (Project Settings > Input Manager), like Unity's defaults
+export const DEFAULT_INPUT_AXES = [
+  { name: 'Horizontal', neg: 'LeftArrow', pos: 'RightArrow', altNeg: 'A', altPos: 'D', gravity: 3, dead: 0.001, sensitivity: 3, snap: true, invert: false },
+  { name: 'Vertical', neg: 'DownArrow', pos: 'UpArrow', altNeg: 'S', altPos: 'W', gravity: 3, dead: 0.001, sensitivity: 3, snap: true, invert: false },
+  { name: 'Fire1', neg: '', pos: 'LeftControl', altNeg: '', altPos: 'Mouse0', gravity: 1000, dead: 0.001, sensitivity: 1000, snap: false, invert: false },
+  { name: 'Fire2', neg: '', pos: 'LeftAlt', altNeg: '', altPos: 'Mouse1', gravity: 1000, dead: 0.001, sensitivity: 1000, snap: false, invert: false },
+  { name: 'Fire3', neg: '', pos: 'LeftShift', altNeg: '', altPos: 'Mouse2', gravity: 1000, dead: 0.001, sensitivity: 1000, snap: false, invert: false },
+  { name: 'Jump', neg: '', pos: 'Space', altNeg: '', altPos: '', gravity: 1000, dead: 0.001, sensitivity: 1000, snap: false, invert: false },
+  { name: 'Submit', neg: '', pos: 'Return', altNeg: '', altPos: 'Space', gravity: 1000, dead: 0.001, sensitivity: 1000, snap: false, invert: false },
+  { name: 'Cancel', neg: '', pos: 'Escape', altNeg: '', altPos: '', gravity: 1000, dead: 0.001, sensitivity: 1000, snap: false, invert: false },
+];
+let AXES = {}, BUTTONS = {};
+function configureAxes(list) {
+  AXES = {}; BUTTONS = {};
+  for (const a of (Array.isArray(list) && list.length ? list : DEFAULT_INPUT_AXES)) {
+    if (!a || !a.name) continue;
+    const keys = (...k) => k.filter(Boolean).map(normKey);
+    if (a.neg || a.altNeg) {
+      const ax = AXES[a.name] ||= { neg: [], pos: [], v: a.name === 'Horizontal' ? 'h' : a.name === 'Vertical' ? 'v' : null, g: 3, s: 3, snap: true, dead: 0.001, inv: false };
+      ax.neg.push(...keys(a.neg, a.altNeg)); ax.pos.push(...keys(a.pos, a.altPos));
+      ax.g = +a.gravity || 0; ax.s = +a.sensitivity || 0; ax.snap = a.snap !== false; ax.dead = +a.dead || 0; ax.inv = !!a.invert;
+    } else (BUTTONS[a.name] ||= []).push(...keys(a.pos, a.altPos));
+  }
+}
+configureAxes(null);
 export const Input = {
   _keys: new Set(), _down: new Set(), _up: new Set(), _pendDown: new Set(), _pendUp: new Set(),
   _axisSmooth: {}, _virtualAxes: { h: 0, v: 0 }, _virtualButtons: new Set(), _vDown: new Set(), _vUp: new Set(), _vPendDown: new Set(), _vPendUp: new Set(),
@@ -107,9 +128,10 @@ export const Input = {
   GetButton(n) { return this._btnKeys(n).some(k => this.GetKey(k)) || this._virtualButtons.has('btn:' + n); },
   GetButtonDown(n) { return this._btnKeys(n).some(k => this.GetKeyDown(k)) || this._vDown.has('btn:' + n); },
   GetButtonUp(n) { return this._btnKeys(n).some(k => this.GetKeyUp(k)) || this._vUp.has('btn:' + n); },
+  configure(list) { configureAxes(list); this._axisSmooth = {}; },
   GetAxisRaw(name) {
     const a = AXES[name];
-    if (a) { let v = 0; if (a.pos.some(k => this._keys.has(k))) v += 1; if (a.neg.some(k => this._keys.has(k))) v -= 1; const virt = this._virtualAxes[a.v]; return Math.abs(virt) > Math.abs(v) ? virt : v; }
+    if (a) { let v = 0; if (a.pos.some(k => this._keys.has(k))) v += 1; if (a.neg.some(k => this._keys.has(k))) v -= 1; if (a.inv) v = -v; const virt = a.v ? this._virtualAxes[a.v] : 0; return Math.abs(virt) > Math.abs(v) ? virt : v; }
     if (name === 'Mouse X') return this._lookDelta.x; if (name === 'Mouse Y') return this._lookDelta.y;
     if (name === 'Mouse ScrollWheel') return this._scroll.y / 10;
     if (BUTTONS[name]) return this.GetButton(name) ? 1 : 0;
@@ -118,13 +140,13 @@ export const Input = {
   GetAxis(name) {
     const a = AXES[name];
     if (!a) return this.GetAxisRaw(name);
-    const virt = this._virtualAxes[a.v];
-    let target = 0; if (a.pos.some(k => this._keys.has(k))) target += 1; if (a.neg.some(k => this._keys.has(k))) target -= 1;
-    if (Math.abs(virt) > 0.001 && target === 0) return virt; // analog stick: no smoothing (like a joystick axis)
+    const virt = a.v ? this._virtualAxes[a.v] : 0;
+    let target = 0; if (a.pos.some(k => this._keys.has(k))) target += 1; if (a.neg.some(k => this._keys.has(k))) target -= 1; if (a.inv) target = -target;
+    if (Math.abs(virt) > Math.max(0.001, a.dead) && target === 0) return virt; // analog stick: no smoothing (like a joystick axis)
     let cur = this._axisSmooth[name] || 0; const dt = Time.unscaledDeltaTime || 0.016;
-    if (target !== 0) { if (Math.sign(cur) !== Math.sign(target) && cur !== 0) cur = 0; cur = Mathf.MoveTowards(cur, target, 3 * dt); }
-    else cur = Mathf.MoveTowards(cur, 0, 3 * dt);
-    this._axisSmooth[name] = cur; return cur;
+    if (target !== 0) { if (a.snap && Math.sign(cur) !== Math.sign(target) && cur !== 0) cur = 0; cur = Mathf.MoveTowards(cur, target, (a.s || 1000) * dt); }
+    else cur = Mathf.MoveTowards(cur, 0, (a.g || 1000) * dt);
+    this._axisSmooth[name] = cur; return Math.abs(cur) < a.dead ? 0 : cur;
   },
   ResetInputAxes() { this._axisSmooth = {}; this._keys.clear(); },
   GetJoystickNames() { return []; },

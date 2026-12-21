@@ -4,6 +4,8 @@ import { ctx, Component, Behaviour, registerComponent, Time, Debug, Screen, Comp
 import { Vector3, Vector2, Quaternion, Color, Rect, Bounds, Ray, Mathf, Random } from './math.js';
 import { Material, defaultMaterial, defaultSpriteMaterial, builtinMesh, Mesh, ModelAsset, Sprite, Texture2D } from './assets.js';
 import { List } from './bcl.js';
+import { AnimationClip, ClipPlayback, applyValues, blendValues } from './anim.js';
+export { AnimationClip };
 
 const toThreePos = (v, out = new THREE.Vector3()) => out.set(v.x, v.y, -v.z);
 const fromThreePos = (v) => new Vector3(v.x, v.y, -v.z);
@@ -230,7 +232,7 @@ const Audio = {
 };
 if (typeof window !== 'undefined') { const u = () => Audio.unlock(); window.addEventListener('pointerdown', u, { capture: true }); window.addEventListener('keydown', u, { capture: true }); }
 export class AudioListener extends Behaviour {
-  static get volume() { return AudioListener._vol ?? 1; } static set volume(v) { AudioListener._vol = v; if (Audio.master) Audio.master.gain.value = v; }
+  static get volume() { return AudioListener._vol ?? 1; } static set volume(v) { AudioListener._vol = v; if (Audio.master) Audio.master.gain.value = Audio.mute ? 0 : v * (Audio.global ?? 1); }
   static get pause() { return !!AudioListener._pause; } static set pause(v) { AudioListener._pause = v; const ac = Audio.ctx; if (ac) v ? ac.suspend() : ac.resume(); }
   onAttach() { Audio.listener = this; if (this.gameObject.$engine) this.gameObject.$engine.updatables.add(this); }
   onDetach() { if (Audio.listener === this) Audio.listener = null; this.gameObject.$engine.updatables.delete(this); }
@@ -239,7 +241,9 @@ export class AudioListener extends Behaviour {
     else { L.setPosition(p.x, p.y, -p.z); L.setOrientation(f.x, f.y, -f.z, u.x, u.y, u.z); } }
 }
 registerComponent(AudioListener, { name: 'AudioListener', menu: 'Audio/Audio Listener', single: true });
-function masterOut(ac) { if (!Audio.master || Audio.master.context !== ac) { Audio.master = ac.createGain(); Audio.master.gain.value = AudioListener.volume; Audio.master.connect(ac.destination); } return Audio.master; }
+function masterOut(ac) { if (!Audio.master || Audio.master.context !== ac) { Audio.master = ac.createGain(); Audio.master.gain.value = Audio.mute ? 0 : AudioListener.volume * (Audio.global ?? 1); Audio.master.connect(ac.destination); } return Audio.master; }
+// editor "Mute Audio" and the project's global volume (Project Settings > Audio)
+export function setAudioMix(mute, global = 1) { Audio.mute = !!mute; Audio.global = global; if (Audio.master) Audio.master.gain.value = Audio.mute ? 0 : AudioListener.volume * global; }
 export class AudioSource extends Behaviour {
   constructor() { super(); this.clip = null; this._mute = false; this.playOnAwake = true; this.loop = false; this._volume = 1; this._pitch = 1; this.spatialBlend = 0; this.minDistance = 1; this.maxDistance = 500; this.priority = 128; this.node = null; this.gain = null; this.panner = null; this.startedAt = 0; this.offset = 0; this._playing = false; this._paused = false; this.oneShots = new Set(); this.dopplerLevel = 1; this.ignoreListenerPause = false; }
   get volume() { return this._volume; } set volume(v) { this._volume = Mathf.Clamp01(v); if (this.gain) this.gain.gain.value = this._mute ? 0 : this._volume; }
@@ -458,7 +462,7 @@ export class ParticleSystem extends Component {
     m.blending = this.blending === 'Additive' ? THREE.AdditiveBlending : THREE.NormalBlending;
   }
   update(dt) { this.step(dt); }
-  editorUpdate(dt) { if (!this.gameObject.activeInHierarchy) return; if (!this._playing && this.playOnAwake) this.Play(); this.step(Math.min(dt, 0.05)); }
+  editorUpdate(dt) { if (!this.$editorSim || !this.gameObject.activeInHierarchy) { if (this.parts && this.parts.length) { this.parts = []; this.updateGeometry(); } this._playing = false; return; } if (!this._playing && this.playOnAwake) this.Play(); this.step(Math.min(dt, 0.05)); }
   $endLoad() { this.reparentPoints(); }
 }
 ParticleSystem.schema = [
@@ -510,10 +514,10 @@ class AnimBase extends Behaviour {
   tick(dt) { if (this.mixer && this._enabled && this.gameObject.activeInHierarchy) this.mixer.update(dt * this.speed); }
 }
 export class AnimatorStateInfo {
-  constructor(name, a) { this.name = name; this.a = a; }
+  constructor(name, a, play) { this.name = name; this.a = a; this.play = play || null; }
   IsName(n) { return this.name === n || (this.name && this.name.endsWith('.' + n)); }
-  get normalizedTime() { if (!this.a) return 0; const d = this.a.getClip().duration || 1; return this.a.time / d + (this.a.loop === THREE.LoopRepeat ? Math.floor((this.a._loopCount || 0)) : 0); }
-  get length() { return this.a ? this.a.getClip().duration : 0; } get loop() { return this.a ? this.a.loop === THREE.LoopRepeat : false; }
+  get normalizedTime() { if (this.play) return this.play.normalizedTime; if (!this.a) return 0; const d = this.a.getClip().duration || 1; return this.a.time / d + (this.a.loop === THREE.LoopRepeat ? Math.floor((this.a._loopCount || 0)) : 0); }
+  get length() { if (this.play) return this.play.clip.length; return this.a ? this.a.getClip().duration : 0; } get loop() { if (this.play) return this.play.loop; return this.a ? this.a.loop === THREE.LoopRepeat : false; }
   get shortNameHash() { return this.name; } get fullPathHash() { return this.name; } get speed() { return 1; }
 }
 export class Animator extends AnimBase {
@@ -528,12 +532,30 @@ export class Animator extends AnimBase {
     else if (this.defaultClip) this.playAction(this.defaultClip, 0, true);
   }
   stateDef(name) { const c = this.ctrl; return c ? (c.states || []).find(s => s.name === name) : null; }
+  motionOf(s) { const g = s && s.motion && s.motion.asset; const clip = g ? this.gameObject.$engine.assets.getLoaded(g) : null; return clip && clip.isClipAsset ? clip : null; }
   enterState(name, fade) {
     const s = this.stateDef(name);
-    if (!s) { if (this.playAction(name, fade, true)) { this.state = name; this.stateTime = 0; } return; }
+    if (!s) { if (this.playAction(name, fade, true)) { this.state = name; this.stateTime = 0; this.play = null; } return; }
     this.state = name; this.stateTime = 0;
+    const clip = this.motionOf(s);
+    if (clip) {
+      if (this.mixer) this.mixer.stopAllAction(); this.current = null;
+      this.prevPlay = this.play && fade > 0 ? { p: this.play, t: 0, d: fade } : null;
+      this.play = new ClipPlayback(clip, s.speed ?? 1, s.loop === false ? false : clip.loop);
+      this.applyClips(0);
+      return;
+    }
+    this.play = null; this.prevPlay = null;
     if (s.clip) this.playAction(s.clip, fade, s.loop !== false);
     if (this.current) this.current.timeScale = s.speed ?? 1;
+  }
+  applyClips(dt) {
+    const p = this.play; if (!p) return; const sp = this.speed ?? 1; const go = this.gameObject;
+    p.advance(dt * sp, go);
+    let values = p.sample();
+    const pv = this.prevPlay;
+    if (pv) { pv.t += dt; pv.p.advance(dt * sp, null); const w = Math.min(1, pv.t / Math.max(1e-4, pv.d)); values = blendValues(pv.p.sample(), values, w); if (w >= 1) this.prevPlay = null; }
+    applyValues(go, values);
   }
   cond(c) {
     const v = this.params.get(c.param);
@@ -555,7 +577,7 @@ export class Animator extends AnimBase {
       return;
     }
   }
-  update(dt) { this.stateTime += dt; this.evaluate(); this.tick(dt); }
+  update(dt) { this.stateTime += dt; this.evaluate(); if (this.play) this.applyClips(dt); this.tick(dt); }
   editorUpdate(dt) { if (this.$preview) this.tick(dt); }
   Play(name, layer, t = 0) { if (typeof name === 'number') return; this.enterState(name, 0); if (t) this.Update(0); }
   PlayInFixedTime(name) { this.Play(name); }
@@ -564,9 +586,9 @@ export class Animator extends AnimBase {
   SetFloat(n, v) { this.params.set(n, +v); } GetFloat(n) { return +(this.params.get(n) || 0); }
   SetInteger(n, v) { this.params.set(n, v | 0); } GetInteger(n) { return (this.params.get(n) || 0) | 0; }
   SetTrigger(n) { this.params.set(n, true); } ResetTrigger(n) { this.params.set(n, false); }
-  GetCurrentAnimatorStateInfo() { return new AnimatorStateInfo(this.state, this.current); }
+  GetCurrentAnimatorStateInfo() { return new AnimatorStateInfo(this.state, this.current, this.play); }
   GetNextAnimatorStateInfo() { return new AnimatorStateInfo(null, null); }
-  IsInTransition() { return false; }
+  IsInTransition() { return !!this.prevPlay; }
   Rebind() { this.setup(); this.onSetup(); }
   Update(dt) { this.update(dt); }
   get isInitialized() { return !!this.mixer; } get hasBoundPlayables() { return !!this.mixer; }
@@ -576,19 +598,26 @@ Animator.schema = [{ n: 'controller', t: 'AnimatorController', label: 'Controlle
 registerComponent(Animator, { name: 'Animator', menu: 'Miscellaneous/Animator', single: true });
 export const AnimatorControllerParameterType = { Float: 1, Int: 3, Bool: 4, Trigger: 9 };
 export class RuntimeAnimatorController {}
-export class AnimationClip { constructor(n) { this.name = n; } }
 export const WrapMode = { Once: 1, Loop: 2, PingPong: 4, Default: 0, ClampForever: 8 };
 export class Animation extends AnimBase {
-  constructor() { super(); this.clip = ''; this.playAutomatically = true; this.wrapMode = 'Loop'; }
-  onSetup() { if (this.gameObject.$engine.playing && this.playAutomatically && this.clip) this.Play(this.clip); }
-  Play(name) { return this.playAction(name || this.clip, 0, this.wrapMode !== 'Once'); }
-  CrossFade(name, t = 0.3) { this.playAction(name, t, this.wrapMode !== 'Once'); }
-  Stop() { if (this.mixer) this.mixer.stopAllAction(); this.current = null; }
-  IsPlaying(name) { return !!this.current && this.current.isRunning() && (!name || this.currentName === name); }
-  get isPlaying() { return !!this.current && this.current.isRunning(); }
-  update(dt) { this.tick(dt); }
+  constructor() { super(); this.clip = ''; this.animClip = null; this.clips = []; this.playAutomatically = true; this.wrapMode = 'Loop'; this.play = null; }
+  onSetup() { if (this.gameObject.$engine.playing && this.playAutomatically && (this.clip || this.animClip)) this.Play(); }
+  clipAsset(name) { const all = [this.animClip, ...(this.clips || [])].filter(c => c && c.isClipAsset); return name ? all.find(c => c.name === name) || null : all[0] || null; }
+  Play(name) {
+    if (name && typeof name === 'object' && name.isClipAsset) name = name.name;
+    const asset = this.clipAsset(name);
+    if (asset) { if (this.mixer) this.mixer.stopAllAction(); this.current = null; this.play = new ClipPlayback(asset, 1, this.wrapMode === 'Once' ? false : this.wrapMode === 'Loop' ? true : asset.loop); this.currentName = asset.name; applyValues(this.gameObject, this.play.sample()); return true; }
+    this.play = null; return this.playAction(name || this.clip, 0, this.wrapMode !== 'Once');
+  }
+  CrossFade(name, t = 0.3) { if (this.clipAsset(name)) { this.Play(name); return; } this.playAction(name, t, this.wrapMode !== 'Once'); }
+  Stop() { if (this.mixer) this.mixer.stopAllAction(); this.current = null; this.play = null; }
+  IsPlaying(name) { if (this.play) return !this.play.done && (!name || this.currentName === name); return !!this.current && this.current.isRunning() && (!name || this.currentName === name); }
+  get isPlaying() { return this.play ? !this.play.done : !!this.current && this.current.isRunning(); }
+  AddClip(clip, name) { if (clip && clip.isClipAsset) { if (name) clip.name = name; this.clips.push(clip); } }
+  GetClip(name) { return this.clipAsset(name); }
+  update(dt) { if (this.play) { this.play.advance(dt * (this.speed ?? 1), this.gameObject); applyValues(this.gameObject, this.play.sample()); } this.tick(dt); }
 }
-Animation.schema = [{ n: 'clip', t: 'clip', label: 'Animation' }, { n: 'playAutomatically', t: 'bool', label: 'Play Automatically' }, { n: 'wrapMode', t: 'enum', o: ['Loop', 'Once'], label: 'Wrap Mode' }];
+Animation.schema = [{ n: 'animClip', t: 'AnimationClip', label: 'Animation' }, { n: 'clips', t: 'AnimationClip[]', label: 'Animations' }, { n: 'clip', t: 'clip', label: 'Model Clip' }, { n: 'playAutomatically', t: 'bool', label: 'Play Automatically' }, { n: 'wrapMode', t: 'enum', o: ['Default', 'Loop', 'Once'], label: 'Wrap Mode' }];
 registerComponent(Animation, { name: 'Animation', menu: 'Miscellaneous/Animation', single: true });
 
 /* ------------------------------------------------------------------ NavMeshAgent (simplified steering) */

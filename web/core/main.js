@@ -7,6 +7,7 @@ import { Project, listProjects, createProject, ROOT } from './project.js';
 import { templates } from './templates.js';
 import { Engine, modelGOData, DEFAULT_LIGHTING } from '../engine/engine.js';
 import { Input, Time, GameObject, ComponentTypes, PlayerPrefs, Application, Debug, MonoBehaviour } from '../engine/core.js';
+import { readValue, applyValues } from '../engine/anim.js';
 import * as Assets from '../engine/assets.js';
 import { Vector3, Vector2, Color } from '../engine/math.js';
 import { nicify } from '../engine/csharp.js';
@@ -15,6 +16,10 @@ import { inspectorForm, settingsForm, lightingForm, fileIcon } from './forms.js'
 import { makeBundle } from './bundle.js';
 import { createMobileControls } from '../engine/controls.js';
 import { resetUIPointers } from '../engine/ui.js';
+import { setAudioMix } from '../engine/components.js';
+import { UIEdit } from './uiedit.js';
+import { AnimEditor } from './animedit.js';
+import { compKey } from './forms.js';
 
 const SCRIPT_TEMPLATE = (n) => `using System.Collections;
 using System.Collections.Generic;
@@ -42,15 +47,18 @@ const PRIMS = ['Cube', 'Sphere', 'Capsule', 'Cylinder', 'Plane', 'Quad'];
 class EditorCore {
   constructor() {
     let saved = {}; try { saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); } catch {}
-    this.prefs = Object.assign({ cameraPreview: true, maximizeOnPlay: false, stats: false, aspect: 'free', grid: true, gizmos: true }, saved);
-    this.mode = 'scene'; this.tool = 'move'; this.selected = null; this.selectedAsset = null; this.dirty = false;
+    this.prefs = Object.assign({ cameraPreview: true, maximizeOnPlay: false, stats: false, aspect: 'free', grid: true, gizmos: true, drawMode: 'shaded', sceneLighting: true, sceneFx: true,
+      pivotMode: 'pivot', snap: false, snapInc: { move: 0.25, rotate: 15, scale: 0.1 }, gridAxis: 'Y', selOutline: true, selWire: false, uiHandles: true, muteAudio: false, iconSize: 1, sceneFov: 60 }, saved);
+    this.mode = 'scene'; this.tool = 'move'; this.selected = null; this.selection = []; this.selectedAsset = null; this.dirty = false; this.multiSelect = false; this.layerMask = -1;
+    this.anim = new AnimEditor(this); this.profiling = false;
     this.undoStack = []; this.redoStack = []; this.compileErrors = []; this.gameAspect = 16 / 9;
-    this.consoleOpts = { clearOnPlay: true, errorPause: false }; this.logBuf = []; this.assetCache = new Map();
+    this.consoleOpts = { clearOnPlay: true, clearOnBuild: false, clearOnRecompile: false, errorPause: false }; this.logBuf = []; this.assetCache = new Map();
     this.view = document.getElementById('view');
     this.canvas = document.getElementById('c'); this.overlay = document.getElementById('overlay');
     this.noCam = document.getElementById('nocam'); this.statsEl = document.getElementById('stats');
     this.inspector = inspectorForm(this); this.settingsF = settingsForm(this); this.lightingF = lightingForm(this);
     this.forms = { inspector: this.inspector, settings: this.settingsF, lighting: this.lightingF };
+    window.addEventListener('keydown', (e) => this.onKey(e));
     const g = window.gravity = window.gravity || {};
     g.call = (id, cmd, args) => this.dispatch(id, cmd, args || {});
     g.core = this;
@@ -81,45 +89,75 @@ class EditorCore {
   get commands() {
     if (this._cmds) return this._cmds;
     const sel = (a) => a.sid ? this.engine.resolveRef(a.sid) : this.selected;
+    const sels = (a) => a.sid ? [this.engine.resolveRef(a.sid)].filter(Boolean) : this.selection.filter(g => !g.$destroyed);
     return this._cmds = {
       ping: () => 'pong',
       listProjects: () => listProjects(),
       open: (a) => this.openProject(a.name, a.template, a.orientation),
       close: () => this.closeProject(),
       // selection & views
-      select: (a) => { const go = a.sid ? this.engine.resolveRef(a.sid) : null; this.select(go || null); },
+      select: (a) => {
+        if (a.sids) { this.setSelection(a.sids.map(s => this.engine.resolveRef(s)).filter(Boolean)); return; }
+        const go = a.sid ? this.engine.resolveRef(a.sid) : null;
+        if (a.toggle && go) this.toggleSelect(go); else if (a.add && go) this.setSelection([...this.selection.filter(g => g !== go), go]); else this.select(go || null);
+      },
+      selectAll: () => this.setSelection([...this.engine.allObjects()].filter(g => !g.$editorOnly && !g.$template)),
+      deselectAll: () => this.select(null),
+      selectChildren: () => { const out = []; for (const g of this.selection) this.engine.walk(g, x => { if (!out.includes(x)) out.push(x); }); this.setSelection(out); },
+      selectPrefabRoot: () => { const out = this.selection.map(g => this.sceneView.prefabRoot(g) || g); this.setSelection([...new Set(out)]); },
+      invertSelection: () => { const cur = new Set(this.selection); this.setSelection([...this.engine.allObjects()].filter(g => !g.$editorOnly && !g.$template && !cur.has(g))); },
+      setMulti: (a) => { this.multiSelect = !!a.on; this.pushState(); },
       selectAsset: (a) => { const f = this.project.files.get(a.path); if (f) this.selectAsset(f); else this.select(null); },
-      setTool: (a) => this.setTool(a.tool), setSpace: (a) => { this.sceneView.setSpace(a.space); this.pushState(); },
+      setTool: (a) => this.setTool(a.tool), setSpace: (a) => { this.sceneView.setSpace(a.space); this.prefs.space = a.space; this.savePrefs(); this.pushState(); },
       setMode: (a) => this.setMode(a.mode), set2D: (a) => { this.sceneView.set2D(!!a.on); this.pushState(); this.requestRender(); },
-      setPref: (a) => { this.prefs[a.key] = a.value; this.savePrefs(); this.applyViewPrefs(); this.pushState(); this.requestRender(); },
-      frame: (a) => { const go = sel(a); if (go) { this.setMode('scene'); this.sceneView.frame(go); } },
+      setPref: (a) => { if (a.key === 'snapInc') this.prefs.snapInc = Object.assign({}, this.prefs.snapInc, a.value); else this.prefs[a.key] = a.value; this.savePrefs(); this.applyViewPrefs(); this.pushState(); this.requestRender(); },
+      frame: (a) => { const go = a.sid ? this.engine.resolveRef(a.sid) : null; if (go || this.selection.length) { this.setMode('scene'); this.sceneView.frame(go); } },
       viewport: (a) => { this.viewInsets = a; this.requestRender(); },
+      // scene visibility & picking (Hierarchy eye / hand), layer visibility
+      toggleHidden: (a) => { const sv = this.sceneView; const ids = a.sid ? [a.sid] : this.selection.map(g => g.$sid); const hide = !ids.every(i => sv.hidden.has(i)); for (const i of ids) hide ? sv.hidden.add(i) : sv.hidden.delete(i); this.afterVisibility(); },
+      togglePickable: (a) => { const sv = this.sceneView; const ids = a.sid ? [a.sid] : this.selection.map(g => g.$sid); const off = !ids.every(i => sv.unpickable.has(i)); for (const i of ids) off ? sv.unpickable.add(i) : sv.unpickable.delete(i); this.afterVisibility(); },
+      showAll: () => { this.sceneView.hidden.clear(); this.afterVisibility(); },
+      isolate: () => { const keep = new Set(); for (const g of this.selection) { for (let t = g.transform; t; t = t.parent) keep.add(t.gameObject); this.engine.walk(g, x => keep.add(x)); } const sv = this.sceneView; sv.hidden.clear(); for (const g of this.engine.allObjects()) if (!keep.has(g) && (!g.transform.parent || keep.has(g.transform.parent.gameObject))) sv.hidden.add(g.$sid); this.afterVisibility(); },
+      setLayerMask: (a) => { this.layerMask = a.mask | 0; if (a.mask === -1) this.layerMask = -1; this.pushState(); this.requestRender(); },
       // play
       play: () => this.play(), stop: () => this.stop(), pause: (a) => this.setPaused(a.on === undefined ? !this.engine.paused : !!a.on),
       step: () => { if (this.engine.playing) { this.setPaused(true); this.engine.stepOnce = true; } },
       // edit
       undo: () => this.undo(), redo: () => this.redo(), save: () => this.saveScene(), saveAs: () => this.saveSceneAs(),
+      undoHistory: () => ({ undo: this.undoStack.map(u => u.label), redo: this.redoStack.map(u => u.label) }),
+      undoTo: async (a) => { let n = a.steps | 0; while (n < 0 && this.undoStack.length) { this.undo(true); n++; } while (n > 0 && this.redoStack.length) { this.redo(true); n--; } },
       newScene: () => this.newScene(), openScene: (a) => this.openScene(a.path), openSceneDialog: () => this.openSceneDialog(),
       create: (a) => this.createGO(a.kind, a.parent ? this.engine.resolveRef(a.parent) : null),
       duplicate: (a) => { if (a.sid) this.select(this.engine.resolveRef(a.sid)); this.duplicate(); },
       delete: (a) => { if (a.sid) this.select(this.engine.resolveRef(a.sid)); this.deleteSelected(); },
       copy: (a) => { if (a.sid) this.select(this.engine.resolveRef(a.sid)); this.copySelected(); },
+      cut: (a) => { if (a.sid) this.select(this.engine.resolveRef(a.sid)); this.copySelected(); this.deleteSelected('Cut'); },
       paste: (a) => this.paste(a.parent ? this.engine.resolveRef(a.parent) : null),
       rename: (a) => { const go = sel(a); if (!go) return; this.recordUndo('Rename'); go.name = String(a.name); this.markDirty(); this.refreshAll(); },
-      setActive: (a) => { const go = sel(a); if (!go) return; this.recordUndo('Active'); go.SetActive(!!a.on); this.markDirty(); this.refreshAll(); },
-      reparent: (a) => this.reparent(a.sid, a.target, a.zone),
-      unparent: (a) => { const go = sel(a); if (!go) return; this.recordUndo('Unparent'); go.transform.SetParent(null, true); this.markDirty(); this.refreshAll(); },
+      setActive: (a) => { const list = sels(a); if (!list.length) return; this.recordUndo('Active'); const on = a.on === undefined ? !list[0].activeSelf : !!a.on; for (const g of list) g.SetActive(on); this.markDirty(); this.refreshAll(); },
+      reparent: (a) => this.reparent(a.sid, a.target, a.zone, a.sids),
+      unparent: (a) => { const list = sels(a); if (!list.length) return; this.recordUndo('Clear Parent'); for (const g of list) g.transform.SetParent(null, true); this.markDirty(); this.refreshAll(); },
       moveSibling: (a) => { const go = sel(a); if (!go) return; this.recordUndo('Reorder'); go.transform.SetSiblingIndex(Math.max(0, go.transform.GetSiblingIndex() + a.delta)); this.markDirty(); this.refreshAll(); },
-      alignWithView: (a) => { const go = sel(a); if (!go) return; this.recordUndo('Align'); this.sceneView.alignWithView(go); this.markDirty(); this.refreshInspector(); },
-      moveToView: (a) => { const go = sel(a); if (!go) return; this.recordUndo('Move'); const p = this.sceneView.pivot; go.transform.position = new Vector3(p.x, p.y, -p.z); this.markDirty(); this.refreshInspector(); },
-      createPrefab: (a) => { const go = sel(a); if (go) return this.createPrefab(go); },
-      prefab: async (a) => { const go = sel(a); if (!go) return; if (a.op === 'open') await this.openPrefab(go.$prefabGuid); else if (a.op === 'apply') await this.applyPrefab(go); else if (a.op === 'revert') await this.revertPrefab(go); else if (a.op === 'unpack') { this.recordUndo('Unpack'); go.$prefabGuid = null; this.markDirty(); this.refreshAll(); } },
+      setSibling: (a) => { const list = sels(a); if (!list.length) return; this.recordUndo('Reorder'); for (const g of list) { if (a.where === 'first') g.transform.SetAsFirstSibling(); else g.transform.SetAsLastSibling(); } this.markDirty(); this.refreshAll(); },
+      createEmptyParent: () => this.createEmptyParent(),
+      centerOnChildren: () => this.centerOnChildren(),
+      makeParent: () => { const list = this.selection.filter(g => !g.$destroyed); if (list.length < 2) return; const parent = list[0]; this.recordUndo('Make Parent'); for (const g of list.slice(1)) if (!parent.transform.IsChildOf(g.transform)) g.transform.SetParent(parent.transform, true); this.markDirty(); this.refreshAll(); },
+      alignWithView: (a) => { const list = sels(a); if (!list.length) return; this.recordUndo('Align'); for (const g of list) this.sceneView.alignWithView(g); this.markDirty(); this.refreshInspector(); this.requestRender(); },
+      alignViewToSelected: (a) => { const go = sel(a); if (go) { this.setMode('scene'); this.sceneView.alignViewToSelected(go); } },
+      moveToView: (a) => { const list = sels(a); if (!list.length) return; this.recordUndo('Move'); const p = this.sceneView.pivot; for (const g of list) g.transform.position = new Vector3(p.x, p.y, -p.z); this.markDirty(); this.refreshInspector(); this.requestRender(); },
+      createPrefab: (a) => { const go = sel(a); if (go) return this.createPrefab(go, a.folder); },
+      prefab: async (a) => { const go = sel(a); if (!go) return; if (a.op === 'open') await this.openPrefab(go.$prefabGuid); else if (a.op === 'apply') await this.applyPrefab(go); else if (a.op === 'revert') await this.revertPrefab(go); else if (a.op === 'unpack') { this.recordUndo('Unpack'); go.$prefabGuid = null; this.markDirty(); this.refreshAll(); } else if (a.op === 'select') this.selectAssetByGuid(go.$prefabGuid); },
       savePrefab: () => this.savePrefab(), closePrefab: () => this.closePrefab(),
       // forms (inspector, settings, lighting)
       form: (a) => { const f = this.forms[a.form]; if (!f) return null; if (a.page) f.page = a.page; f.push(true); return null; },
       formAction: (a) => { const f = this.forms[a.form]; return f ? f.action(a.id, a.op, a.value) : null; },
       addComponentList: () => this.addComponentList(),
       addComponent: (a) => this.addComponent(a.value),
+      // drag & drop
+      dropOnScene: (a) => this.dropOnScene(a),
+      dropOnHierarchy: (a) => this.dropOnHierarchy(a),
+      dropOnProject: (a) => this.dropOnProject(a),
+      dropOnInspector: (a) => this.dropOnInspector(a),
       // project / assets
       files: () => { this.pushFiles(); },
       createAsset: (a) => this.createAsset(a.kind, a.folder || 'Assets', a.name),
@@ -128,12 +166,14 @@ class EditorCore {
       duplicateAsset: async (a) => { await this.project.duplicate(a.path); await this.afterAssetsChanged(); },
       moveAsset: (a) => this.moveAsset(a.path, a.folder),
       openAsset: (a) => this.openAsset(a.path),
-      instantiateAsset: (a) => { const f = this.project.files.get(a.path); if (f) return this.instantiateAsset(f); },
+      instantiateAsset: (a) => { const f = this.project.files.get(a.path); if (f) return this.instantiateAsset(f, a.parent ? this.engine.resolveRef(a.parent) : null); },
       createSprite: (a) => { const f = this.project.files.get(a.path); if (f) return this.createSpriteFromTexture(f); },
       materialFromTexture: (a) => { const f = this.project.files.get(a.path); if (f) return this.createMaterial(a.path.replace(/\/[^/]+$/, ''), f); },
       addSceneToBuild: (a) => this.addSceneToBuild(a.path),
       imported: async (a) => { for (const name of a.names || []) await this.project.register(`${a.folder}/${name}`); await this.afterAssetsChanged((a.names || []).some(n => n.endsWith('.cs'))); toast(`Imported ${(a.names || []).length} file(s)`, 'ok'); },
       refreshAssets: () => this.refreshAssets(), recompile: () => this.recompile(true),
+      reimport: async (a) => { const f = this.project.files.get(a.path); if (f) { await this.reimport(f); toast('Reimported ' + f.path.split('/').pop()); } },
+      reimportAll: async () => { await this.project.scan(); this.engine.assets.setEntries(this.project.assetEntries()); for (const e of this.engine.assets.byGuid.values()) this.engine.assets.invalidate(e.guid); const data = this.engine.serializeScene(); await this.engine.assets.preloadDeep(data); this.engine.buildSceneNow(data, { ...this.engine.sceneInfo }); await this.recompile(true); this.refreshAll(); toast('Reimported all assets'); },
       scriptSaved: async (a) => { this.assetCache.delete('text:' + a.path); const ok = await this.recompile(true); return { ok, errors: this.compileErrors.filter(e => e.file === a.path) }; },
       createScript: async (a) => { const f = await this.createScript(a.folder || 'Assets/Scripts', a.name); return f ? f.path : null; },
       completions: () => ({ api: this.apiNames(), classes: Object.keys(this.engine.scriptClasses || {}) }),
@@ -142,16 +182,45 @@ class EditorCore {
       setSettings: async (a) => { Object.assign(this.project.settings, a.settings || {}); await this.project.saveSettings(); Object.assign(this.engine.settings, this.project.settings); this.pushState(); return this.project.settings; },
       sceneList: () => this.project.ofType('Scene').map(f => f.path),
       // build
-      bundle: () => this.bundle(),
+      bundle: () => { if (this.consoleOpts.clearOnBuild) this.clearConsole(false); return this.bundle(); },
       // console
       clearConsole: () => this.clearConsole(false), consoleOpts: (a) => { Object.assign(this.consoleOpts, a); },
-      // animator controller json
+      // animation window, animator controller json
+      anim: (a) => this.anim.op(a || {}),
       readText: (a) => this.project.readText(a.path),
-      writeAsset: async (a) => { await this.project.writeText(a.path, a.text); const f = this.project.files.get(a.path); if (f) this.engine.assets.invalidate(f.guid); },
+      writeAsset: async (a) => { await this.project.writeText(a.path, a.text); const f = this.project.files.get(a.path); if (f) { this.engine.assets.invalidate(f.guid); await this.engine.assets.load(f.guid); this.relinkAsset(f.guid); } },
       modelClips: async () => { const out = []; for (const f of this.project.ofType('Model')) { const m = await this.engine.assets.load(f.guid); if (m) for (const c of m.clips) out.push(c.name); } return [...new Set(out)]; },
+      animClips: () => this.project.ofType('AnimationClip').map(f => ({ guid: f.guid, name: f.path.split('/').pop().replace(/\.anim$/, ''), path: f.path })),
+      clearPlayerPrefs: () => { PlayerPrefs.DeleteAll(); toast('Deleted all PlayerPrefs'); },
+      // profiler
+      profiler: (a) => { this.profiling = !!a.on; this.prof = { frames: 0, cpu: 0, render: 0, physics: 0, t: performance.now() }; return null; },
       appPause: (a) => this.onAppPause(!!a.paused),
       buildDone: (a) => this.buildDone(a),
     };
+  }
+  // Unity's shortcuts for a hardware keyboard (Samsung DeX, Bluetooth keyboards) while the view has focus
+  onKey(e) {
+    if (!this.project || e.repeat) return;
+    const k = (e.key || '').toLowerCase(); const ctrl = e.ctrlKey || e.metaKey; const c = this.commands;
+    if (this.engine.playing) { if (ctrl && k === 'p') { e.preventDefault(); if (e.shiftKey) c.pause({}); else this.stop(); } return; }
+    if (ctrl) {
+      const map = { z: () => (e.shiftKey ? this.redo() : this.undo()), y: () => this.redo(), d: () => this.duplicate(), s: () => (e.shiftKey ? this.saveSceneAs() : this.saveScene()), c: () => this.copySelected(),
+        v: () => this.paste(null), x: () => { this.copySelected(); this.deleteSelected('Cut'); }, a: () => c.selectAll(), p: () => this.play(), n: () => (e.shiftKey ? this.createGO('Empty', null) : this.newScene()), i: () => c.invertSelection() };
+      if (map[k]) { e.preventDefault(); map[k](); }
+      return;
+    }
+    const tools = { q: 'hand', w: 'move', e: 'rotate', r: 'scale', t: 'rect', y: 'transform' };
+    if (tools[k]) { this.setTool(tools[k]); return; }
+    if (k === 'f') { if (this.selection.length) { this.setMode('scene'); this.sceneView.frame(null); } return; }
+    if (k === 'delete' || k === 'backspace') { this.deleteSelected(); return; }
+    if (e.shiftKey && k === 'd') { this.select(null); return; }
+    if (e.shiftKey && k === 'c') { c.selectChildren(); return; }
+  }
+  afterVisibility() { this.pushHier(); this.sceneView.rebuildSelection(); this.pushState(); this.requestRender(); }
+  // after an asset is reloaded, point the scene's references (e.g. Animator controllers) at the new object
+  relinkAsset(guid) {
+    const o = this.engine.assets.getLoaded(guid); if (!o) return;
+    for (const go of this.engine.allObjects()) for (const c of go.components) for (const k of Object.keys(c)) { const v = c[k]; if (v && typeof v === 'object' && v.$guid === guid && v !== o) c[k] = o; }
   }
 
   /* ================================================================ project */
@@ -176,7 +245,8 @@ class EditorCore {
     eng.on('log', (l) => this.log(l));
     eng.on('changed', (k) => { if (k === 'hierarchy' || k === 'active' || k === 'scene') this.hierDirty = true; });
     eng.on('quit', () => { if (eng.playing) this.stop(); });
-    if (!this.sceneView) this.sceneView = new SceneView(this, this.view);
+    if (!this.sceneView) { this.sceneView = new SceneView(this, this.view); this.uiEdit = new UIEdit(this); if (this.prefs.space) this.sceneView.setSpace(this.prefs.space); }
+    this.sceneView.hidden.clear(); this.sceneView.unpickable.clear(); this.anim.reset();
     this.applyViewPrefs();
     this.clearConsole(true);
     await this.recompile(false);
@@ -192,11 +262,18 @@ class EditorCore {
     if (this.engine && this.engine.playing) this.stop();
     if (this.prefabMode) await this.closePrefab(true);
     if (!(await this.confirmSave())) return false;
+    this.anim.reset();
     if (this.engine) this.engine.clearScene();
-    this.project = null; this.selected = null; this.selectedAsset = null;
+    this.project = null; this.selected = null; this.selection = []; this.selectedAsset = null;
     return true;
   }
-  applyViewPrefs() { const sv = this.sceneView; if (!sv) return; sv.grid.visible = this.prefs.grid !== false; sv.gizmoGroup.visible = sv.icons.visible = this.prefs.gizmos !== false; }
+  applyViewPrefs() {
+    const sv = this.sceneView; if (!sv) return;
+    sv.applyGrid(); sv.gizmoGroup.visible = sv.icons.visible = this.prefs.gizmos !== false;
+    sv.updateCamera(false); sv.rebuildSelection(); sv.rebuildIcons();
+    if (this.engine) { this.engine.editorMute = !!this.prefs.muteAudio; setAudioMix(this.engine.editorMute, this.project ? (this.project.settings.globalVolume ?? 1) : 1); }
+    this.requestRender();
+  }
 
   /* ================================================================ main loop */
   layoutCanvas() {
@@ -210,19 +287,31 @@ class EditorCore {
     this.gameAspect = this.mode === 'game' ? w / Math.max(1, hh) : (this.prefs.aspect && this.prefs.aspect !== 'free' ? (([a, b]) => a / b)(this.prefs.aspect.split(':').map(Number)) : W / Math.max(1, H));
     return { w, h: hh };
   }
+  // anything that needs a new frame every display refresh (otherwise the editor renders on demand)
+  get continuous() {
+    const eng = this.engine; if (eng.playing || this.anim.playing || (this.sceneView && this.sceneView.dragging)) return true;
+    for (const g of this.selection) for (const c of g.components) if (c.$editorSim) return true;
+    return false;
+  }
   loop(now) {
     requestAnimationFrame((t) => this.loop(t));
     if (document.hidden || !this.engine || !this.project || !this.sceneView) { this.last = now; return; }
     const eng = this.engine; const dt = Math.min(0.1, (now - this.last) / 1000);
     const uiTick = !this.lastUi || now - this.lastUi > 200;
-    if (eng.playing || dt >= 1 / 40 || this.forceRender) {
-      this.last = now; this.forceRender = false;
+    const idle = now - (this.lastRender || 0) > 500; // low-rate refresh for async loads (textures, fonts)
+    if (this.continuous || this.forceRender || idle) {
+      this.last = now; this.lastRender = now; this.forceRender = false;
       try {
+        const t0 = performance.now(); eng.profPhysics = 0;
+        if (this.anim.playing) this.anim.tick(dt);
         eng.frame(dt);
+        const t1 = performance.now();
         const { w, h } = this.layoutCanvas();
         if (this.mode === 'scene') { this.sceneView.render(); this.noCam.hidden = true; }
         else { eng.resize(w, h); const ok = eng.renderGame(); this.noCam.hidden = ok; if (!eng.playing) for (const c of eng.findComponents('Canvas')) c.editorUpdate && c.editorUpdate(); }
         eng.endOfFrame();
+        if (this.uiEdit) this.uiEdit.update();
+        if (this.profiling) { const P = this.prof; const t2 = performance.now(); P.frames++; P.cpu += t2 - t0; P.render += t2 - t1; P.physics += eng.profPhysics || 0; P.dt = (P.dt || 0) + dt; }
         this.loopErr = false;
       } catch (e) { console.error(e); if (!this.loopErr) { this.loopErr = true; this.log({ type: 'error', msg: 'Render error: ' + e.message, stack: e.stack }); } }
       if (this.prefs.stats && this.mode === 'game') { const info = eng.renderer.info; this.statsEl.hidden = false; this.statsEl.textContent = `Statistics\nFPS: ${(1 / Math.max(dt, 1e-3)).toFixed(0)} (${(dt * 1000).toFixed(1)} ms)\nBatches: ${info.render.calls}\nTris: ${info.render.triangles}\nGameObjects: ${eng.gos.size}\nScreen: ${eng.U.Screen.width}x${eng.U.Screen.height}`; } else this.statsEl.hidden = true;
@@ -231,7 +320,15 @@ class EditorCore {
       this.lastUi = now; this.flushLogs();
       if (this.hierDirty) { this.hierDirty = false; this.pushHier(); }
       if (eng.playing && this.selected) this.inspector.push();
+      if (this.profiling && now - this.prof.t > 330) this.pushProfile(now);
     }
+  }
+  pushProfile(now) {
+    const P = this.prof; const eng = this.engine; const n = Math.max(1, P.frames); const info = eng.renderer.info;
+    const mem = performance.memory ? performance.memory.usedJSHeapSize / 1048576 : 0;
+    this.post({ t: 'prof', fps: P.dt > 0 ? P.frames / P.dt : 0, cpu: P.cpu / n, render: P.render / n, physics: P.physics / n, scripts: Math.max(0, (P.cpu - P.render - P.physics) / n),
+      calls: info.render.calls, tris: info.render.triangles, geometries: info.memory.geometries, textures: info.memory.textures, gos: eng.gos.size, heap: mem, playing: !!eng.playing });
+    this.prof = { frames: 0, cpu: 0, render: 0, physics: 0, t: now };
   }
   requestRender() { this.forceRender = true; }
 
@@ -244,12 +341,14 @@ class EditorCore {
       this.post({ t: 'state', project: this.project.name, playing: !!eng.playing, paused: !!eng.paused, mode: this.mode, tool: this.tool, space: this.sceneView ? this.sceneView.space : 'local', is2D: !!(this.sceneView && this.sceneView.mode2D),
         dirty: this.dirty, scene: eng.sceneInfo.name || 'Untitled', scenePath: eng.sceneInfo.path || null, prefab: this.prefabMode ? this.prefabMode.name : null,
         undo: u ? u.label : null, redo: r ? r.label : null, errors: this.compileErrors.length, prefs: this.prefs, hasClipboard: !!this.clipboardGO,
-        selected: this.selected ? this.selected.$sid : null, settings: { productName: this.project.settings.productName, packageName: this.project.settings.packageName, version: this.project.settings.version, versionCode: this.project.settings.versionCode, orientation: this.project.settings.orientation, scenes: this.project.settings.scenes || [], icon: this.project.settings.icon || null } });
+        selected: this.selected ? this.selected.$sid : null, selCount: this.selection.length, multi: this.multiSelect, layerMask: this.layerMask, hidden: this.sceneView ? this.sceneView.hiddenCount() : 0,
+        layers: (this.project.settings.layers || []).map((l, i) => (l ? [i, l] : null)).filter(Boolean), settings: { productName: this.project.settings.productName, packageName: this.project.settings.packageName, version: this.project.settings.version, versionCode: this.project.settings.versionCode, orientation: this.project.settings.orientation, scenes: this.project.settings.scenes || [], icon: this.project.settings.icon || null } });
     });
   }
   pushHier() {
     const eng = this.engine; if (!eng) return;
-    const node = (go) => ({ i: go.$sid, n: go.name, a: go.activeInHierarchy, s: go.activeSelf, p: !!go.$prefabGuid, c: go.transform._children.filter(t => !t.gameObject.$editorOnly).map(t => node(t.gameObject)) });
+    const sv = this.sceneView;
+    const node = (go) => ({ i: go.$sid, n: go.name, a: go.activeInHierarchy, s: go.activeSelf, p: !!go.$prefabGuid, h: !!(sv && sv.hidden.has(go.$sid)), u: !!(sv && sv.unpickable.has(go.$sid)), c: go.transform._children.filter(t => !t.gameObject.$editorOnly).map(t => node(t.gameObject)) });
     this.post({ t: 'hier', title: this.prefabMode ? this.prefabMode.name : (eng.sceneInfo.name || 'Untitled'), prefab: !!this.prefabMode, dirty: this.dirty, nodes: eng.roots.filter(g => !g.$editorOnly).map(node) });
   }
   pushHierSoon() { this.hierDirty = true; }
@@ -271,18 +370,26 @@ class EditorCore {
     this.mode = m === 'game' ? 'game' : 'scene';
     this.overlay.style.display = this.mode === 'game' ? '' : 'none';
     if (this.sceneView) { this.sceneView.axisCanvas.style.display = this.mode === 'scene' ? '' : 'none'; this.sceneView.syncGizmo(); }
+    if (this.uiEdit) this.uiEdit.update();
     this.layoutCanvas(); this.requestRender(); this.pushState();
   }
   setTool(t) { this.tool = t; if (this.sceneView) this.sceneView.setTool(t); this.pushState(); }
 
   /* ================================================================ selection */
-  select(go) {
-    if (go && go.$destroyed) go = null;
-    this.selected = go; this.selectedAsset = null;
-    this.inspector.push(); this.post({ t: 'sel', sid: go ? go.$sid : null, path: null });
+  select(go) { this.setSelection(go && !go.$destroyed ? [go] : []); }
+  toggleSelect(go) { if (!go) return; const has = this.selection.includes(go); this.setSelection(has ? this.selection.filter(g => g !== go) : [...this.selection, go], has ? null : go); }
+  // the selection is a list; the active object (shown in the Inspector) is the last one picked
+  setSelection(list, active) {
+    list = [...new Set(list.filter(g => g && !g.$destroyed))];
+    this.selection = list; this.selected = active && list.includes(active) ? active : (list[list.length - 1] || null); this.selectedAsset = null;
+    // particle systems simulate in the Scene view while selected, like Unity
+    for (const p of this.engine.findComponents('ParticleSystem')) { const on = list.some(g => p.gameObject === g || p.gameObject.transform.IsChildOf(g.transform)); p.$editorSim = on && !this.engine.playing; }
+    this.inspector.push(); this.postSel();
     if (this.sceneView) this.sceneView.rebuildSelection(); this.requestRender(); this.pushState();
+    this.anim.onSelection();
   }
-  selectAsset(f) { this.selected = null; this.selectedAsset = f; if (this.sceneView) this.sceneView.rebuildSelection(); this.inspector.push(); this.post({ t: 'sel', sid: null, path: f.path }); this.pushState(); }
+  postSel() { this.post({ t: 'sel', sid: this.selected ? this.selected.$sid : null, sids: this.selection.map(g => g.$sid), path: this.selectedAsset ? this.selectedAsset.path : null }); }
+  selectAsset(f) { this.selected = null; this.selection = []; this.selectedAsset = f; if (this.sceneView) this.sceneView.rebuildSelection(); this.inspector.push(); this.postSel(); this.pushState(); }
   selectAssetByGuid(g) { const f = this.project.byGuid(g); if (!f) return; this.selectAsset(f); this.post({ t: 'reveal', path: f.path }); }
   refreshInspector() { this.inspector.push(); }
   liveInspector() { const now = performance.now(); if (now - (this.lastLive || 0) > 80) { this.lastLive = now; this.inspector.push(); } }
@@ -294,13 +401,19 @@ class EditorCore {
     if (this.engine.playing) return;
     const now = Date.now(); if (this.lastUndo && this.lastUndo.label === label && now - this.lastUndo.t < 600) { this.lastUndo.t = now; return; }
     this.lastUndo = { label, t: now };
-    this.undoStack.push({ label, data: JSON.stringify(this.engine.serializeScene()), sel: this.selected && this.selected.$sid });
+    this.undoStack.push(this.snap(label));
     if (this.undoStack.length > 60) this.undoStack.shift(); this.redoStack = [];
     this.pushState();
   }
-  restoreSnapshot(s) { const info = { ...this.engine.sceneInfo }; this.engine.buildSceneNow(JSON.parse(s.data), info); this.selected = s.sel ? this.engine.resolveRef(s.sel) : null; this.markDirty(); this.refreshAll(); this.post({ t: 'sel', sid: this.selected ? this.selected.$sid : null, path: null }); }
-  undo() { if (this.engine.playing || !this.undoStack.length) return; const s = this.undoStack.pop(); this.redoStack.push({ label: s.label, data: JSON.stringify(this.engine.serializeScene()), sel: this.selected && this.selected.$sid }); this.lastUndo = null; this.restoreSnapshot(s); toast('Undo ' + s.label); }
-  redo() { if (this.engine.playing || !this.redoStack.length) return; const s = this.redoStack.pop(); this.undoStack.push({ label: s.label, data: JSON.stringify(this.engine.serializeScene()), sel: this.selected && this.selected.$sid }); this.lastUndo = null; this.restoreSnapshot(s); toast('Redo ' + s.label); }
+  restoreSnapshot(s) {
+    if (this.anim.preview) { this.anim.stopPreview(); this.anim.push(); }
+    const info = { ...this.engine.sceneInfo }; this.engine.buildSceneNow(JSON.parse(s.data), info);
+    this.selection = (s.sels || (s.sel ? [s.sel] : [])).map(i => this.engine.resolveRef(i)).filter(Boolean); this.selected = s.sel ? this.engine.resolveRef(s.sel) : this.selection[this.selection.length - 1] || null;
+    this.markDirty(); this.refreshAll(); this.postSel();
+  }
+  snap(label) { return { label, data: JSON.stringify(this.sceneDataForSave()), sel: this.selected && this.selected.$sid, sels: this.selection.map(g => g.$sid) }; }
+  undo(quiet) { if (this.engine.playing || !this.undoStack.length) return; const s = this.undoStack.pop(); this.redoStack.push(this.snap(s.label)); this.lastUndo = null; this.restoreSnapshot(s); if (!quiet) toast('Undo ' + s.label); }
+  redo(quiet) { if (this.engine.playing || !this.redoStack.length) return; const s = this.redoStack.pop(); this.undoStack.push(this.snap(s.label)); this.lastUndo = null; this.restoreSnapshot(s); if (!quiet) toast('Redo ' + s.label); }
 
   /* ================================================================ GameObjects */
   createGO(kind, parent) {
@@ -351,33 +464,65 @@ class EditorCore {
     }
     return null;
   }
+  // root objects of the selection (children of other selected objects are left out)
+  selRoots() { const sel = this.selection.filter(g => !g.$destroyed); return sel.filter(g => !sel.some(o => o !== g && g.transform.IsChildOf(o.transform))); }
   duplicate() {
-    const go = this.selected; if (!go) return; this.recordUndo('Duplicate');
-    const copy = this.engine.instantiate(go, { parent: go.transform.parent, worldStays: true });
-    copy.name = nextName(go.name, this.siblingsNames(go));
-    if (go.$prefabGuid) copy.$prefabGuid = go.$prefabGuid;
-    copy.transform.SetSiblingIndex(go.transform.GetSiblingIndex() + 1);
-    copy.transform.localPosition = go.transform.localPosition; copy.transform.localRotation = go.transform.localRotation; copy.transform.localScale = go.transform.localScale;
-    this.markDirty(); this.select(copy); this.sceneView.rebuildIcons(); this.pushHier();
+    const list = this.selRoots(); if (!list.length) return; this.recordUndo('Duplicate');
+    const copies = [];
+    for (const go of list) {
+      const copy = this.engine.instantiate(go, { parent: go.transform.parent, worldStays: true });
+      copy.name = nextName(go.name, this.siblingsNames(go));
+      if (go.$prefabGuid) copy.$prefabGuid = go.$prefabGuid;
+      copy.transform.SetSiblingIndex(go.transform.GetSiblingIndex() + 1);
+      copy.transform.localPosition = go.transform.localPosition; copy.transform.localRotation = go.transform.localRotation; copy.transform.localScale = go.transform.localScale;
+      copies.push(copy);
+    }
+    this.markDirty(); this.setSelection(copies); this.sceneView.rebuildIcons(); this.pushHier();
   }
   siblingsNames(go) { return (go.transform.parent ? go.transform.parent._children.map(t => t.gameObject) : this.engine.roots).map(g => g.name); }
-  deleteSelected() { const go = this.selected; if (!go) return; this.recordUndo('Delete'); this.engine.destroyNow(go); this.select(null); this.markDirty(); this.sceneView.rebuildIcons(); this.pushHier(); }
-  copySelected() { if (!this.selected) return; const sub = new Set(); this.engine.walk(this.selected, g => sub.add(g)); this.clipboardGO = JSON.stringify(this.engine.serializeGO(this.selected, { mode: 'save', subtree: sub })); toast('Copied ' + this.selected.name); this.pushState(); }
+  deleteSelected(label = 'Delete') { const list = this.selRoots(); if (!list.length) return; this.recordUndo(label); for (const go of list) this.engine.destroyNow(go); this.select(null); this.markDirty(); this.sceneView.rebuildIcons(); this.pushHier(); }
+  copySelected() {
+    const list = this.selRoots(); if (!list.length) return;
+    this.clipboardGO = JSON.stringify(list.map(go => { const sub = new Set(); this.engine.walk(go, g => sub.add(g)); return this.engine.serializeGO(go, { mode: 'save', subtree: sub }); }));
+    toast(list.length > 1 ? `Copied ${list.length} objects` : 'Copied ' + list[0].name); this.pushState();
+  }
   paste(parent) {
     if (!this.clipboardGO) return; this.recordUndo('Paste');
-    const data = JSON.parse(this.clipboardGO); const dctx = this.engine.newDctx({});
-    const go = this.engine.buildGO(data, parent ? parent.transform : null, dctx); this.engine.finishBuild([go], dctx);
-    this.markDirty(); this.select(go); this.pushHier();
+    let data = JSON.parse(this.clipboardGO); if (!Array.isArray(data)) data = [data];
+    const dctx = this.engine.newDctx({}); const gos = data.map(d => this.engine.buildGO(d, parent ? parent.transform : null, dctx)); this.engine.finishBuild(gos, dctx);
+    this.markDirty(); this.setSelection(gos); this.pushHier();
   }
-  reparent(sid, targetSid, zone) {
-    const go = this.engine.resolveRef(sid); if (!go) return;
+  reparent(sid, targetSid, zone, sids) {
+    const list = (sids && sids.length ? sids : [sid]).map(i => this.engine.resolveRef(i)).filter(Boolean); if (!list.length) return;
     const target = targetSid ? this.engine.resolveRef(targetSid) : null;
+    const movers = list.filter(go => !list.some(o => o !== go && go.transform.IsChildOf(o.transform)));
     if (target) {
-      if (target === go || target.transform.IsChildOf(go.transform)) return;
+      if (movers.some(go => target === go || target.transform.IsChildOf(go.transform))) return;
       this.recordUndo('Reparent');
-      if (zone === 'in') go.transform.SetParent(target.transform, true);
-      else { const p = target.transform.parent; go.transform.SetParent(p, true); const idx = target.transform.GetSiblingIndex(); const my = go.transform.GetSiblingIndex(); go.transform.SetSiblingIndex(zone === 'above' ? (my < idx ? idx - 1 : idx) : (my < idx ? idx : idx + 1)); }
-    } else { this.recordUndo('Unparent'); go.transform.SetParent(null, true); go.transform.SetSiblingIndex(this.engine.roots.length); }
+      for (const go of movers) {
+        if (zone === 'in') go.transform.SetParent(target.transform, true);
+        else { const p = target.transform.parent; go.transform.SetParent(p, true); const idx = target.transform.GetSiblingIndex(); const my = go.transform.GetSiblingIndex(); go.transform.SetSiblingIndex(zone === 'above' ? (my < idx ? idx - 1 : idx) : (my < idx ? idx : idx + 1)); }
+      }
+    } else { this.recordUndo('Unparent'); for (const go of movers) { go.transform.SetParent(null, true); go.transform.SetSiblingIndex(this.engine.roots.length); } }
+    this.markDirty(); this.refreshAll();
+  }
+  createEmptyParent() {
+    const list = this.selRoots(); if (!list.length) return; this.recordUndo('Create Empty Parent');
+    const first = list[0]; const p = new GameObject('GameObject'); p.transform.SetParent(first.transform.parent, false); p.transform.SetSiblingIndex(first.transform.GetSiblingIndex());
+    let x = 0, y = 0, z = 0; for (const g of list) { const q = g.transform.position; x += q.x; y += q.y; z += q.z; }
+    if (!first.$rect) p.transform.position = new Vector3(x / list.length, y / list.length, z / list.length);
+    if (first.$rect) { p.AddComponent(T('RectTransform')); p.layer = first.layer; }
+    for (const g of list) g.transform.SetParent(p.transform, true);
+    this.markDirty(); this.select(p); this.refreshAll();
+  }
+  centerOnChildren() {
+    const list = this.selRoots().filter(g => g.transform.childCount > 0); if (!list.length) return; this.recordUndo('Center On Children');
+    for (const g of list) {
+      const kids = g.transform._children; let x = 0, y = 0, z = 0; for (const k of kids) { const p = k.position; x += p.x; y += p.y; z += p.z; }
+      const saved = kids.map(k => ({ k, p: k.position, r: k.rotation }));
+      g.transform.position = new Vector3(x / kids.length, y / kids.length, z / kids.length);
+      for (const s2 of saved) { s2.k.position = s2.p; s2.k.rotation = s2.r; }
+    }
     this.markDirty(); this.refreshAll();
   }
 
@@ -392,15 +537,127 @@ class EditorCore {
     out.push({ name: 'Scripts', items: scripts });
     return out;
   }
-  async addComponent(v) {
-    const go = this.selected; if (!go || !v) return;
-    if (v.startsWith('new:')) { const name = (v.slice(4) || await prompt('New Script', 'NewBehaviourScript', 'Class name')); if (name) await this.createScriptAndAdd(go, name.replace(/\W/g, '')); return; }
+  async addComponent(v, targets) {
+    const list = targets || this.selection.filter(g => !g.$destroyed); if (!list.length || !v) return;
+    if (v.startsWith('new:')) { const name = (v.slice(4) || await prompt('New Script', 'NewBehaviourScript', 'Class name')); if (name) await this.createScriptAndAdd(list[0], name.replace(/\W/g, '')); return; }
     this.recordUndo('Add Component');
     const Tp = v.startsWith('script:') ? this.engine.scriptClasses[v.slice(7)] : ComponentTypes.get(v);
     if (!Tp) { toast('Unknown component ' + v, 'err'); return; }
-    const c = this.engine.addComponent(go, Tp);
-    if (c && (c.constructor.$typeName === 'Light' || c.constructor.$typeName === 'Camera')) this.sceneView.rebuildIcons();
+    let added = 0;
+    for (const go of list) { if (Tp.$single && go.GetComponent(Tp)) continue; const c = this.engine.addComponent(go, Tp); if (c) added++; }
+    if (!added) toast(`Can't add another ${nicify(Tp.$typeName || Tp.name)} to this GameObject`);
+    if (Tp.$typeName === 'Light' || Tp.$typeName === 'Camera' || Tp.$typeName === 'AudioSource' || Tp.$typeName === 'ParticleSystem') this.sceneView.rebuildIcons();
     this.markDirty(); this.inspector.push(); this.sceneView.rebuildSelection();
+  }
+
+  /* ================================================================ inspector edits: record mode and multi-object editing */
+  beginEdit() { this.anim.beginEdit(); }
+  endEdit() { this.anim.endEdit(); }
+  async inspectorEdit(run, op) {
+    const multi = this.selection.length > 1 && this.selected && !this.selectedAsset;
+    const before = multi ? this.captureGO(this.selected) : null;
+    const scrubbing = op === 'scrub' || op === 'scrubStart' || op === 'scrubEnd';
+    if (!scrubbing || op === 'scrubStart') this.beginEdit();
+    let r;
+    try { r = await run(); } finally { if (!scrubbing || op === 'scrubEnd' || op === 'scrub') { this.endEdit(); if (op === 'scrub') this.beginEdit(); } }
+    if (multi && !this.selected.$destroyed) this.replicate(before, this.captureGO(this.selected));
+    return r;
+  }
+  captureGO(go) {
+    const data = (c) => { if (c.constructor.$typeName === 'Transform') { const p = c.localPosition, e = c.localEulerAngles, s2 = c.localScale; return { type: 'Transform', p: [p.x, p.y, p.z], e: [e.x, e.y, e.z], s: [s2.x, s2.y, s2.z] }; } return JSON.parse(JSON.stringify(this.engine.serializeComponent(c, { mode: 'save' }) || {})); };
+    return { active: go.activeSelf, isStatic: !!go.isStatic, tag: go.tag, layer: go.layer, comps: go.components.map(c => ({ c, key: compKey(c), d: data(c) })) };
+  }
+  // copies what changed on the active object to the other selected objects
+  replicate(before, after) {
+    const others = this.selection.filter(g => g !== this.selected && !g.$destroyed); if (!others.length) return;
+    if (before.active !== after.active) for (const g of others) g.SetActive(after.active);
+    if (before.isStatic !== after.isStatic) for (const g of others) g.isStatic = after.isStatic;
+    if (before.tag !== after.tag) for (const g of others) g.tag = after.tag;
+    if (before.layer !== after.layer) for (const g of others) g.layer = after.layer;
+    const nth = (list, c) => list.filter(x => x.key === c.key).indexOf(c);
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const merge = (b, a, cur) => (Array.isArray(a) && Array.isArray(b) && Array.isArray(cur) && a.length === b.length && cur.length === a.length) ? cur.map((x, i) => (same(a[i], b[i]) ? x : a[i])) : a;
+    for (const a of after.comps) {
+      const b = before.comps.find(x => x.c === a.c); if (!b) { // added component
+        for (const g of others) if (!g.components.some(x => compKey(x) === a.key)) { const Tp = a.c.constructor; if (!(Tp.$single && g.GetComponent(Tp))) this.engine.addComponent(g, Tp); }
+        continue;
+      }
+      if (same(a.d, b.d)) continue;
+      const n = nth(after.comps, a);
+      for (const g of others) {
+        const tc = g.components.filter(x => compKey(x) === a.key)[n]; if (!tc) continue;
+        if (a.key === 'Transform') {
+          const t = tc; const lp = t.localPosition, le = t.localEulerAngles, ls = t.localScale;
+          const ax = (arrA, arrB, cur) => [0, 1, 2].map(i => (Math.abs((arrA || [])[i] - (arrB || [])[i]) > 1e-9 ? arrA[i] : cur[i]));
+          if (!same(a.d.p, b.d.p)) { const v = ax(a.d.p, b.d.p, [lp.x, lp.y, lp.z]); t.localPosition = new Vector3(v[0], v[1], v[2]); }
+          if (!same(a.d.e, b.d.e)) { const v = ax(a.d.e, b.d.e, [le.x, le.y, le.z]); t.localEulerAngles = new Vector3(v[0], v[1], v[2]); }
+          if (!same(a.d.s, b.d.s)) { const v = ax(a.d.s, b.d.s, [ls.x, ls.y, ls.z]); t.localScale = new Vector3(v[0], v[1], v[2]); }
+          continue;
+        }
+        const td = JSON.parse(JSON.stringify(this.engine.serializeComponent(tc, { mode: 'save' }) || {}));
+        const patch = { type: td.type };
+        if (a.d.enabled !== b.d.enabled) patch.enabled = a.d.enabled;
+        if (a.d.type === 'Script') { patch.fields = {}; for (const k of Object.keys(a.d.fields || {})) if (!same(a.d.fields[k], (b.d.fields || {})[k])) patch.fields[k] = merge((b.d.fields || {})[k], a.d.fields[k], (td.fields || {})[k]); }
+        else for (const k of Object.keys(a.d)) if (k !== 'type' && k !== 'enabled' && !same(a.d[k], b.d[k])) patch[k] = merge(b.d[k], a.d[k], td[k]);
+        try { this.engine.applyComponentData(tc, patch, this.engine.newDctx({})); } catch (e) { console.warn('multi-edit', e); }
+      }
+    }
+    for (const b of before.comps) if (!after.comps.some(x => x.c === b.c)) { // removed component
+      const n = before.comps.filter(x => x.key === b.key).indexOf(b);
+      for (const g of others) { const tc = g.components.filter(x => compKey(x) === b.key)[n]; if (tc && b.key !== 'Transform') this.engine.destroyNow(tc); }
+    }
+    this.requestRender();
+  }
+
+  /* ================================================================ drag & drop */
+  async dropOnScene(a) {
+    const p = a.payload || {}; const r = this.view.getBoundingClientRect(); const cx = r.left + (+a.x || 0), cy = r.top + (+a.y || 0);
+    if (p.kind === 'go') return; // dragging a GameObject into the view does nothing (like Unity)
+    const f = this.project.files.get(p.path); if (!f) return;
+    if (this.mode !== 'scene') { if (f.type === 'Prefab' || f.type === 'Model') return this.instantiateAsset(f, null); return; }
+    const hit = this.sceneView.dropPoint(cx, cy);
+    switch (f.type) {
+      case 'Prefab': case 'Model': return this.instantiateAsset(f, null, hit.point);
+      case 'Material': if (hit.go) return this.assignMaterial(hit.go, f); toast('Drop the material on an object'); return;
+      case 'MonoScript': if (hit.go) return this.addScriptFile(hit.go, f); toast('Drop the script on an object'); return;
+      case 'Texture2D': { await this.createSpriteFromTexture(f); if (this.selected) this.selected.transform.position = hit.point; this.requestRender(); return; }
+      case 'AudioClip': { this.recordUndo('Create Audio Source'); const clip = await this.engine.assets.load(f.guid); const go = new GameObject(Assets.baseName(f.path)); const src = go.AddComponent(T('AudioSource')); src.clip = clip; go.transform.position = hit.point; this.markDirty(); this.select(go); this.sceneView.rebuildIcons(); this.pushHier(); return; }
+      case 'Scene': return this.openScene(f.path);
+    }
+  }
+  async dropOnHierarchy(a) {
+    const p = a.payload || {}; const target = a.target ? this.engine.resolveRef(a.target) : null;
+    if (p.kind === 'go') return this.reparent(p.sid, a.target, a.zone || 'in', p.sids);
+    const f = this.project.files.get(p.path); if (!f) return;
+    switch (f.type) {
+      case 'Prefab': case 'Model': return this.instantiateAsset(f, target && a.zone === 'in' ? target : (target ? target.transform.parent && target.transform.parent.gameObject : null));
+      case 'Material': if (target) return this.assignMaterial(target, f); return;
+      case 'MonoScript': if (target) return this.addScriptFile(target, f); return;
+      case 'Scene': return this.openScene(f.path);
+    }
+  }
+  async dropOnProject(a) {
+    const p = a.payload || {}; const folder = a.folder || 'Assets';
+    if (p.kind === 'go') { const go = this.engine.resolveRef(p.sid); if (go) return this.createPrefab(go, folder); return; }
+    if (p.kind === 'asset' && p.path && p.path !== folder && !folder.startsWith(p.path + '/')) return this.moveAsset(p.path, folder);
+  }
+  async dropOnInspector(a) {
+    const p = a.payload || {}; if (p.kind !== 'asset') return; const f = this.project.files.get(p.path); if (!f) return;
+    const list = this.selection.filter(g => !g.$destroyed); if (!list.length) return;
+    if (f.type === 'MonoScript') { for (const g of list) await this.addScriptFile(g, f); return; }
+    if (f.type === 'Material') { for (const g of list) await this.assignMaterial(g, f); return; }
+    toast('Drop a script or a material here', '');
+  }
+  async addScriptFile(go, f) {
+    const cls = Assets.baseName(f.path); const C = this.engine.scriptClasses[cls];
+    if (!C || !(C.$meta && C.$meta.mono)) { toast(this.compileErrors.length ? 'Fix the compile errors first' : `Can't add script: ${cls} is not a MonoBehaviour (or its class name doesn't match the file name)`, 'err'); return; }
+    await this.addComponent('script:' + cls, [go]); this.select(go);
+  }
+  async assignMaterial(go, f) {
+    const r = go.components.find(c => c._mats) || null; if (!r) { toast(`${go.name} has no renderer`); return; }
+    const m = await this.engine.assets.load(f.guid); if (!m) return;
+    this.recordUndo('Assign Material'); const arr = [...r._mats]; arr[0] = m; r.sharedMaterials = arr;
+    this.markDirty(); this.select(go); this.requestRender();
   }
 
   /* ================================================================ scenes */
@@ -415,6 +672,7 @@ class EditorCore {
     if (!skipConfirm && !(await this.confirmSave())) return;
     const text = await this.project.readText(path); let data;
     try { data = JSON.parse(text); } catch { toast('Could not read scene ' + path, 'err'); return; }
+    this.anim.reset(); this.sceneView.hidden.clear(); this.sceneView.unpickable.clear();
     this.engine.$loading = true;
     try { await this.engine.loadSceneData(data, { name: Assets.baseName(path), path }); } finally { this.engine.$loading = false; }
     this.dirty = false; this.undoStack = []; this.redoStack = [];
@@ -425,6 +683,7 @@ class EditorCore {
   newScene(skip) {
     const go = () => {
       const data = templates()[this.project.settings.is2D ? 1 : 0].make('x').files['Assets/Scenes/SampleScene.unity'];
+      this.anim.reset(); this.sceneView.hidden.clear(); this.sceneView.unpickable.clear();
       this.engine.buildSceneNow(JSON.parse(data), { name: 'Untitled', path: null }); this.dirty = !skip; this.undoStack = []; this.redoStack = []; this.select(null); this.refreshAll();
     };
     if (skip) return go(); return this.confirmSave().then(ok => ok && go());
@@ -434,7 +693,7 @@ class EditorCore {
     if (this.prefabMode) return this.savePrefab();
     const path = this.engine.sceneInfo.path;
     if (!path) return this.saveSceneAs();
-    await this.project.writeText(path, JSON.stringify(this.engine.serializeScene(), null, 1));
+    await this.project.writeText(path, JSON.stringify(this.sceneDataForSave(), null, 1));
     this.dirty = false; this.pushHier(); this.pushState(); toast('Saved ' + path.split('/').pop(), 'ok');
     if (!this.project.settings.scenes.length) { this.project.settings.scenes.push(path); await this.project.saveSettings(); this.pushState(); }
   }
@@ -442,28 +701,36 @@ class EditorCore {
     const n = await prompt('Save Scene As', this.engine.sceneInfo.name === 'Untitled' ? 'New Scene' : this.engine.sceneInfo.name + ' 2', 'Scene name'); if (!n) return;
     const path = await this.project.uniquePath(`Assets/Scenes/${cleanName(n)}.unity`);
     this.engine.sceneInfo = { name: Assets.baseName(path), path, index: 0 };
-    await this.project.writeText(path, JSON.stringify(this.engine.serializeScene(), null, 1));
+    await this.project.writeText(path, JSON.stringify(this.sceneDataForSave(), null, 1));
     this.dirty = false; this.project.settings.lastScene = path; await this.project.saveSettings(); await this.afterAssetsChanged(); this.pushHier(); this.pushState();
+  }
+  // the scene as saved: animation preview values are put back first (like Unity's animation mode)
+  sceneDataForSave() {
+    const a = this.anim; if (!a.preview || !a.saved || !a.root) return this.engine.serializeScene();
+    const cur = new Map(); for (const [k, e] of a.saved) { const v = readValue(a.root, e.c); if (v !== null) cur.set(k, { c: e.c, v }); }
+    applyValues(a.root, a.saved); const data = this.engine.serializeScene(); applyValues(a.root, cur); return data;
   }
   addSceneToBuild(path) { const s = this.project.settings.scenes; if (!s.includes(path)) { s.push(path); this.project.saveSettings(); } toast('Added to Scenes In Build'); this.pushState(); }
 
   /* ================================================================ prefabs */
-  async createPrefab(go) {
+  async createPrefab(go, folder) {
+    if (this.engine.playing) { toast('Exit Play mode to create prefabs'); return; }
     const sub = new Set(); this.engine.walk(go, g => sub.add(g));
     const data = this.engine.serializeGO(go, { mode: 'save', subtree: sub }); delete data.prefab;
-    await fs.mkdirs(this.project.p('Assets/Prefabs')); await this.project.register('Assets/Prefabs', true);
-    const f = await this.project.createFile(`Assets/Prefabs/${cleanName(go.name)}.prefab`, JSON.stringify({ root: data }, null, 1));
+    folder = folder && (folder === 'Assets' || (this.project.files.has(folder) && this.project.files.get(folder).dir)) ? folder : 'Assets/Prefabs';
+    if (folder === 'Assets/Prefabs') { await fs.mkdirs(this.project.p('Assets/Prefabs')); await this.project.register('Assets/Prefabs', true); }
+    const f = await this.project.createFile(await this.project.uniquePath(`${folder}/${cleanName(go.name)}.prefab`), JSON.stringify({ root: data }, null, 1));
     go.$prefabGuid = f.guid; this.engine.assets.add({ guid: f.guid, path: f.path, type: 'Prefab', meta: f.meta });
     await this.engine.assets.load(f.guid);
     this.markDirty(); this.refreshAll(); this.pushFiles(); toast('Prefab created: ' + f.path, 'ok');
   }
-  async instantiateAsset(f) {
+  async instantiateAsset(f, parent, point) {
     const eng = this.engine; const o = await eng.assets.load(f.guid); if (!o) { toast('Could not load ' + f.path, 'err'); return; }
     this.recordUndo('Instantiate');
     let data; if (f.type === 'Prefab') { await eng.assets.preloadDeep(o.$prefabData); data = JSON.parse(JSON.stringify(o.$prefabData.root)); } else data = modelGOData(o, f.guid);
-    const dctx = eng.newDctx({}); const go = eng.buildGO(data, null, dctx); eng.finishBuild([go], dctx);
+    const dctx = eng.newDctx({}); const go = eng.buildGO(data, parent ? parent.transform : null, dctx); eng.finishBuild([go], dctx);
     if (f.type === 'Prefab') go.$prefabGuid = f.guid;
-    const p = this.sceneView.pivot; if (!go.$rect) go.transform.position = new Vector3(p.x, p.y, -p.z);
+    if (!go.$rect) { if (point) go.transform.position = point; else if (!parent) { const p = this.sceneView.pivot; go.transform.position = new Vector3(p.x, p.y, -p.z); } }
     this.markDirty(); this.select(go); this.sceneView.rebuildIcons(); this.pushHier();
   }
   async openPrefab(guid) {
@@ -516,6 +783,7 @@ class EditorCore {
   apiNames() { return Object.keys(this.engine.U).filter(k => /^[A-Z]/.test(k)); }
   async recompile(rebuild = true) {
     const eng = this.engine; const files = await this.project.scriptFiles();
+    if (this.consoleOpts.clearOnRecompile && rebuild) this.clearConsole(false);
     const snapshot = rebuild && !eng.playing ? eng.serializeScene() : null;
     const res = eng.compileScripts(files);
     this.compileErrors = res.errors.filter(e => !String(e.code).startsWith('UM'));
@@ -524,7 +792,7 @@ class EditorCore {
     for (const w of res.warnings || []) entries.push({ type: 'warning', msg: `${w.file}(${w.line},${w.col}): warning ${w.code}: ${w.message}`, compile: true, file: w.file, line: w.line, stack: '' });
     this.logBuf = this.logBuf.filter(e => !e.compile);
     this.post({ t: 'compiled', ok: res.ok, entries: entries.map(e => ({ ...e, time: Date.now() })) });
-    if (res.ok && snapshot) { eng.buildSceneNow(snapshot, { ...eng.sceneInfo }); const sel = this.selected && this.selected.$sid; this.selected = sel ? eng.resolveRef(sel) : null; this.refreshAll(); }
+    if (res.ok && snapshot) { this.selSids = this.selection.map(g => g.$sid); this.selSid = this.selected && this.selected.$sid; eng.buildSceneNow(snapshot, { ...eng.sceneInfo }); this.restoreSel(); this.refreshAll(); }
     this.pushState();
     return res.ok;
   }
@@ -553,6 +821,7 @@ class EditorCore {
       case 'Material': f = await P.createFile(`${folder}/${name || 'New Material'}.mat`, JSON.stringify({ ...Assets.DEFAULT_MATERIAL_DATA }, null, 2)); break;
       case 'PhysicMaterial': f = await P.createFile(`${folder}/${name || 'New Physic Material'}.physicMaterial`, JSON.stringify({ dynamicFriction: 0.6, staticFriction: 0.6, bounciness: 0 }, null, 2)); break;
       case 'AnimatorController': f = await P.createFile(`${folder}/${name || 'New Animator Controller'}.controller`, JSON.stringify({ parameters: [], states: [], transitions: [], defaultState: '' }, null, 2)); break;
+      case 'AnimationClip': f = await P.createFile(`${folder}/${name || 'New Animation'}.anim`, JSON.stringify({ frameRate: 60, loop: true, curves: [], events: [] }, null, 1)); break;
       case 'Text': f = await P.createFile(`${folder}/${name || 'New Text'}.txt`, ''); break;
       default: throw new Error('Unknown asset kind ' + kind);
     }
@@ -603,6 +872,12 @@ class EditorCore {
       case 'Prefab': return this.openPrefab(f.guid);
       case 'Model': return this.instantiateAsset(f);
       case 'AnimatorController': this.post({ t: 'openAnimator', path: f.path }); return;
+      case 'AnimationClip': {
+        // like Unity: open the Animation window; if the selection plays this clip, edit it there
+        if (this.anim.root && this.anim.clipList().some(c => c.guid === f.guid)) await this.anim.op({ op: 'setClip', guid: f.guid });
+        else this.selectAsset(f);
+        this.post({ t: 'cmd', cmd: 'animation' }); return;
+      }
       default: this.selectAsset(f);
     }
   }
@@ -613,24 +888,26 @@ class EditorCore {
     if (this.prefabMode) { toast('Close prefab mode before playing.'); return; }
     if (this.compileErrors.length) { this.log({ type: 'error', msg: 'All compiler errors have to be fixed before you can enter playmode!', stack: '' }); this.flushLogs(); this.post({ t: 'showConsole' }); toast('Fix compile errors first', 'err'); return; }
     if (this.consoleOpts.clearOnPlay) this.clearConsole(false);
-    this.selSid = this.selected && this.selected.$sid;
+    this.anim.stopPreview(); this.anim.push();
+    this.selSids = this.selection.map(g => g.$sid); this.selSid = this.selected && this.selected.$sid;
     eng.editSceneInfo = { ...eng.sceneInfo };
-    await eng.preloadResources();
+    await eng.preloadResources(); await eng.assets.preloadDeep(eng.serializeScene());
     eng.settings = this.project.settings; Time.fixedDeltaTime = this.project.settings.fixedTimestep || 0.02;
     this.setMode('game');
     eng.startPlay();
     Input.attach(this.view); Input.uiBlocks = (e) => !!(e.target && e.target.closest && e.target.closest('.ui-hit'));
     const mc = this.project.settings.mobileControls; if (mc && mc.enabled) this.controls = createMobileControls(this.view, mc);
-    this.selected = this.selSid ? eng.resolveRef(this.selSid) : null; this.refreshAll();
+    this.restoreSel(); this.refreshAll(); this.anim.push();
   }
+  restoreSel() { const eng = this.engine; this.selection = (this.selSids || []).map(i => eng.resolveRef(i)).filter(Boolean); this.selected = this.selSid ? eng.resolveRef(this.selSid) : null; if (this.selected && !this.selection.includes(this.selected)) this.selection.push(this.selected); for (const p of eng.findComponents('ParticleSystem')) p.$editorSim = !eng.playing && this.selection.some(g => p.gameObject === g || p.gameObject.transform.IsChildOf(g.transform)); }
   stop() {
     const eng = this.engine; if (!eng.playing) return;
     eng.paused = false; eng.stopPlay(); Input.detach(); resetUIPointers();
     if (this.controls) { this.controls.destroy(); this.controls = null; }
     this.overlay.innerHTML = '';
     for (const c of eng.findComponents('Canvas')) if (c.root && !c.root.parentNode) this.overlay.appendChild(c.root);
-    this.selected = this.selSid ? eng.resolveRef(this.selSid) : null;
-    this.setMode('scene'); this.refreshAll(); this.post({ t: 'sel', sid: this.selected ? this.selected.$sid : null, path: null });
+    this.restoreSel();
+    this.setMode('scene'); this.refreshAll(); this.postSel(); this.anim.onSelection();
   }
   setPaused(p) { this.engine.paused = p; this.pushState(); }
 

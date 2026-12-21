@@ -12,12 +12,13 @@ class ConsolePanel extends StatefulWidget {
 }
 
 class _ConsolePanelState extends State<ConsolePanel> {
-  bool collapse = false, clearOnPlay = true, errorPause = false;
+  bool collapse = false, clearOnPlay = true, clearOnBuild = false, clearOnRecompile = false, errorPause = false;
   bool showLog = true, showWarn = true, showErr = true;
   int sel = -1;
+  String query = '';
   final scroll = ScrollController();
 
-  void opts() => Core.I.send('consoleOpts', {'clearOnPlay': clearOnPlay, 'errorPause': errorPause});
+  void opts() => Core.I.send('consoleOpts', {'clearOnPlay': clearOnPlay, 'clearOnBuild': clearOnBuild, 'clearOnRecompile': clearOnRecompile, 'errorPause': errorPause});
 
   Widget toggle(String label, bool on, VoidCallback onTap) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -54,7 +55,8 @@ class _ConsolePanelState extends State<ConsolePanel> {
       animation: Core.I.console,
       builder: (ctx, _) {
         final con = Core.I.console;
-        var list = con.entries.where((e) => e.type == 'error' ? showErr : e.type == 'warning' ? showWarn : showLog).toList();
+        final q = query.toLowerCase();
+        var list = con.entries.where((e) => (e.type == 'error' ? showErr : e.type == 'warning' ? showWarn : showLog) && (q.isEmpty || e.msg.toLowerCase().contains(q))).toList();
         final counts = <String, int>{};
         if (collapse) {
           final seen = <String, LogEntry>{};
@@ -69,11 +71,22 @@ class _ConsolePanelState extends State<ConsolePanel> {
         final selected = sel >= 0 ? list[sel] : null;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           PanelBar(children: [
+            // Unity's split "Clear" button: the arrow holds Clear on Play / Build / Recompile
             toggle('Clear', false, () { Core.I.send('clearConsole'); setState(() => sel = -1); }),
+            MenuButton(
+              tooltip: 'Clear options',
+              items: () => [
+                MI('Clear on Play', checked: clearOnPlay, onTap: () { setState(() => clearOnPlay = !clearOnPlay); opts(); }),
+                MI('Clear on Build', checked: clearOnBuild, onTap: () { setState(() => clearOnBuild = !clearOnBuild); opts(); }),
+                MI('Clear on Recompile', checked: clearOnRecompile, onTap: () { setState(() => clearOnRecompile = !clearOnRecompile); opts(); }),
+              ],
+              child: const SizedBox(width: 16, height: 22, child: Icon(Icons.arrow_drop_down, size: 15, color: G.textDim)),
+            ),
             toggle('Collapse', collapse, () => setState(() => collapse = !collapse)),
-            toggle('Clear on Play', clearOnPlay, () { setState(() => clearOnPlay = !clearOnPlay); opts(); }),
             toggle('Error Pause', errorPause, () { setState(() => errorPause = !errorPause); opts(); }),
-            const Spacer(),
+            const SizedBox(width: 4),
+            Expanded(child: SearchBox(onChanged: (v) => setState(() { query = v.trim(); sel = -1; }))),
+            const SizedBox(width: 2),
             counter(Icons.info_outline, G.text, con.logs, showLog, () => setState(() => showLog = !showLog)),
             counter(Icons.warning_amber_rounded, G.warn, con.warnings, showWarn, () => setState(() => showWarn = !showWarn)),
             counter(Icons.error_outline, G.error, con.errors, showErr, () => setState(() => showErr = !showErr)),

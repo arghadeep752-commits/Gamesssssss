@@ -4,7 +4,9 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'anim_window.dart';
 import 'animator.dart';
 import 'build_settings.dart';
 import 'code_editor.dart';
@@ -14,6 +16,7 @@ import 'dialogs.dart';
 import 'forms.dart';
 import 'hierarchy.dart';
 import 'native.dart';
+import 'profiler.dart';
 import 'project_panel.dart';
 import 'theme.dart';
 import 'viewport.dart';
@@ -21,10 +24,11 @@ import 'widgets.dart';
 
 final engineViewKey = GlobalKey();
 
-/// Layout sizes, saved between sessions.
+/// Layout sizes and the chosen layout preset, saved between sessions.
 class LayoutPrefs {
-  double left = 190, right = 270, bottom = 132;
+  double left = 170, right = 250, bottom = 128;
   bool bottomOpen = true;
+  String preset = 'default'; // default | tall | wide
   static File get _file => File('${Core.I.filesDir}/editor_layout.json');
   static LayoutPrefs load() {
     final p = LayoutPrefs();
@@ -34,12 +38,14 @@ class LayoutPrefs {
       p.right = (j['right'] as num?)?.toDouble() ?? p.right;
       p.bottom = (j['bottom'] as num?)?.toDouble() ?? p.bottom;
       p.bottomOpen = j['bottomOpen'] != false;
+      p.preset = '${j['preset'] ?? 'default'}';
     } catch (_) {}
     return p;
   }
   void save() {
-    try { _file.writeAsStringSync(jsonEncode({'left': left, 'right': right, 'bottom': bottom, 'bottomOpen': bottomOpen})); } catch (_) {}
+    try { _file.writeAsStringSync(jsonEncode({'left': left, 'right': right, 'bottom': bottom, 'bottomOpen': bottomOpen, 'preset': preset})); } catch (_) {}
   }
+  void factory() { left = 170; right = 250; bottom = 128; bottomOpen = true; preset = 'default'; }
 }
 
 class OpenRequest {
@@ -59,15 +65,27 @@ class EditorScreen extends StatefulWidget {
   State<EditorScreen> createState() => EditorScreenState();
 }
 
+const _tabInfo = <String, (String, IconData)>{
+  'hierarchy': ('Hierarchy', Icons.format_list_bulleted),
+  'inspector': ('Inspector', Icons.info_outline),
+  'project': ('Project', Icons.folder_outlined),
+  'console': ('Console', Icons.terminal),
+  'animation': ('Animation', Icons.animation),
+  'profiler': ('Profiler', Icons.speed),
+};
+
 class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver {
   final lay = LayoutPrefs.load();
-  int bottomTab = 0; // 0 project, 1 console
-  int portraitTab = 0;
+  String bottomId = 'project';
+  String portraitId = 'hierarchy';
+  bool animTab = false, profTab = false; // optional dockable windows
   bool maximized = false;
   bool opening = false;
   String? openError;
   String get projectName => widget.request?.project ?? '';
   late final StreamSubscription sub;
+
+  List<String> get bottomTabs => ['project', 'console', if (animTab) 'animation', if (profTab) 'profiler'];
 
   @override
   void initState() {
@@ -87,9 +105,10 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
 
   Future<void> _open() async {
     final r = widget.request!;
-    setState(() { opening = true; openError = null; maximized = false; });
+    setState(() { opening = true; openError = null; maximized = false; animTab = false; profTab = false; bottomId = 'project'; });
     try {
       await Core.I.call('open', {'name': r.project, 'template': r.template, 'orientation': r.orientation});
+      Core.I.refreshComponentMenu();
     } catch (e) {
       openError = '$e';
     }
@@ -109,6 +128,23 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
     if (s == AppLifecycleState.resumed) Core.I.send('appPause', {'paused': false});
   }
 
+  void showTab(String id) => setState(() {
+        if (id == 'animation') animTab = true;
+        if (id == 'profiler') profTab = true;
+        bottomId = id;
+        portraitId = id;
+        lay.bottomOpen = true;
+        if ((id == 'animation' || id == 'profiler') && lay.bottom < 170) lay.bottom = 170;
+        if (lay.preset == 'tall' && (id == 'animation' || id == 'profiler')) lay.preset = 'default';
+      });
+
+  void closeTab(String id) => setState(() {
+        if (id == 'animation') animTab = false;
+        if (id == 'profiler') profTab = false;
+        if (bottomId == id) bottomId = 'project';
+        if (portraitId == id) portraitId = 'hierarchy';
+      });
+
   void _event(Map<String, dynamic> m) {
     if (!mounted || widget.request == null) return;
     switch (m['t']) {
@@ -119,10 +155,10 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
         openAnimator(context, '${m['path']}');
         break;
       case 'showConsole':
-        setState(() { bottomTab = 1; lay.bottomOpen = true; portraitTab = 3; });
+        showTab('console');
         break;
       case 'reveal':
-        setState(() { bottomTab = 0; lay.bottomOpen = true; portraitTab = 2; });
+        showTab('project');
         break;
       case 'back':
         back();
@@ -134,6 +170,10 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
           case 'settings': openSettings('${m['page'] ?? 'Player'}'); break;
           case 'lighting': openLighting(); break;
           case 'animator': openAnimatorWindow(); break;
+          case 'animation': showTab('animation'); break;
+          case 'profiler': showTab('profiler'); break;
+          case 'undoHistory': openUndoHistory(); break;
+          case 'layout': setState(() { lay.preset = '${m['preset'] ?? 'default'}'; lay.save(); }); break;
           case 'close': _closeProject(); break;
         }
         break;
@@ -190,85 +230,216 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
     if (i != null && mounted) openAnimator(context, c[i].path);
   }
 
+  Future<void> openUndoHistory() async {
+    final r = await Core.I.call('undoHistory');
+    if (!mounted || r is! Map) return;
+    final undo = ((r['undo'] as List?) ?? const []).map((x) => '$x').toList();
+    final redo = ((r['redo'] as List?) ?? const []).map((x) => '$x').toList();
+    await showWin<void>(context, Builder(builder: (ctx) => GWindow(
+      title: 'Undo History',
+      icon: Icons.history,
+      width: 360,
+      height: 420,
+      padding: EdgeInsets.zero,
+      child: ListView(children: [
+        // oldest first, like Unity; the current state is highlighted, redo steps are greyed out
+        InkWell(onTap: () { Core.I.send('undoTo', {'steps': -undo.length}); Navigator.of(ctx).pop(); }, child: _histRow('Scene opened', false, undo.isEmpty)),
+        for (var i = 0; i < undo.length; i++)
+          InkWell(onTap: () { Core.I.send('undoTo', {'steps': -(undo.length - 1 - i)}); Navigator.of(ctx).pop(); }, child: _histRow(undo[i], false, i == undo.length - 1)),
+        for (var i = redo.length - 1; i >= 0; i--)
+          InkWell(onTap: () { Core.I.send('undoTo', {'steps': redo.length - i}); Navigator.of(ctx).pop(); }, child: _histRow(redo[i], true, false)),
+      ]),
+    )));
+  }
+
+  Widget _histRow(String label, bool redo, bool current) => Container(
+        height: 26,
+        color: current ? G.sel : null,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        alignment: Alignment.centerLeft,
+        child: Row(children: [
+          Icon(redo ? Icons.redo : Icons.check, size: 13, color: redo ? G.textOff : (current ? G.textHi : G.textDim)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(label, style: G.t(color: redo ? G.textOff : (current ? G.textHi : G.text)), overflow: TextOverflow.ellipsis)),
+        ]),
+      );
+
   /* ------------------------------------------------------------------ menus */
-  List<MI> fileMenu() => [
-        MI('New Scene', shortcut: 'Ctrl+N', onTap: () => Core.I.send('newScene')),
-        MI('Open Scene...', shortcut: 'Ctrl+O', onTap: () => Core.I.send('openSceneDialog')),
-        const MI.sep(),
-        MI('Save', shortcut: 'Ctrl+S', onTap: () => Core.I.send('save')),
-        MI('Save As...', onTap: () => Core.I.send('saveAs')),
-        const MI.sep(),
-        MI('Build Settings...', shortcut: 'Ctrl+Shift+B', onTap: openBuild),
-        MI('Build And Run', shortcut: 'Ctrl+B', onTap: () => exportApk(context, run: true)),
-        const MI.sep(),
-        MI('Export Project (.zip)', onTap: () async {
-          final st = Core.I.state.value;
-          await Core.I.call('save');
-          final r = await Native.exportProjectZip(Core.I.projectDir(st.project), st.project);
-          if (r['ok'] == true) {
-            showToast('Saved to ${r['publicPath'] ?? r['path']}', 'ok');
-            Native.shareFile('${r['path']}', 'application/zip');
-          } else {
-            showToast('Export failed: ${r['error']}', 'err');
-          }
-        }),
-        MI('Close Project', onTap: _closeProject),
-      ];
+  List<MI> fileMenu() {
+    final scenes = Core.I.files.value.where((f) => f.type == 'Scene').toList();
+    return [
+      MI('New Scene', shortcut: 'Ctrl+N', onTap: () => Core.I.send('newScene')),
+      MI('Open Scene...', shortcut: 'Ctrl+O', onTap: () => Core.I.send('openSceneDialog')),
+      MI('Open Recent Scene', enabled: scenes.isNotEmpty, children: [for (final f in scenes.take(12)) MI(f.baseName, onTap: () => Core.I.send('openScene', {'path': f.path}))]),
+      const MI.sep(),
+      MI('Save', shortcut: 'Ctrl+S', onTap: () => Core.I.send('save')),
+      MI('Save As...', shortcut: 'Ctrl+Shift+S', onTap: () => Core.I.send('saveAs')),
+      MI('Save Project', onTap: () { Core.I.send('save'); showToast('Project saved', 'ok'); }),
+      const MI.sep(),
+      MI('New Project...', onTap: _closeProject),
+      MI('Open Project...', onTap: _closeProject),
+      const MI.sep(),
+      MI('Build Settings...', shortcut: 'Ctrl+Shift+B', onTap: openBuild),
+      MI('Build And Run', shortcut: 'Ctrl+B', onTap: () => exportApk(context, run: true)),
+      const MI.sep(),
+      MI('Export Project (.zip)', onTap: () async {
+        final st = Core.I.state.value;
+        await Core.I.call('save');
+        final r = await Native.exportProjectZip(Core.I.projectDir(st.project), st.project);
+        if (r['ok'] == true) {
+          showToast('Saved to ${r['publicPath'] ?? r['path']}', 'ok');
+          Native.shareFile('${r['path']}', 'application/zip');
+        } else {
+          showToast('Export failed: ${r['error']}', 'err');
+        }
+      }),
+      MI('Close Project', onTap: _closeProject),
+    ];
+  }
 
-  List<MI> editMenu(EditorState st) => [
-        MI(st.undo == null ? 'Undo' : 'Undo ${st.undo}', shortcut: 'Ctrl+Z', enabled: st.undo != null && !st.playing, onTap: () => Core.I.send('undo')),
-        MI(st.redo == null ? 'Redo' : 'Redo ${st.redo}', shortcut: 'Ctrl+Y', enabled: st.redo != null && !st.playing, onTap: () => Core.I.send('redo')),
-        const MI.sep(),
-        MI('Copy', shortcut: 'Ctrl+C', enabled: st.selected != null, onTap: () => Core.I.send('copy', {})),
-        MI('Paste', shortcut: 'Ctrl+V', enabled: st.hasClipboard, onTap: () => Core.I.send('paste', {})),
-        MI('Duplicate', shortcut: 'Ctrl+D', enabled: st.selected != null, onTap: () => Core.I.send('duplicate', {})),
-        MI('Delete', shortcut: 'Del', enabled: st.selected != null, onTap: () => Core.I.send('delete', {})),
-        const MI.sep(),
-        MI('Frame Selected', shortcut: 'F', enabled: st.selected != null, onTap: () => Core.I.send('frame', {})),
-        const MI.sep(),
-        MI(st.playing ? 'Stop' : 'Play', shortcut: 'Ctrl+P', onTap: () => Core.I.send(st.playing ? 'stop' : 'play')),
-        MI('Pause', shortcut: 'Ctrl+Shift+P', enabled: st.playing, onTap: () => Core.I.send('pause', {})),
-        MI('Step', shortcut: 'Ctrl+Alt+P', enabled: st.playing, onTap: () => Core.I.send('step')),
-        const MI.sep(),
-        MI('Project Settings...', onTap: () => openSettings()),
-        MI('Preferences...', onTap: () => openSettings('Editor')),
-      ];
+  List<MI> editMenu(EditorState st) {
+    final has = st.selCount > 0 && !st.playing;
+    return [
+      MI(st.undo == null ? 'Undo' : 'Undo ${st.undo}', shortcut: 'Ctrl+Z', enabled: st.undo != null && !st.playing, onTap: () => Core.I.send('undo')),
+      MI(st.redo == null ? 'Redo' : 'Redo ${st.redo}', shortcut: 'Ctrl+Y', enabled: st.redo != null && !st.playing, onTap: () => Core.I.send('redo')),
+      MI('Undo History', shortcut: 'Ctrl+U', onTap: openUndoHistory),
+      const MI.sep(),
+      MI('Select All', shortcut: 'Ctrl+A', onTap: () => Core.I.send('selectAll')),
+      MI('Deselect All', shortcut: 'Shift+D', enabled: st.selCount > 0, onTap: () => Core.I.send('deselectAll')),
+      MI('Select Children', shortcut: 'Shift+C', enabled: st.selCount > 0, onTap: () => Core.I.send('selectChildren')),
+      MI('Select Prefab Root', shortcut: 'Ctrl+Shift+R', enabled: st.selCount > 0, onTap: () => Core.I.send('selectPrefabRoot')),
+      MI('Invert Selection', shortcut: 'Ctrl+I', onTap: () => Core.I.send('invertSelection')),
+      MI('Multi-Select Mode', checked: st.multi, onTap: () => Core.I.send('setMulti', {'on': !st.multi})),
+      const MI.sep(),
+      MI('Cut', shortcut: 'Ctrl+X', enabled: has, onTap: () => Core.I.send('cut', {})),
+      MI('Copy', shortcut: 'Ctrl+C', enabled: has, onTap: () => Core.I.send('copy', {})),
+      MI('Paste', shortcut: 'Ctrl+V', enabled: st.hasClipboard && !st.playing, onTap: () => Core.I.send('paste', {})),
+      MI('Duplicate', shortcut: 'Ctrl+D', enabled: has, onTap: () => Core.I.send('duplicate', {})),
+      MI('Rename', shortcut: 'F2', enabled: st.selected != null, onTap: () async {
+        final h = Core.I.hier.value; final id = st.selected;
+        String name = '';
+        void find(List<HNode> ns) { for (final n in ns) { if (n.id == id) name = n.name; find(n.children); } }
+        find(h.nodes);
+        final v = await promptDialog(context, 'Rename', value: name);
+        if (v != null && v.trim().isNotEmpty) Core.I.send('rename', {'sid': id, 'name': v});
+      }),
+      MI('Delete', shortcut: 'Del', enabled: has, onTap: () => Core.I.send('delete', {})),
+      const MI.sep(),
+      MI('Frame Selected', shortcut: 'F', enabled: st.selCount > 0, onTap: () => Core.I.send('frame', {})),
+      const MI.sep(),
+      MI(st.playing ? 'Stop' : 'Play', shortcut: 'Ctrl+P', onTap: () => Core.I.send(st.playing ? 'stop' : 'play')),
+      MI('Pause', shortcut: 'Ctrl+Shift+P', enabled: st.playing, onTap: () => Core.I.send('pause', {})),
+      MI('Step', shortcut: 'Ctrl+Alt+P', enabled: st.playing, onTap: () => Core.I.send('step')),
+      const MI.sep(),
+      MI('Project Settings...', onTap: () => openSettings()),
+      MI('Preferences...', onTap: () => openSettings('Editor')),
+      MI('Clear All PlayerPrefs', onTap: () => Core.I.send('clearPlayerPrefs')),
+    ];
+  }
 
-  List<MI> assetsMenu() => [
-        MI('Create', children: assetCreateMenu(context, 'Assets')),
-        MI('Import New Asset...', onTap: () => importAssets('Assets')),
-        const MI.sep(),
-        MI('Refresh', shortcut: 'Ctrl+R', onTap: () => Core.I.send('refreshAssets')),
-        MI('Recompile Scripts', onTap: () => Core.I.send('recompile')),
-      ];
+  List<MI> assetsMenu(EditorState st) {
+    final sel = Core.I.selPath.value;
+    final found = sel == null ? const <FileEntry>[] : Core.I.files.value.where((x) => x.path == sel).toList();
+    final f = found.isEmpty ? null : found.first;
+    return [
+      MI('Create', children: assetCreateMenu(context, f == null ? 'Assets' : (f.dir ? f.path : f.parent))),
+      MI('Show in Project', enabled: f != null, onTap: () { if (f != null) Core.I.events.add({'t': 'reveal', 'path': f.path}); }),
+      MI('Open', enabled: f != null, onTap: () => Core.I.send('openAsset', {'path': sel})),
+      MI('Delete', enabled: f != null, onTap: () async {
+        if (f != null && await confirmDialog(context, 'Delete selected asset?', '${f.path}\n\nYou cannot undo the delete assets action.', ok: 'Delete', danger: true)) Core.I.send('deleteAssets', {'paths': [f.path]});
+      }),
+      MI('Rename', enabled: f != null, onTap: () async {
+        if (f == null) return;
+        final v = await promptDialog(context, 'Rename', value: f.baseName);
+        if (v != null && v.trim().isNotEmpty) Core.I.send('renameAsset', {'path': f.path, 'name': v.trim()});
+      }),
+      MI('Copy Path', enabled: f != null, onTap: () { if (f != null) { Clipboard.setData(ClipboardData(text: f.path)); showToast('Copied ${f.path}'); } }),
+      const MI.sep(),
+      MI('Import New Asset...', onTap: () => importAssets('Assets')),
+      MI('Refresh', shortcut: 'Ctrl+R', onTap: () => Core.I.send('refreshAssets')),
+      MI('Reimport', enabled: f != null && !f.dir, onTap: () => Core.I.send('reimport', {'path': sel})),
+      MI('Reimport All', onTap: () => Core.I.send('reimportAll')),
+      MI('Recompile Scripts', onTap: () => Core.I.send('recompile')),
+    ];
+  }
 
-  List<MI> gameObjectMenu(EditorState st) => [
-        ...createMenu(null),
-        const MI.sep(),
-        MI('Align With View', enabled: st.selected != null, onTap: () => Core.I.send('alignWithView', {})),
-        MI('Move To View', enabled: st.selected != null, onTap: () => Core.I.send('moveToView', {})),
-      ];
+  List<MI> gameObjectMenu(EditorState st) {
+    final has = st.selCount > 0 && !st.playing;
+    return [
+      MI('Create Empty', shortcut: 'Ctrl+Shift+N', onTap: () => Core.I.send('create', {'kind': 'Empty'})),
+      MI('Create Empty Child', shortcut: 'Alt+Shift+N', enabled: st.selected != null, onTap: () => Core.I.send('create', {'kind': 'Empty', 'parent': st.selected})),
+      MI('Create Empty Parent', shortcut: 'Ctrl+Shift+G', enabled: has, onTap: () => Core.I.send('createEmptyParent')),
+      ...createMenu(null).skip(1),
+      const MI.sep(),
+      MI('Center On Children', enabled: has, onTap: () => Core.I.send('centerOnChildren')),
+      MI('Make Parent', enabled: st.selCount > 1, onTap: () => Core.I.send('makeParent')),
+      MI('Clear Parent', enabled: has, onTap: () => Core.I.send('unparent', {})),
+      MI('Set as first sibling', shortcut: 'Ctrl+=', enabled: has, onTap: () => Core.I.send('setSibling', {'where': 'first'})),
+      MI('Set as last sibling', shortcut: 'Ctrl+-', enabled: has, onTap: () => Core.I.send('setSibling', {'where': 'last'})),
+      MI('Move To View', shortcut: 'Ctrl+Alt+F', enabled: has, onTap: () => Core.I.send('moveToView', {})),
+      MI('Align With View', shortcut: 'Ctrl+Shift+F', enabled: has, onTap: () => Core.I.send('alignWithView', {})),
+      MI('Align View to Selected', enabled: st.selCount > 0, onTap: () => Core.I.send('alignViewToSelected', {})),
+      MI('Toggle Active State', shortcut: 'Alt+Shift+A', enabled: has, onTap: () => Core.I.send('setActive', {})),
+    ];
+  }
 
-  List<MI> componentMenu(EditorState st) => [
-        MI('Add...', shortcut: 'Ctrl+Shift+A', enabled: st.selected != null, onTap: () => addComponentDialog(context)),
-      ];
+  List<MI> componentMenu(EditorState st) {
+    final on = st.selCount > 0;
+    return [
+      MI('Add...', shortcut: 'Ctrl+Shift+A', enabled: on, onTap: () => addComponentDialog(context)),
+      const MI.sep(),
+      for (final cat in Core.I.componentMenu)
+        MI('${cat['name']}', enabled: on, children: [
+          for (final it in ((cat['items'] as List?) ?? const []))
+            MI('${(it as Map)['label']}', onTap: () => Core.I.send('addComponent', {'value': '${it['value']}'})),
+        ]),
+    ];
+  }
 
   List<MI> windowMenu() => [
-        MI('General', children: [
-          MI('Scene', onTap: () => Core.I.send('setMode', {'mode': 'scene'})),
-          MI('Game', onTap: () => Core.I.send('setMode', {'mode': 'game'})),
-          MI('Project', onTap: () => setState(() { bottomTab = 0; lay.bottomOpen = true; })),
-          MI('Console', onTap: () => setState(() { bottomTab = 1; lay.bottomOpen = true; })),
+        MI('Panels', children: [
+          MI('Scene', shortcut: 'Ctrl+1', onTap: () => Core.I.send('setMode', {'mode': 'scene'})),
+          MI('Game', shortcut: 'Ctrl+2', onTap: () => Core.I.send('setMode', {'mode': 'game'})),
+          MI('Inspector', shortcut: 'Ctrl+3', onTap: () => setState(() => portraitId = 'inspector')),
+          MI('Hierarchy', shortcut: 'Ctrl+4', onTap: () => setState(() => portraitId = 'hierarchy')),
+          MI('Project', shortcut: 'Ctrl+5', onTap: () => showTab('project')),
+          MI('Console', shortcut: 'Ctrl+Shift+C', onTap: () => showTab('console')),
+        ]),
+        MI('Animation', children: [
+          MI('Animation', shortcut: 'Ctrl+6', onTap: () => showTab('animation')),
+          MI('Animator', onTap: openAnimatorWindow),
         ]),
         MI('Rendering', children: [MI('Lighting', onTap: openLighting)]),
-        MI('Animation', children: [MI('Animator', onTap: openAnimatorWindow)]),
+        MI('Analysis', children: [MI('Profiler', shortcut: 'Ctrl+7', onTap: () => showTab('profiler'))]),
         const MI.sep(),
-        MI('Layouts', children: [
-          MI('Default', onTap: () => setState(() { lay.left = 190; lay.right = 270; lay.bottom = 132; lay.bottomOpen = true; lay.save(); })),
-          MI('Tall (no bottom panel)', onTap: () => setState(() { lay.bottomOpen = false; lay.save(); })),
-          MI('Wide Inspector', onTap: () => setState(() { lay.right = 340; lay.save(); })),
-        ]),
+        MI('Layouts', children: layoutItems()),
       ];
+
+  List<MI> layoutItems() => [
+        MI('Default', checked: lay.preset == 'default', onTap: () => setState(() { lay.preset = 'default'; lay.save(); })),
+        MI('Tall', checked: lay.preset == 'tall', onTap: () => setState(() { lay.preset = 'tall'; lay.save(); })),
+        MI('Wide', checked: lay.preset == 'wide', onTap: () => setState(() { lay.preset = 'wide'; lay.save(); })),
+        const MI.sep(),
+        MI('Revert Factory Settings...', onTap: () => setState(() { lay.factory(); lay.save(); })),
+      ];
+
+  List<MI> layerItems(EditorState st) {
+    final mask = st.layerMask;
+    bool vis(int i) => mask == -1 || (mask & (1 << i)) != 0;
+    void toggle(int i) {
+      final cur = mask == -1 ? 0xFFFFFFFF : (mask & 0xFFFFFFFF);
+      final nm = cur ^ (1 << i);
+      Core.I.send('setLayerMask', {'mask': nm == 0xFFFFFFFF ? -1 : nm});
+    }
+    return [
+      MI('Everything', checked: mask == -1, onTap: () => Core.I.send('setLayerMask', {'mask': -1})),
+      MI('Nothing', checked: mask == 0, onTap: () => Core.I.send('setLayerMask', {'mask': 0})),
+      const MI.sep(),
+      for (final l in st.layers) MI(l.$2, checked: vis(l.$1), onTap: () => toggle(l.$1)),
+      const MI.sep(),
+      MI('Edit Layers...', onTap: () => openSettings('Tags and Layers')),
+    ];
+  }
 
   List<MI> helpMenu() => [
         MI('Scripting Reference', onTap: () => showWin<void>(context, const _ScriptingReference())),
@@ -278,7 +449,7 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
   List<MI> allMenus(EditorState st) => [
         MI('File', children: fileMenu()),
         MI('Edit', children: editMenu(st)),
-        MI('Assets', children: assetsMenu()),
+        MI('Assets', children: assetsMenu(st)),
         MI('GameObject', children: gameObjectMenu(st)),
         MI('Component', children: componentMenu(st)),
         MI('Window', children: windowMenu()),
@@ -287,7 +458,7 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
 
   /* ------------------------------------------------------------------ top bar */
   Widget topBar(EditorState st, double width) {
-    final compact = width < 720;
+    final compact = width < 760;
     Widget playBtn(IconData ic, bool on, VoidCallback onTap, String tip) => Tooltip(
           message: tip,
           child: InkWell(
@@ -301,17 +472,31 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
             ),
           ),
         );
+    Widget drop(String label, IconData icon, List<MI> Function() items) => MenuButton(
+          items: items,
+          tooltip: label,
+          child: Container(
+            height: 24,
+            margin: const EdgeInsets.symmetric(horizontal: 1),
+            padding: EdgeInsets.only(left: compact ? 5 : 7, right: 2),
+            decoration: BoxDecoration(color: const Color(0xFF3A3A3A), borderRadius: BorderRadius.circular(3)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (compact) Icon(icon, size: 15, color: G.text) else Text(label, style: G.t(size: 11.5)),
+              const Icon(Icons.arrow_drop_down, size: 15, color: G.textDim),
+            ]),
+          ),
+        );
     return Container(
       height: 32,
       color: G.bar,
       child: Row(children: [
         const SizedBox(width: 6),
-        ClipRRect(borderRadius: BorderRadius.circular(4), child: Image.asset('assets/images/logo.png', width: 20, height: 20)),
+        ClipRRect(borderRadius: BorderRadius.circular(4), child: Image.asset('assets/images/logo_mark.png', width: 20, height: 20)),
         const SizedBox(width: 4),
         if (compact)
           MenuButton(items: () => allMenus(st), child: const SizedBox(width: 34, height: 32, child: Icon(Icons.menu, size: 18, color: G.text)))
         else
-          ConstrainedBox(constraints: BoxConstraints(maxWidth: width * 0.6), child: MenuBar(children: buildMenuBar(allMenus(st)))),
+          ConstrainedBox(constraints: BoxConstraints(maxWidth: width * 0.5), child: MenuBar(children: buildMenuBar(allMenus(st)))),
         Expanded(
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             playBtn(st.playing ? Icons.stop : Icons.play_arrow, st.playing, () => Core.I.send(st.playing ? 'stop' : 'play'), st.playing ? 'Stop' : 'Play'),
@@ -319,10 +504,13 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
             playBtn(Icons.skip_next, false, () => Core.I.send('step'), 'Step'),
           ]),
         ),
-        GIconButton(Icons.undo, tooltip: st.undo == null ? 'Undo' : 'Undo ${st.undo}', onTap: st.undo == null || st.playing ? null : () => Core.I.send('undo')),
-        GIconButton(Icons.redo, tooltip: st.redo == null ? 'Redo' : 'Redo ${st.redo}', onTap: st.redo == null || st.playing ? null : () => Core.I.send('redo')),
-        GIconButton(Icons.save_outlined, tooltip: 'Save Scene', onTap: () => Core.I.send('save'), color: st.dirty ? G.warn : null),
-        const SizedBox(width: 4),
+        GIconButton(Icons.undo, tooltip: st.undo == null ? 'Undo' : 'Undo ${st.undo}', width: 26, onTap: st.undo == null || st.playing ? null : () => Core.I.send('undo')),
+        GIconButton(Icons.redo, tooltip: st.redo == null ? 'Redo' : 'Redo ${st.redo}', width: 26, onTap: st.redo == null || st.playing ? null : () => Core.I.send('redo')),
+        GIconButton(Icons.save_outlined, tooltip: 'Save Scene', width: 26, onTap: () => Core.I.send('save'), color: st.dirty ? G.warn : null),
+        const SizedBox(width: 2),
+        drop('Layers', Icons.layers_outlined, () => layerItems(st)),
+        drop('Layout', Icons.dashboard_outlined, layoutItems),
+        const SizedBox(width: 2),
         Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: GButton('Build', icon: Icons.android, height: 24, onTap: openBuild)),
         const SizedBox(width: 6),
       ]),
@@ -336,7 +524,7 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
         final last = Core.I.console.last;
         final color = last == null ? G.textDim : last.type == 'error' ? G.error : last.type == 'warning' ? G.warn : G.textDim;
         return GestureDetector(
-          onTap: () => setState(() { bottomTab = 1; lay.bottomOpen = true; portraitTab = 3; }),
+          onTap: () => showTab('console'),
           child: Container(
             height: 20,
             color: G.bar,
@@ -346,6 +534,7 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
               const SizedBox(width: 5),
               Expanded(child: Text(last == null ? 'Ready' : last.msg.split('\n').first, style: G.t(size: 11, color: color), overflow: TextOverflow.ellipsis, maxLines: 1)),
               if (st.errors > 0) Text('${st.errors} compile error${st.errors > 1 ? 's' : ''}', style: G.t(size: 11, color: G.error)),
+              if (st.selCount > 1) Padding(padding: const EdgeInsets.only(left: 10), child: Text('${st.selCount} selected', style: G.t(size: 11, color: G.textDim))),
               const SizedBox(width: 10),
               Text('${st.project}  •  ${st.prefab != null ? 'Prefab ${st.prefab}' : '${st.scene}${st.dirty ? '*' : ''}'}  •  Android', style: G.t(size: 11, color: G.textDim)),
             ]),
@@ -356,37 +545,121 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
   }
 
   /* ------------------------------------------------------------------ panels */
-  Widget inspector() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        PanelTabs(tabs: const [('Inspector', Icons.info_outline)], active: 0, onTab: (_) {}),
-        Expanded(
-          child: Container(
-            color: G.panel,
-            child: ValueListenableBuilder<List<dynamic>>(
-              valueListenable: Core.I.forms['inspector']!,
-              builder: (ctx, items, _) => items.isEmpty
-                  ? Center(child: Text('Select a GameObject or an asset', style: G.t(color: G.textOff)))
-                  : FormView(form: 'inspector', items: items),
-            ),
-          ),
-        ),
-      ]);
+  /// Unity tints the editor panels while in Play mode, as a reminder that edits will be lost.
+  Widget tint(Widget child) => ValueListenableBuilder<EditorState>(
+        valueListenable: Core.I.state,
+        builder: (ctx, st, _) => Stack(children: [
+          Positioned.fill(child: child),
+          if (st.playing) const Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Color(0x2A2F6FB5)))),
+        ]),
+      );
 
-  Widget hierarchy() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget inspectorBody() => Container(
+        color: G.panel,
+        child: ValueListenableBuilder<List<dynamic>>(
+          valueListenable: Core.I.forms['inspector']!,
+          builder: (ctx, items, _) => items.isEmpty
+              ? Center(child: Text('Select a GameObject or an asset', style: G.t(color: G.textOff)))
+              : FormView(form: 'inspector', items: items),
+        ),
+      );
+
+  Widget inspector() => tint(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        PanelTabs(tabs: const [('Inspector', Icons.info_outline)], active: 0, onTab: (_) {}),
+        Expanded(child: inspectorBody()),
+      ]));
+
+  Widget hierarchy() => tint(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PanelTabs(tabs: const [('Hierarchy', Icons.format_list_bulleted)], active: 0, onTab: (_) {}),
         const Expanded(child: HierarchyPanel()),
-      ]);
+      ]));
 
-  Widget bottomPanel() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        PanelTabs(
-          tabs: const [('Project', Icons.folder_outlined), ('Console', Icons.terminal)],
-          active: bottomTab,
-          onTab: (i) => setState(() { if (bottomTab == i) { lay.bottomOpen = !lay.bottomOpen; } else { bottomTab = i; lay.bottomOpen = true; } lay.save(); }),
-          trailing: [GIconButton(lay.bottomOpen ? Icons.expand_more : Icons.expand_less, size: 16, height: 22, onTap: () => setState(() { lay.bottomOpen = !lay.bottomOpen; lay.save(); }))],
-        ),
-        if (lay.bottomOpen) Expanded(child: IndexedStack(index: bottomTab, children: [const ProjectPanel(), ConsolePanel(openScript: (p, l) => openCodeEditor(context, p, line: l))])),
-      ]);
+  Widget tabBody(String id) {
+    switch (id) {
+      case 'project': return const ProjectPanel();
+      case 'console': return ConsolePanel(openScript: (p, l) => openCodeEditor(context, p, line: l));
+      case 'animation': return const AnimationPanel();
+      case 'profiler': return const ProfilerPanel();
+      case 'inspector': return inspectorBody();
+      default: return const HierarchyPanel();
+    }
+  }
+
+  Widget bottomPanel({bool collapsible = true}) {
+    final tabs = bottomTabs;
+    if (!tabs.contains(bottomId)) bottomId = 'project';
+    final active = tabs.indexOf(bottomId);
+    final optional = bottomId == 'animation' || bottomId == 'profiler';
+    return tint(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      PanelTabs(
+        tabs: [for (final t in tabs) _tabInfo[t]!],
+        active: active,
+        onTab: (i) => setState(() { if (bottomId == tabs[i] && collapsible) { lay.bottomOpen = !lay.bottomOpen; } else { bottomId = tabs[i]; lay.bottomOpen = true; } lay.save(); }),
+        trailing: [
+          if (optional) GIconButton(Icons.close, size: 14, height: 22, width: 24, tooltip: 'Close Tab', onTap: () => closeTab(bottomId)),
+          if (collapsible) GIconButton(lay.bottomOpen ? Icons.expand_more : Icons.expand_less, size: 16, height: 22, onTap: () => setState(() { lay.bottomOpen = !lay.bottomOpen; lay.save(); })),
+        ],
+      ),
+      if (lay.bottomOpen || !collapsible) Expanded(child: IndexedStack(index: active, children: [for (final t in tabs) KeyedSubtree(key: ValueKey('tab-$t'), child: tabBody(t))])),
+    ]));
+  }
 
   Widget viewport() => ViewportPanel(key: engineViewKey, onLighting: openLighting, maximized: maximized, onDoubleTapTab: () => setState(() => maximized = !maximized));
+
+  Widget landscape(BoxConstraints bc) {
+    final w = bc.maxWidth;
+    final right = lay.right.clamp(200.0, math.max<double>(200.0, w * 0.45));
+    final left = lay.left.clamp(130.0, math.max<double>(130.0, w * 0.35));
+    final availH = bc.maxHeight - 52;
+    final bottom = lay.bottomOpen ? lay.bottom.clamp(80.0, math.max<double>(80.0, availH * 0.75)) : 24.0;
+    final leftSplit = Splitter(vertical: true, onDrag: (dx) => setState(() => lay.left = (lay.left + dx).clamp(130.0, w * 0.4)), onEnd: lay.save);
+    final rightSplit = Splitter(vertical: true, onDrag: (dx) => setState(() => lay.right = (lay.right - dx).clamp(200.0, w * 0.45)), onEnd: lay.save);
+    final bottomSplit = Splitter(vertical: false, onDrag: (dy) => setState(() => lay.bottom = (lay.bottom - dy).clamp(80.0, availH * 0.75)), onEnd: lay.save);
+    switch (lay.preset) {
+      case 'tall': // Scene full height; Hierarchy over Project/Console on the left
+        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(width: left, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: hierarchy()),
+            bottomSplit,
+            SizedBox(height: lay.bottomOpen ? bottom : 24.0, child: bottomPanel()),
+          ])),
+          leftSplit,
+          Expanded(child: viewport()),
+          rightSplit,
+          SizedBox(width: right, child: inspector()),
+        ]);
+      case 'wide': // the bottom panel spans the whole width
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(width: left, child: hierarchy()),
+            leftSplit,
+            Expanded(child: viewport()),
+            rightSplit,
+            SizedBox(width: right, child: inspector()),
+          ])),
+          if (lay.bottomOpen) bottomSplit,
+          SizedBox(height: bottom, child: bottomPanel()),
+        ]);
+      default:
+        return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  SizedBox(width: left, child: hierarchy()),
+                  leftSplit,
+                  Expanded(child: viewport()),
+                ]),
+              ),
+              if (lay.bottomOpen) bottomSplit,
+              SizedBox(height: bottom, child: bottomPanel()),
+            ]),
+          ),
+          rightSplit,
+          SizedBox(width: right, child: inspector()),
+        ]);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -403,54 +676,29 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
             if (maximized || maxPlay) {
               body = viewport();
             } else if (portrait) {
+              final ids = ['hierarchy', 'inspector', 'project', 'console', if (animTab) 'animation', if (profTab) 'profiler'];
+              if (!ids.contains(portraitId)) portraitId = 'hierarchy';
               body = Column(children: [
                 SizedBox(height: bc.maxHeight * 0.42, child: viewport()),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  PanelTabs(tabs: const [('Hierarchy', Icons.format_list_bulleted), ('Inspector', Icons.info_outline), ('Project', Icons.folder_outlined), ('Console', Icons.terminal)], active: portraitTab, onTab: (i) => setState(() => portraitTab = i)),
-                  Expanded(child: IndexedStack(index: portraitTab, children: [
-                    const HierarchyPanel(),
-                    Container(color: G.panel, child: ValueListenableBuilder<List<dynamic>>(valueListenable: Core.I.forms['inspector']!, builder: (ctx, items, _) => FormView(form: 'inspector', items: items))),
-                    const ProjectPanel(),
-                    ConsolePanel(openScript: (p, l) => openCodeEditor(context, p, line: l)),
-                  ])),
-                ])),
+                Expanded(child: tint(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  PanelTabs(tabs: [for (final t in ids) _tabInfo[t]!], active: ids.indexOf(portraitId), onTab: (i) => setState(() => portraitId = ids[i])),
+                  Expanded(child: IndexedStack(index: ids.indexOf(portraitId), children: [for (final t in ids) KeyedSubtree(key: ValueKey('p-$t'), child: tabBody(t))])),
+                ]))),
               ]);
             } else {
-              final w = bc.maxWidth;
-              final right = lay.right.clamp(200.0, math.max<double>(200.0, w * 0.45));
-              final left = lay.left.clamp(130.0, math.max<double>(130.0, w * 0.35));
-              final availH = bc.maxHeight - 52;
-              final bottom = lay.bottomOpen ? lay.bottom.clamp(80.0, math.max<double>(80.0, availH * 0.7)) : 24.0;
-              body = Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Expanded(
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        SizedBox(width: left, child: hierarchy()),
-                        Splitter(vertical: true, onDrag: (dx) => setState(() => lay.left = (lay.left + dx).clamp(130.0, w * 0.35)), onEnd: lay.save),
-                        Expanded(child: viewport()),
-                      ]),
-                    ),
-                    if (lay.bottomOpen) Splitter(vertical: false, onDrag: (dy) => setState(() => lay.bottom = (lay.bottom - dy).clamp(80.0, availH * 0.7)), onEnd: lay.save),
-                    SizedBox(height: bottom, child: bottomPanel()),
-                  ]),
-                ),
-                Splitter(vertical: true, onDrag: (dx) => setState(() => lay.right = (lay.right - dx).clamp(200.0, w * 0.45)), onEnd: lay.save),
-                SizedBox(width: right, child: inspector()),
-              ]);
+              body = landscape(bc);
             }
             return Column(children: [
               topBar(st, bc.maxWidth),
               Expanded(
                 child: Stack(children: [
                   Positioned.fill(child: body),
-                  if (st.playing) const Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Color(0x0F3D6FA6)))),
                   if (opening)
                     Positioned.fill(
                       child: Container(
                         color: G.panel,
                         child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Image.asset('assets/images/logo.png', width: 64, height: 64),
+                          ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset('assets/images/logo.png', width: 72, height: 72)),
                           const SizedBox(height: 14),
                           Text('Opening $projectName…', style: G.t(size: 13, color: G.textHi)),
                           const SizedBox(height: 12),

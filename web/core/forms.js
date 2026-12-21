@@ -1,13 +1,13 @@
 // Inspector-style forms. The core describes every field as JSON ("descriptors"), the Flutter app
 // draws them with native widgets and sends edits back as actions on the field ids.
-import { ComponentTypes, Transform, Behaviour, MonoBehaviour, Component, GameObject } from '../engine/core.js';
+import { ComponentTypes, Transform, Behaviour, MonoBehaviour, Component, GameObject, DEFAULT_INPUT_AXES } from '../engine/core.js';
 import { Vector3, Vector2, Vector4, Quaternion, Color, Rect } from '../engine/math.js';
 import { List } from '../engine/bcl.js';
 import { nicify } from '../engine/csharp.js';
 import * as Assets from '../engine/assets.js';
 import { pickList, prompt, toast, debounce, host } from './host.js';
 
-const ASSET_REF = { Material: 'Material', AudioClip: 'AudioClip', Texture2D: 'Texture2D', Texture: 'Texture2D', Sprite: 'Texture2D', Mesh: 'Model', Font: 'Font', TextAsset: 'TextAsset', AnimatorController: 'AnimatorController', RuntimeAnimatorController: 'AnimatorController', PhysicMaterial: 'PhysicMaterial', PhysicsMaterial: 'PhysicMaterial' };
+const ASSET_REF = { AnimationClip: 'AnimationClip', Material: 'Material', AudioClip: 'AudioClip', Texture2D: 'Texture2D', Texture: 'Texture2D', Sprite: 'Texture2D', Mesh: 'Model', Font: 'Font', TextAsset: 'TextAsset', AnimatorController: 'AnimatorController', RuntimeAnimatorController: 'AnimatorController', PhysicMaterial: 'PhysicMaterial', PhysicsMaterial: 'PhysicMaterial' };
 const PRIMS = new Set(['float', 'double', 'int', 'long', 'short', 'byte', 'uint', 'bool', 'string', 'char']);
 const typeLabel = (T) => T.$typeName ? nicify(T.$typeName).replace('2 D', '2D').replace('Text Mesh Pro U G U I', 'TextMeshPro - Text (UI)').replace('T M P_ Input Field', 'TextMeshPro - Input Field') : T.name + ' (Script)';
 export function compTitle(c) { const T = c.constructor; if (T.$typeName === 'MissingScript') return (c.data && c.data.script ? nicify(c.data.script) : 'Missing') + ' (Script)'; if (c instanceof MonoBehaviour) return nicify(T.name) + ' (Script)'; return typeLabel(T); }
@@ -18,8 +18,8 @@ export function compIcon(c) {
   if (n === 'ParticleSystem') return 'particles'; if (/Anim/.test(n)) return 'anim'; if (/Line|Trail/.test(n)) return 'line'; if (/NavMesh/.test(n)) return 'nav';
   if (/Canvas|Text|Image|Button|Slider|Toggle|Input|Joystick|EventSystem|Module|Group/.test(n)) return 'ui'; return 'component';
 }
-export function fileIcon(f) { return { Folder: 'folder', MonoScript: 'script', Scene: 'scene', Prefab: 'prefab', Material: 'material', Texture2D: 'texture', Model: 'model', AudioClip: 'audio', TextAsset: 'text', Font: 'font', AnimatorController: 'animator', PhysicMaterial: 'physicmat' }[f.type] || 'file'; }
-function refIcon(v, type) { if (type === 'GameObject') return v && v.$template ? 'prefab' : 'cube'; if (type === 'Transform') return 'transform'; if (type === 'Material') return 'material'; if (type === 'AudioClip') return 'audio'; if (/Texture|Sprite/.test(type)) return 'texture'; if (type === 'Mesh') return 'model'; if (type === 'Font') return 'font'; if (/Animator/.test(type)) return 'animator'; return 'cube'; }
+export function fileIcon(f) { return { Folder: 'folder', MonoScript: 'script', Scene: 'scene', Prefab: 'prefab', Material: 'material', Texture2D: 'texture', Model: 'model', AudioClip: 'audio', TextAsset: 'text', Font: 'font', AnimatorController: 'animator', AnimationClip: 'anim', PhysicMaterial: 'physicmat' }[f.type] || 'file'; }
+function refIcon(v, type) { if (type === 'GameObject') return v && v.$template ? 'prefab' : 'cube'; if (type === 'Transform') return 'transform'; if (type === 'Material') return 'material'; if (type === 'AudioClip') return 'audio'; if (/Texture|Sprite/.test(type)) return 'texture'; if (type === 'Mesh') return 'model'; if (type === 'Font') return 'font'; if (type === 'AnimationClip') return 'anim'; if (/Animator/.test(type)) return 'animator'; return 'cube'; }
 function describeRef(v) { if (v instanceof GameObject) return v.name; if (v instanceof Component) return `${v.gameObject.name} (${nicify(v.constructor.$typeName || v.constructor.name)})`; if (v && v.name) return v.name; return String(v); }
 export function fmt(v) { if (typeof v !== 'number' || !isFinite(v)) return v ?? 0; const r = Math.round(v * 100000) / 100000; return Math.abs(r) < 1e-9 ? 0 : r; }
 export function evalNum(s) { if (typeof s === 'number') return isFinite(s) ? s : null; s = String(s).trim(); if (/^[-+*/().\d\se]+$/.test(s)) { try { const v = Function('"use strict";return (' + s + ')')(); return typeof v === 'number' && isFinite(v) ? v : null; } catch { return null; } } const v = parseFloat(s); return isFinite(v) ? v : null; }
@@ -37,7 +37,8 @@ export class Form {
   reg(key, handler) { const id = this.id(key); this.h.set(id, handler); return id; }
   async action(id, op, value) {
     const hd = this.h.get(id); if (!hd || typeof hd[op] !== 'function') return null;
-    const r = await hd[op](value);
+    const run = () => hd[op](value);
+    const r = this.opts.wrap && op !== 'pick' && op !== 'toggle' ? await this.opts.wrap(run, op) : await run();
     if (op !== 'pick') { this.changed(); this.push(); }
     return r === undefined ? null : r;
   }
@@ -124,6 +125,7 @@ export class Form {
       pick: async () => { const items = await this.objectCandidates(type); this.picks.set(id, items); return items.map(i => ({ label: i.label, sub: i.sub || '', icon: i.icon || '' })); },
       pickSet: async (i) => { const items = this.picks.get(id); const it = items && items[+i]; if (!it) return; set(await this.resolvePick(type, it)); },
       clear: () => set(null),
+      drop: async (p) => { const v = await this.resolveDrop(type, p || {}); if (v === undefined || v === null) { toast(`Type mismatch: that can't be used as ${nicify(type)}`, 'err'); return; } set(v); },
       click: () => { const cur = get(); if (cur instanceof GameObject || cur instanceof Component) { const g = cur instanceof GameObject ? cur : cur.gameObject; if (g.$template && g.$prefabGuid) core.selectAssetByGuid(g.$prefabGuid); else core.select(g); } else if (cur && cur.$guid) core.selectAssetByGuid(cur.$guid); },
     });
     return { k: 'obj', id, l: label, v: v ? describeRef(v) : `None (${nicify(type)})`, none: !v, icon: v ? refIcon(v, type) : '', type: nicify(type) };
@@ -149,6 +151,24 @@ export class Form {
       if (isGO) for (const f of core.project.ofType('Model')) items.push({ label: f.path.split('/').pop(), sub: 'Assets (Model)', icon: 'model', guid: f.guid, model: true });
     }
     return items;
+  }
+  // drag & drop from the Hierarchy or the Project window onto an object field
+  async resolveDrop(type, p) {
+    const core = this.core; const eng = core.engine;
+    if (p.kind === 'go') {
+      const go = eng.resolveRef(p.sid); if (!go) return undefined;
+      if (type === 'GameObject') return go; if (type === 'Transform') return go.transform;
+      const T = eng.typeByName(type) || eng.scriptClasses[type];
+      if (T) return go.GetComponent(T) || undefined;
+      if (type && type.startsWith('I')) { for (const c of go.components) if (c.constructor.$interfaces && c.constructor.$interfaces.includes(type)) return c; }
+      return undefined;
+    }
+    const f = p.path ? core.project.files.get(p.path) : (p.guid ? core.project.byGuid(p.guid) : null); if (!f) return undefined;
+    const assetType = ASSET_REF[type];
+    if (assetType) { if (f.type !== assetType) return undefined; return this.resolvePick(type, { guid: f.guid }); }
+    if (f.type === 'Prefab' && (type === 'GameObject' || type === 'Transform' || eng.typeByName(type) || eng.scriptClasses[type])) return (await this.resolvePick(type, { guid: f.guid, prefab: true })) || undefined;
+    if (f.type === 'Model' && type === 'GameObject') return this.resolvePick(type, { guid: f.guid, model: true });
+    return undefined;
   }
   async resolvePick(type, it) {
     const eng = this.core.engine;
@@ -220,7 +240,7 @@ function methodOptions(go) {
 
 /* ================================================================== Inspector */
 export function inspectorForm(core) {
-  const form = new Form(core, 'inspector', (f) => buildInspector(core, f), { undo: true, changed: () => { core.markDirty(); core.sceneView && core.sceneView.rebuildSelection(); core.pushHierSoon(); } });
+  const form = new Form(core, 'inspector', (f) => buildInspector(core, f), { undo: true, wrap: (run, op) => core.inspectorEdit(run, op), changed: () => { core.markDirty(); core.sceneView && core.sceneView.rebuildSelection(); core.pushHierSoon(); } });
   return form;
 }
 function buildInspector(core, f) {
@@ -244,8 +264,11 @@ function goInspector(core, f, go) {
     name: go.name, active: go.activeSelf, static: !!go.isStatic, tag: Math.max(0, S.tags.indexOf(go.tag)), tags: S.tags, layer: go.layer, layers, prefab: !!go.$prefabGuid, icon: go.$prefabGuid ? 'prefab' : 'cube',
   });
   const hideTransform = !!go.GetComponent(ComponentTypes.get('RectTransform'));
+  const others = (core.selection || []).filter(g => g && g !== go && !g.$destroyed);
+  if (others.length) items.push(f.note(`${others.length + 1} GameObjects selected. Showing "${go.name}" (the active object); edits apply to every selected object.`));
   go.components.forEach((c, ci) => {
     if (c instanceof Transform && hideTransform) return;
+    if (others.length && !(c instanceof Transform) && !others.every(o => o.components.some(x => compKey(x) === compKey(c)))) return;
     items.push(f.scope('c' + ci + ':' + (c.constructor.$typeName || c.constructor.name), () => componentBlock(core, f, go, c, ci)));
   });
   const mr = go.components.find(c => c._mats);
@@ -253,6 +276,7 @@ function goInspector(core, f, go) {
   items.push({ k: 'addcomp', id: f.reg('addcomp', {}) });
   return items;
 }
+export function compKey(c) { return c instanceof MonoBehaviour ? 'script:' + c.constructor.name : (c.constructor.$typeName || c.constructor.name); }
 function componentBlock(core, f, go, c, ci) {
   const T = c.constructor; const okey = f.id('open');
   const enabledProp = c instanceof Behaviour || ('enabled' in c && !(c instanceof Transform) && T.$typeName !== 'MeshFilter' && T.$typeName !== 'Rigidbody');
@@ -304,7 +328,11 @@ function componentBody(core, f, go, c) {
     out.push(f.value(s.label || nicify(s.n), s.t, () => c[s.n], (v) => { c[s.n] = v; }, { ...s, key: s.n, enumValues: s.t === 'enum' ? s.o : null, labels: s.labels, range: s.range }));
   }
   if (tn === 'Canvas') out.push(f.note('UI is drawn in the Game view. Screen Space - Overlay is used on phones.'));
-  if (tn === 'Animator' || tn === 'Animation') { const mdl = c.model && c.model(); out.push(f.note(mdl ? `Clips: ${mdl.clips.map(x => x.name).join(', ') || 'none'}` : 'Add this to a GameObject with an imported model to play its clips.')); }
+  if (tn === 'Animator' || tn === 'Animation') {
+    const ctrlFile = tn === 'Animator' && c.controller && c.controller.$guid ? core.project.byGuid(c.controller.$guid) : null;
+    out.push(f.buttons([{ l: 'Animation Window', icon: 'anim', click: () => core.post({ t: 'cmd', cmd: 'animation' }) }, ctrlFile ? { l: 'Open Animator', icon: 'animator', click: () => core.post({ t: 'openAnimator', path: ctrlFile.path }) } : null]));
+    const mdl = c.model && c.model(); if (mdl && mdl.clips.length) out.push(f.note(`Model clips: ${mdl.clips.map(x => x.name).join(', ')}`));
+  }
   return out;
 }
 function constraintsFields(f, c) {
@@ -382,6 +410,18 @@ function assetInspector(core, f, file) {
       break;
     }
     case 'AnimatorController': items.push(f.buttons([{ l: 'Open Animator', primary: true, click: () => core.post({ t: 'openAnimator', path: file.path }) }])); break;
+    case 'AnimationClip': {
+      const clip = loaded('anim:' + file.guid, () => eng.assets.load(file.guid));
+      items.push(f.buttons([{ l: 'Open Animation Window', primary: true, icon: 'anim', click: () => core.post({ t: 'cmd', cmd: 'animation' }) }]));
+      if (clip) {
+        const save = debounce(() => proj.writeText(file.path, JSON.stringify(clip.data, (k, v) => (k === '_s' || k === '_rev' ? undefined : v), 1)), 250);
+        items.push(f.header('Clip'), f.value('Loop Time', 'bool', () => clip.loop, (v) => { clip.data.loop = !!v; save(); }), f.value('Sample Rate', 'int', () => clip.frameRate, (v) => { clip.data.frameRate = Math.max(1, Math.min(240, v)); save(); }, { min: 1 }),
+          f.note(`Length ${clip.length.toFixed(3)} s (${Math.round(clip.length * clip.frameRate)} frames), ${clip.curves.length} curve(s), ${clip.events.length} event(s)`));
+        const props = [...new Set(clip.curves.map(c => `${c.path ? c.path + ' : ' : ''}${c.type}.${c.prop.split('.')[0]}`))];
+        if (props.length) items.push({ k: 'code', text: props.join('\n') });
+      }
+      break;
+    }
     case 'Font': items.push(f.note('Use this font in Text components (Font field).')); break;
     default: items.push(f.note(file.path));
   }
@@ -417,9 +457,9 @@ function materialBlock(core, f, m, expanded) {
 }
 
 /* ================================================================== settings windows */
-const SETTINGS_PAGES = ['Player', 'Tags and Layers', 'Physics', 'Time', 'Quality', 'Editor'];
+const SETTINGS_PAGES = ['Audio', 'Editor', 'Input Manager', 'Physics', 'Player', 'Quality', 'Tags and Layers', 'Time'];
 export function settingsForm(core) {
-  const save = debounce(() => { core.project.saveSettings(); Object.assign(core.engine.settings, core.project.settings); core.pushState(); }, 150);
+  const save = debounce(() => { core.project.saveSettings(); Object.assign(core.engine.settings, core.project.settings); core.savePrefs(); core.applyViewPrefs(); core.pushState(); }, 150);
   const form = new Form(core, 'settings', (f) => buildSettings(core, f), { undo: false, changed: save });
   form.page = 'Player';
   return form;
@@ -459,10 +499,39 @@ function buildSettings(core, f) {
       for (let i = 0; i < 32; i++) { const builtin = i < 8 && [0, 1, 2, 4, 5].includes(i); items.push(builtin ? f.note(`Builtin Layer ${i}: ${S.layers[i]}`) : f.value(`User Layer ${i}`, 'string', () => S.layers[i] || '', (v) => { S.layers[i] = String(v); }, { key: 'layer' + i })); }
       break;
     }
-    case 'Physics': items.push(f.vec('Gravity', 3, () => new Vector3(...S.gravity), (v) => { S.gravity = [v.x, v.y, v.z]; })); break;
-    case 'Time': S.fixedTimestep ??= 0.02; items.push(num('Fixed Timestep', 'fixedTimestep', S, { min: 0.001 })); break;
+    case 'Physics': {
+      items.push(f.vec('Gravity', 3, () => new Vector3(...S.gravity), (v) => { S.gravity = [v.x, v.y, v.z]; }));
+      S.layerCollisionIgnore ||= [];
+      const named = S.layers.map((l, i) => (l ? { i, l } : null)).filter(Boolean); const ign = new Set(S.layerCollisionIgnore);
+      const key = (a, b) => Math.min(a, b) + ':' + Math.max(a, b);
+      items.push(f.header('Layer Collision Matrix'), {
+        k: 'matrix', id: f.reg('lcm', { set: ([a, b, on]) => { const st = new Set(S.layerCollisionIgnore); if (on) st.delete(key(+a, +b)); else st.add(key(+a, +b)); S.layerCollisionIgnore = [...st]; } }),
+        labels: named.map(x => x.l), idx: named.map(x => x.i), v: named.map(a => named.map(b => !ign.has(key(a.i, b.i)))),
+      }, f.note('Unticked pairs of layers never collide (Physics.IgnoreLayerCollision).'));
+      break;
+    }
+    case 'Time': S.fixedTimestep ??= 0.02; S.maxDeltaTime ??= 0.3333333; S.timeScale ??= 1;
+      items.push(num('Fixed Timestep', 'fixedTimestep', S, { min: 0.001 }), num('Maximum Allowed Timestep', 'maxDeltaTime', S, { min: 0.001 }), num('Time Scale', 'timeScale', S, { range: [0, 100] })); break;
+    case 'Audio': S.globalVolume ??= 1; items.push(num('Global Volume', 'globalVolume', S, { range: [0, 1] }), f.note('Scales the volume of every sound (AudioListener.volume multiplies it at runtime).')); break;
     case 'Quality': items.push(en('Quality Level', 'quality', ['Low', 'Medium', 'High']), f.note('Low turns off shadows and anti-aliasing for older phones. Applies after reopening the project and in builds.')); break;
-    case 'Editor': items.push(bool('Camera preview in Scene view', 'cameraPreview', core.prefs), bool('Maximize Game view on Play', 'maximizeOnPlay', core.prefs), bool('Show stats in Game view', 'stats', core.prefs)); break;
+    case 'Input Manager': {
+      if (!Array.isArray(S.inputAxes) || !S.inputAxes.length) S.inputAxes = JSON.parse(JSON.stringify(DEFAULT_INPUT_AXES));
+      const axes = S.inputAxes;
+      items.push(f.note('Axes and buttons for Input.GetAxis, GetAxisRaw and GetButton. Key names: A-Z, Alpha0-9, Space, LeftArrow, LeftShift, Mouse0...'));
+      axes.forEach((a, i) => f.scope('axis' + i, () => {
+        const okey = f.id('open'); const open = f.isOpen(okey, false);
+        const id = f.reg('fold', { toggle: () => f.open.set(okey, !f.isOpen(okey, false)) });
+        const sub = open ? [str('Name', 'name', a), str('Negative Button', 'neg', a), str('Positive Button', 'pos', a), str('Alt Negative Button', 'altNeg', a), str('Alt Positive Button', 'altPos', a),
+          num('Gravity', 'gravity', a, { min: 0 }), num('Dead', 'dead', a, { min: 0 }), num('Sensitivity', 'sensitivity', a, { min: 0 }), bool('Snap', 'snap', a), bool('Invert', 'invert', a)] : [];
+        items.push({ k: 'group', id, l: a.name || 'Axis ' + i, open, items: sub });
+      }));
+      items.push(f.buttons([{ l: 'Add Axis', click: () => axes.push({ name: 'New Axis', neg: '', pos: '', altNeg: '', altPos: '', gravity: 1000, dead: 0.001, sensitivity: 1000, snap: false, invert: false }) },
+        axes.length ? { l: 'Remove Last', click: () => axes.pop() } : null, { l: 'Reset to Defaults', click: () => { S.inputAxes = JSON.parse(JSON.stringify(DEFAULT_INPUT_AXES)); } }]));
+      break;
+    }
+    case 'Editor': items.push(f.header('Scene View'), bool('Camera Preview', 'cameraPreview', core.prefs), bool('Selection Outline', 'selOutline', core.prefs), bool('Selection Wire', 'selWire', core.prefs), num('3D Icon Size', 'iconSize', core.prefs, { range: [0.3, 2] }), num('Field of View', 'sceneFov', core.prefs, { range: [10, 120] }),
+      f.header('Game View'), bool('Maximize On Play', 'maximizeOnPlay', core.prefs), bool('Stats', 'stats', core.prefs), bool('UI Editing Handles', 'uiHandles', core.prefs),
+      f.header('Grid and Snap'), num('Move Increment', 'move', core.prefs.snapInc ||= { move: 0.25, rotate: 15, scale: 0.1 }, { min: 0.001 }), num('Rotate Increment', 'rotate', core.prefs.snapInc, { min: 0.1 }), num('Scale Increment', 'scale', core.prefs.snapInc, { min: 0.001 })); break;
   }
   return items;
 }

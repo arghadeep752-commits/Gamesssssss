@@ -9,6 +9,7 @@ import { UObject } from './core.js';
 import { Color, Vector2, Vector3, Bounds } from './math.js';
 
 import { ASSET_TYPES, assetTypeOf } from './assettypes.js';
+import { AnimationClip } from './anim.js';
 export { ASSET_TYPES, assetTypeOf };
 
 /* --------------------------------------------------------------- C# facing asset classes */
@@ -227,6 +228,7 @@ export class AssetDB {
       case 'Prefab': { const d = JSON.parse(await P.readText(e.path)); return { $prefabData: d, name, $guid: e.guid, isPrefab: true }; }
       case 'Scene': { const d = JSON.parse(await P.readText(e.path)); return { $sceneData: d, name }; }
       case 'AnimatorController': { const d = JSON.parse(await P.readText(e.path)); return { $controller: d, name }; }
+      case 'AnimationClip': { const d = JSON.parse(await P.readText(e.path) || '{}'); return new AnimationClip(d, name); }
       case 'PhysicMaterial': { const d = JSON.parse(await P.readText(e.path)); return new PhysicMaterial(d); }
       case 'TextAsset': return new TextAsset(await P.readText(e.path), name);
       case 'MonoScript': return { name, $script: true, text: await P.readText(e.path) };

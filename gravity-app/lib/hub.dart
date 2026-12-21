@@ -133,7 +133,7 @@ class _HubScreenState extends State<HubScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 16, 10, 18),
                 child: Row(children: [
-                  ClipRRect(borderRadius: BorderRadius.circular(7), child: Image.asset('assets/images/logo.png', width: 30, height: 30)),
+                  ClipRRect(borderRadius: BorderRadius.circular(7), child: Image.asset('assets/images/logo_mark.png', width: 30, height: 30)),
                   const SizedBox(width: 10),
                   Expanded(child: Text('Gravity\nGame Maker', style: G.t(size: 13, weight: FontWeight.w600, color: G.textHi, height: 1.15))),
                 ]),

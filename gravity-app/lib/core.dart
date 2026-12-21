@@ -30,21 +30,49 @@ class EditorState {
   int get errors => (j['errors'] as num?)?.toInt() ?? 0;
   bool get hasClipboard => j['hasClipboard'] == true;
   String? get selected => j['selected'] as String?;
+  int get selCount => (j['selCount'] as num?)?.toInt() ?? 0;
+  bool get multi => j['multi'] == true;
+  int get layerMask => (j['layerMask'] as num?)?.toInt() ?? -1;
+  int get hiddenCount => (j['hidden'] as num?)?.toInt() ?? 0;
+  /// named layers as (index, name)
+  List<(int, String)> get layers => ((j['layers'] as List?) ?? const []).map((x) {
+        final l = x as List;
+        return ((l[0] as num).toInt(), '${l[1]}');
+      }).toList();
+  String prefStr(String k, String def) => prefs[k] is String ? prefs[k] as String : def;
+  double prefNum(String k, double def) => prefs[k] is num ? (prefs[k] as num).toDouble() : def;
+  Map<String, dynamic> get snapInc => Map<String, dynamic>.from((prefs['snapInc'] as Map?) ?? const {'move': 0.25, 'rotate': 15, 'scale': 0.1});
   Map<String, dynamic> get prefs => Map<String, dynamic>.from((j['prefs'] as Map?) ?? const {});
   Map<String, dynamic> get settings => Map<String, dynamic>.from((j['settings'] as Map?) ?? const {});
   bool pref(String k, [bool def = false]) => prefs[k] is bool ? prefs[k] as bool : def;
 }
 
 class HNode {
-  HNode(this.id, this.name, this.active, this.activeSelf, this.prefab, this.children);
+  HNode(this.id, this.name, this.active, this.activeSelf, this.prefab, this.children, {this.hidden = false, this.unpickable = false});
   final String id;
   final String name;
   final bool active;
   final bool activeSelf;
   final bool prefab;
+  final bool hidden; // scene visibility (eye)
+  final bool unpickable; // scene picking (hand)
   final List<HNode> children;
   static HNode from(Map<String, dynamic> j) => HNode('${j['i']}', '${j['n']}', j['a'] == true, j['s'] == true, j['p'] == true,
-      ((j['c'] as List?) ?? const []).map((c) => HNode.from(Map<String, dynamic>.from(c as Map))).toList());
+      ((j['c'] as List?) ?? const []).map((c) => HNode.from(Map<String, dynamic>.from(c as Map))).toList(), hidden: j['h'] == true, unpickable: j['u'] == true);
+}
+
+/// Something dragged between panels: an asset from the Project window or GameObjects from the Hierarchy.
+class DragPayload {
+  DragPayload.asset(this.path, this.type, this.name) : kind = 'asset', sid = null, sids = const [];
+  DragPayload.go(String id, this.name, {this.sids = const []}) : kind = 'go', sid = id, path = null, type = 'GameObject';
+  final String kind;
+  final String? path;
+  final String? sid;
+  final List<String> sids;
+  final String type;
+  final String name;
+  bool get isAsset => kind == 'asset';
+  Map<String, dynamic> toJson() => {'kind': kind, if (path != null) 'path': path, if (sid != null) 'sid': sid, if (sids.isNotEmpty) 'sids': sids, 'type': type};
 }
 
 class HierData {
@@ -121,6 +149,10 @@ class Core {
   final state = ValueNotifier<EditorState>(EditorState());
   final hier = ValueNotifier<HierData>(HierData('', false, false, const []));
   final selSid = ValueNotifier<String?>(null);
+  final selSids = ValueNotifier<List<String>>(const []);
+  final anim = ValueNotifier<Map<String, dynamic>?>(null); // Animation window state
+  final animTime = ValueNotifier<double>(0);
+  List<Map<String, dynamic>> componentMenu = const []; // Component menu categories (refreshed after compiles)
   final selPath = ValueNotifier<String?>(null);
   final files = ValueNotifier<List<FileEntry>>(const []);
   final console = ConsoleModel();
@@ -222,7 +254,15 @@ class Core {
         break;
       case 'sel':
         selSid.value = m['sid'] as String?;
+        selSids.value = ((m['sids'] as List?) ?? const []).map((x) => '$x').toList();
         selPath.value = m['path'] as String?;
+        break;
+      case 'anim':
+        anim.value = m;
+        animTime.value = (m['time'] as num?)?.toDouble() ?? 0;
+        break;
+      case 'animTime':
+        animTime.value = (m['time'] as num?)?.toDouble() ?? 0;
         break;
       case 'form':
         final f = forms[m['name']];
@@ -242,6 +282,7 @@ class Core {
         break;
       case 'compiled':
         console.setCompile(((m['entries'] as List?) ?? const []).map((e) => LogEntry.from(Map<String, dynamic>.from(e as Map))).toList());
+        refreshComponentMenu();
         break;
       case 'toast':
         onToast?.call('${m['msg']}', '${m['kind'] ?? ''}');
@@ -262,6 +303,13 @@ class Core {
       default:
         events.add(m);
     }
+  }
+
+  Future<void> refreshComponentMenu() async {
+    try {
+      final r = await call('addComponentList');
+      if (r is List) componentMenu = r.map((x) => Map<String, dynamic>.from(x as Map)).toList();
+    } catch (_) {}
   }
 
   // Projects live in <files>/projects/<name>; the hub reads them directly.

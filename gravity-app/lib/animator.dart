@@ -18,19 +18,23 @@ Future<void> openAnimator(BuildContext context, String path) async {
     d = {};
   }
   List<dynamic> clips = const [];
+  List<dynamic> anims = const [];
   try {
     final c = await Core.I.call('modelClips');
     if (c is List) clips = c;
+    final a = await Core.I.call('animClips');
+    if (a is List) anims = a;
   } catch (_) {}
   if (!context.mounted) return;
-  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AnimatorScreen(path: path, data: d, clips: clips.map((x) => '$x').toList())));
+  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AnimatorScreen(path: path, data: d, clips: clips.map((x) => '$x').toList(), anims: anims.map((x) => Map<String, dynamic>.from(x as Map)).toList())));
 }
 
 class AnimatorScreen extends StatefulWidget {
-  const AnimatorScreen({super.key, required this.path, required this.data, required this.clips});
+  const AnimatorScreen({super.key, required this.path, required this.data, required this.clips, this.anims = const []});
   final String path;
   final Map<String, dynamic> data;
   final List<String> clips;
+  final List<Map<String, dynamic>> anims; // .anim clips: {guid, name, path}
   @override
   State<AnimatorScreen> createState() => _AnimatorScreenState();
 }
@@ -97,7 +101,7 @@ class _AnimatorScreenState extends State<AnimatorScreen> {
     var n = 'New State';
     for (var i = 1; states.any((s) => s['name'] == n); i++) { n = 'New State $i'; }
     final c = Offset(-pan.dx + 260, -pan.dy + 120);
-    states.add({'name': n, 'clip': widget.clips.isNotEmpty ? widget.clips.first : '', 'speed': 1.0, 'loop': true, 'pos': [c.dx, c.dy]});
+    states.add({'name': n, 'clip': '', 'speed': 1.0, 'loop': true, 'pos': [c.dx, c.dy]});
     if ((d['defaultState'] as String).isEmpty) d['defaultState'] = n;
     selState = n; selTrans = null;
     changed();
@@ -291,11 +295,22 @@ class _AnimatorScreenState extends State<AnimatorScreen> {
     if (selState != null && states.any((s) => s['name'] == selState)) {
       final s = states.firstWhere((x) => x['name'] == selState);
       final clipOpts = {...widget.clips, if ('${s['clip'] ?? ''}'.isNotEmpty) '${s['clip']}'}.toList();
+      final anims = widget.anims;
+      final motion = s['motion'] is Map ? '${(s['motion'] as Map)['asset'] ?? ''}' : '';
+      final ai = anims.indexWhere((a) => a['guid'] == motion);
+      final motionIndex = motion.isNotEmpty ? (ai >= 0 ? ai + 1 : -1) : ('${s['clip'] ?? ''}'.isEmpty ? 0 : 1 + anims.length + clipOpts.indexOf('${s['clip']}'));
       body = ListView(padding: const EdgeInsets.all(8), children: [
         _row('Name', GTextField(value: '${s['name']}', onCommit: (v) => renameState(s, v))),
-        _row('Motion', clipOpts.isEmpty
-            ? GTextField(value: '${s['clip'] ?? ''}', hint: 'clip name', onCommit: (v) { s['clip'] = v; changed(); })
-            : GDropdown(options: ['None', ...clipOpts], index: clipOpts.indexOf('${s['clip']}') + 1, onSelect: (i) { s['clip'] = i == 0 ? '' : clipOpts[i - 1]; changed(); })),
+        _row('Motion', GDropdown(
+          options: ['None', ...anims.map((a) => '${a['name']}  (Animation Clip)'), ...clipOpts.map((c) => '$c  (Model)')],
+          index: motionIndex,
+          label: motionIndex < 0 ? 'Missing clip' : null,
+          onSelect: (i) {
+            if (i == 0) { s['clip'] = ''; s.remove('motion'); }
+            else if (i <= anims.length) { s['motion'] = {'asset': anims[i - 1]['guid']}; s['clip'] = ''; }
+            else { s['clip'] = clipOpts[i - 1 - anims.length]; s.remove('motion'); }
+            changed();
+          })),
         _row('Speed', GTextField(value: '${s['speed'] ?? 1}', numeric: true, onCommit: (v) { s['speed'] = num.tryParse(v) ?? 1; changed(); })),
         _row('Loop Time', Align(alignment: Alignment.centerLeft, child: GCheck(s['loop'] != false, onChanged: (v) { s['loop'] = v; changed(); }))),
         const SizedBox(height: 8),
@@ -305,7 +320,7 @@ class _AnimatorScreenState extends State<AnimatorScreen> {
         for (var i = 0; i < trans.length; i++)
           if (trans[i]['from'] == s['name'])
             InkWell(onTap: () => setState(() { selTrans = i; selState = null; }), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('→ ${trans[i]['to']}', style: G.t(color: G.accentHi)))),
-        if (widget.clips.isEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Import a model with animations (.glb/.fbx) to pick its clips here.', style: G.t(size: 11, color: G.textDim))),
+        if (widget.clips.isEmpty && widget.anims.isEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Create an Animation Clip (Window > Animation > Animation) or import a model with animations (.glb/.fbx) to pick its clips here.', style: G.t(size: 11, color: G.textDim))),
       ]);
     } else if (selTrans != null && selTrans! < trans.length) {
       final t = trans[selTrans!];

@@ -26,6 +26,40 @@ await wait(2500); shot('2_editor');
 const player = hier && hier.nodes.find(n => n.n === 'Player');
 if (player) { await call('select', { sid: player.i }); await wait(1500); shot('3_inspector'); }
 await check('inspector', () => last('form', "m.name === 'inspector'"), f => f && f.items.length > 5);
+
+// ---- real touches on the device (adb input), like a user's fingers ----
+const adb = (cmd) => execSync('adb shell ' + cmd, { stdio: 'pipe' }).toString();
+const dpr = await c.eval('devicePixelRatio');
+await c.eval(`window.__ptr = []; window.gravity.core.view.addEventListener('pointerdown', e => window.__ptr.push([e.clientX, e.clientY]), true); true`);
+await call('select', { sid: null }); await wait(500);
+adb('input tap 720 262'); await wait(900);
+const p0 = await c.eval('window.__ptr[0] || null');
+const off = p0 ? { x: 720 / dpr - p0[0], y: 262 / dpr - p0[1] } : { x: 0, y: 0 };
+await check('touch reaches the Scene view', () => ({ p0, off, dpr }), r => !!r.p0);
+const scr = (x, y) => [Math.round((x + off.x) * dpr), Math.round((y + off.y) * dpr)];
+const playerOnScreen = () => c.eval(`(() => { const core = window.gravity.core; const sv = core.sceneView; const go = core.engine.findByName('Player'); const v = go.obj3d.getWorldPosition(sv.cam.position.clone()); v.project(sv.activeCam); const r = sv.host.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; })()`);
+await check('one-finger orbit', async () => { const y0 = await c.eval('window.gravity.core.sceneView.yaw'); adb('input swipe 640 262 820 262 450'); await wait(900); const y1 = await c.eval('window.gravity.core.sceneView.yaw'); return { y0, y1 }; }, r => Math.abs(r.y1 - r.y0) > 0.3);
+await call('select', { sid: null }); await call('frame', { sid: player && player.i }); await wait(700);
+await check('tap selects an object', async () => { const p = await playerOnScreen(); const [sx, sy] = scr(p[0], p[1]); adb(`input tap ${sx} ${sy}`); await wait(1000); return { p, sel: (await last('state')).selected === (player && player.i) }; }, r => r.sel);
+await check('drag the Move gizmo', async () => {
+  const pos = () => c.eval(`(() => { const p = window.gravity.core.engine.findByName('Player').transform.position; return [p.x, p.y, p.z]; })()`);
+  const a = await pos(); const p = await playerOnScreen(); const [sx, sy] = scr(p[0], p[1]);
+  adb(`input swipe ${sx} ${sy} ${sx + 160} ${sy} 600`); await wait(1000);
+  const b = await pos(); return { a, b, d: Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) };
+}, r => r.d > 0.2);
+shot('3b_touch');
+await call('undo'); await wait(500);
+await check('hierarchy drag & drop (long-press, move, release)', async () => {
+  const h = await last('hier'); const iCam = h.nodes.findIndex(n => n.n === 'Main Camera'); const iP = h.nodes.findIndex(n => n.n === 'Player');
+  const rowY = (i) => Math.round((104 + 22 * i + 11) * 2);
+  adb(`input motionevent DOWN 200 ${rowY(iCam)}`); await wait(750);
+  for (let k = 1; k <= 8; k++) { adb(`input motionevent MOVE 200 ${Math.round(rowY(iCam) + (rowY(iP) - rowY(iCam)) * k / 8)}`); await wait(50); }
+  await wait(250); adb(`input motionevent UP 200 ${rowY(iP)}`); await wait(1000);
+  const h2 = await last('hier'); const pl = h2.nodes.find(n => n.n === 'Player');
+  return { iCam, iP, kids: pl ? pl.c.map(x => x.n) : null };
+}, r => r.kids && r.kids.includes('Main Camera'));
+shot('3c_dragdrop');
+await call('undo'); await wait(500);
 await check('play mode', async () => { await call('play'); await wait(1500); await c.eval('window.gravity.core.engine.U.Input._virtualAxes.v = 1'); await wait(2500); await c.eval('window.gravity.core.engine.U.Input._virtualAxes.v = 0'); shot('4_play'); return c.eval(`window.gravity.core.engine.findByName('Player').transform.position.z`); }, z => z > 3);
 await call('stop'); await wait(800);
 await call('setMode', { mode: 'scene' });
@@ -39,6 +73,27 @@ for (let i = 0; i < 60 && !built; i++) { await wait(1000); built = (await c.eval
 shot('7_built');
 await check('APK built on the phone', () => built, b => b && /Build completed/.test(b));
 fs.writeFileSync('/tmp/built_pkg.txt', 'com.defaultcompany.rollaball');
+
+// ---- Animation window, Profiler, layouts ----
+await call('create', { kind: 'Cube' }); await wait(600);
+await toDart({ t: 'cmd', cmd: 'animation' }); await wait(1500);
+await check('Animation window: create a clip and key it', async () => {
+  await call('anim', { op: 'createClip', name: 'Spin' }); await wait(800);
+  await call('anim', { op: 'addProp', path: '', type: 'Transform', base: 'localEulerAngles' }); await wait(500);
+  await call('anim', { op: 'time', t: 0.5 }); const a = await last('anim'); const ky = a.props.find(p => p.prop === 'localEulerAngles.y');
+  await call('anim', { op: 'setValue', key: ky.key, v: 180 }); await wait(800);
+  const b = await last('anim'); return b.props.map(p => p.prop + ':' + p.keys.length).join(',');
+}, r => /localEulerAngles\.y:3/.test(r));
+shot('9_animation');
+await toDart({ t: 'cmd', cmd: 'profiler' }); await call('play'); await wait(3000); shot('a_profiler');
+await check('profiler samples while playing', () => last('prof'), p => p && p.fps > 0);
+await call('stop'); await wait(800);
+await toDart({ t: 'cmd', cmd: 'layout', preset: 'tall' }); await wait(1200); shot('b_tall');
+await call('setTool', { tool: 'rect' }); await call('setPref', { key: 'drawMode', value: 'shadedWireframe' }); await wait(800); shot('c_rect_wire');
+await call('setTool', { tool: 'move' }); await call('setPref', { key: 'drawMode', value: 'shaded' });
+await toDart({ t: 'cmd', cmd: 'layout', preset: 'default' }); await wait(800);
+await toDart({ t: 'cmd', cmd: 'settings', page: 'Physics' }); await wait(1500); shot('d_physics');
+execSync('adb shell input keyevent 4'); await wait(800);
 const errs = c.logs.filter(l => l.type === 'error' || l.type === 'exception');
 console.log((errs.length ? 'WARN ' : 'ok   ') + 'web console errors: ' + errs.length, errs.slice(0, 5).map(l => l.text.slice(0, 300)));
 c.close();

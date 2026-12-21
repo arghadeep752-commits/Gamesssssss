@@ -139,9 +139,9 @@ export class Engine {
     r.setScissorTest(false); this.sky.visible = true;
     return true;
   }
-  renderWith(cam3d, extraScene) {
+  renderWith(cam3d, extraScene, clearColor = 0x303030) {
     const r = this.renderer; r.setScissorTest(false); r.setViewport(0, 0, this.cssW || 1, this.cssH || 1);
-    r.setClearColor(0x303030, 1); r.clear(true, true, true);
+    r.setClearColor(clearColor, 1); r.clear(true, true, true);
     this.prepareRender(cam3d);
     r.render(this.scene3d, cam3d);
     if (extraScene) { r.clearDepth(); r.render(extraScene, cam3d); }
@@ -649,9 +649,10 @@ export class Engine {
   async startPlay() {
     this.snapshot = this.serializeScene();
     this.playing = true; Application.isPlaying = true;
-    Time.time = 0; Time.frameCount = 0; Time.timeSinceLevelLoad = 0; Time.unscaledTime = 0; Time.fixedTime = 0; Time.timeScale = 1;
+    Time.time = 0; Time.frameCount = 0; Time.timeSinceLevelLoad = 0; Time.unscaledTime = 0; Time.fixedTime = 0; Time.timeScale = +this.settings.timeScale >= 0 && this.settings.timeScale !== undefined ? +this.settings.timeScale : 1;
     this.fixedAcc = 0; this.coroutines = []; this.invokes = []; this.behaviours = []; this.startQueue = []; this.destroyQueue = []; this.timedDestroys = [];
     this.prefabTemplates.clear();
+    this.applyPhysicsSettings();
     this.physics = new Phys.PhysicsWorld(this);
     Input.ResetInputAxes();
     this.buildSceneNow(this.snapshot, this.sceneInfo);
@@ -659,7 +660,17 @@ export class Engine {
   }
   beginPlayer() {
     this.playing = true; Application.isPlaying = true; Application.isEditor = false;
-    this.fixedAcc = 0; this.physics = new Phys.PhysicsWorld(this);
+    this.fixedAcc = 0; this.applyPhysicsSettings(); this.physics = new Phys.PhysicsWorld(this);
+  }
+  // Project Settings: layer collision matrix, time and audio
+  applyPhysicsSettings() {
+    const S = this.settings;
+    this.ignoredLayerPairs = new Set(Array.isArray(S.layerCollisionIgnore) ? S.layerCollisionIgnore : []);
+    Input.configure(S.inputAxes);
+    if (S.maxDeltaTime) Time.maximumDeltaTime = +S.maxDeltaTime || 0.3333;
+    if (S.fixedTimestep) Time.fixedDeltaTime = +S.fixedTimestep || 0.02;
+    if (!this.mode || this.mode !== 'editor') Time.timeScale = S.timeScale !== undefined && +S.timeScale >= 0 ? +S.timeScale : 1;
+    Comps.setAudioMix(this.editorMute, S.globalVolume ?? 1);
   }
   stopPlay() {
     if (!this.playing) return;
@@ -750,7 +761,7 @@ export class Engine {
       this.runStarts();
       this.callAll('FixedUpdate');
       for (const u of this.updatables) u.fixedUpdate && u.fixedUpdate(fdt);
-      if (this.physics) this.physics.step(fdt);
+      if (this.physics) { const p0 = performance.now(); this.physics.step(fdt); this.profPhysics = (this.profPhysics || 0) + performance.now() - p0; }
       this.runCoroutines('fixed');
       Time.deltaTime = savedDt; Time.inFixedTimeStep = false;
     }

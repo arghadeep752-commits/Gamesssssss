@@ -72,6 +72,9 @@ def patch_sources():
     res = os.path.join(MAIN, 'res')
     for d in os.listdir(res):
         if d.startswith('mipmap') or d.startswith('values-night'): shutil.rmtree(os.path.join(res, d))
+    # Flutter's drawable-v21 launch screen would win over ours on every supported Android version
+    v21 = os.path.join(res, 'drawable-v21', 'launch_background.xml')
+    if os.path.isfile(v21): os.remove(v21)
     copy_tree(os.path.join(OVERLAY, 'res'), res)
     assets = os.path.join(OVERLAY, 'assets')
     if not os.path.isfile(os.path.join(assets, 'player_template.apk')): die('android_overlay/assets/player_template.apk missing (run ci/stage_assets.sh first)')
