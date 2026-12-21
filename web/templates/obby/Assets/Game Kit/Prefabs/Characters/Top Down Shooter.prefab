@@ -1,0 +1,277 @@
+{
+ "root": {
+  "id": "g4",
+  "name": "Top Down Shooter",
+  "active": true,
+  "tag": "Player",
+  "layer": 8,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     1,
+     1,
+     1
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "CharacterController",
+    "slopeLimit": 45,
+    "stepOffset": 0.35,
+    "skinWidth": 0.05,
+    "minMoveDistance": 0.001,
+    "center": [
+     0,
+     0.9,
+     0
+    ],
+    "radius": 0.35,
+    "height": 1.8
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.PlayerCharacter",
+    "enabled": true,
+    "fields": {
+     "mode": "TopDown",
+     "moveSpeed": 6,
+     "sprintSpeed": 9,
+     "turnSpeed": 12,
+     "canJump": true,
+     "jumpHeight": 1.4,
+     "doubleJump": false,
+     "gravity": -22,
+     "autoCamera": true,
+     "touchControls": "Auto",
+     "lookSensitivity": 1,
+     "jumpSound": null
+    }
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.Health",
+    "enabled": true,
+    "fields": {
+     "maxHealth": 100,
+     "regenPerSecond": 0,
+     "invulnerableTime": 0.1,
+     "whenDead": "GameOver",
+     "destroyDelay": 0,
+     "deathEffect": null,
+     "hurtSound": {
+      "asset": "7611e502e82b15ac1a9d1c9690952cac"
+     },
+     "deathSound": {
+      "asset": "62ff1486cc2b6a714a3890d42782dfcb"
+     },
+     "scoreOnDeath": 0,
+     "scoreVariable": "Score",
+     "dropOnDeath": [],
+     "dropChance": 0.35,
+     "flashOnHit": true
+    }
+   },
+   {
+    "type": "AudioSource",
+    "enabled": true,
+    "clip": null,
+    "playOnAwake": false,
+    "loop": false,
+    "volume": 1,
+    "pitch": 1,
+    "spatialBlend": 0,
+    "minDistance": 2,
+    "maxDistance": 40,
+    "mute": false
+   }
+  ],
+  "children": [
+   {
+    "id": "g3",
+    "name": "Model",
+    "active": true,
+    "tag": "Untagged",
+    "layer": 8,
+    "components": [
+     {
+      "type": "Transform",
+      "p": [
+       0,
+       0,
+       0
+      ],
+      "r": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ],
+      "e": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "type": "MeshFilter",
+      "sharedMesh": {
+       "asset": "866f4c8d9f4622c52f712763194ac27e"
+      }
+     },
+     {
+      "type": "MeshRenderer",
+      "castShadows": "On",
+      "receiveShadows": true
+     },
+     {
+      "type": "Animator",
+      "enabled": true,
+      "controller": {
+       "asset": "33bec7aeec9eeeb86084b38982131378"
+      },
+      "applyRootMotion": false,
+      "speed": 1
+     }
+    ],
+    "children": [
+     {
+      "id": "g2",
+      "name": "Rifle",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "components": [
+       {
+        "type": "Transform",
+        "p": [
+         0,
+         -0.04,
+         -0.1
+        ],
+        "r": [
+         0,
+         -0.707107,
+         0.707107,
+         0
+        ],
+        "s": [
+         1,
+         1,
+         1
+        ],
+        "e": [
+         90,
+         0,
+         180
+        ]
+       },
+       {
+        "type": "MeshFilter",
+        "sharedMesh": {
+         "asset": "3e992f35e484964dedf7bfc58606bbd1"
+        }
+       },
+       {
+        "type": "MeshRenderer",
+        "castShadows": "On",
+        "receiveShadows": true
+       },
+       {
+        "type": "Script",
+        "script": "Gravity.Gun",
+        "enabled": true,
+        "fields": {
+         "trigger": "Auto",
+         "damage": 18,
+         "fireRate": 5,
+         "range": 14,
+         "spread": 1,
+         "magazineSize": 0,
+         "reserveAmmo": 0,
+         "shootMode": "Hitscan",
+         "targetTag": "Enemy",
+         "shotSound": {
+          "asset": "6f6483bb8779f4fec360a16ea01f369b"
+         },
+         "impactEffect": {
+          "asset": "4e8f4f191fa3b11fdd5ac12f2cb4fbfc"
+         },
+         "tracer": true,
+         "tracerColor": [
+          1,
+          0.85,
+          0.45,
+          1
+         ],
+         "recoil": 0,
+         "muzzle": {
+          "go": "g1",
+          "comp": "Transform"
+         }
+        }
+       }
+      ],
+      "children": [
+       {
+        "id": "g1",
+        "name": "Muzzle",
+        "active": true,
+        "tag": "Untagged",
+        "layer": 0,
+        "components": [
+         {
+          "type": "Transform",
+          "p": [
+           0,
+           0.02,
+           0.4
+          ],
+          "r": [
+           0,
+           0,
+           0,
+           1
+          ],
+          "s": [
+           1,
+           1,
+           1
+          ],
+          "e": [
+           0,
+           0,
+           0
+          ]
+         }
+        ],
+        "children": []
+       }
+      ],
+      "bone": "Root/Armature/Hips/Spine/Chest/UpperArm.R/LowerArm.R/Hand.R"
+     }
+    ]
+   }
+  ]
+ }
+}

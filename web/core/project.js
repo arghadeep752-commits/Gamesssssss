@@ -19,10 +19,31 @@ export async function listProjects() {
   }
   return out.sort((a, b) => b.modified - a.modified);
 }
+// a sample project shipped as files: <folder>/files.json lists every file (Assets/**, ProjectSettings/**)
+async function copyFolderTemplate(t, dir, name) {
+  const list = await (await fetch(`/${t.folder}/files.json`, { cache: 'no-store' })).json();
+  let settings = {};
+  for (const rel of list) {
+    const r = await fetch(`/${t.folder}/${rel.split('/').map(encodeURIComponent).join('/')}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`Template file missing: ${rel}`);
+    if (rel === 'ProjectSettings/ProjectSettings.json') { settings = JSON.parse(await r.text()); continue; }
+    await fs.writeBinary(`${dir}/${rel}`, await r.arrayBuffer());
+  }
+  settings.productName = name;
+  settings.packageName = 'com.defaultcompany.' + (name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'game');
+  return settings;
+}
 export async function createProject(name, templateId) {
   const dir = `${ROOT}/${name}`;
   if (await fs.exists(dir)) throw new Error(`A project named "${name}" already exists.`);
   const t = templates().find(x => x.id === templateId) || templates()[0];
+  if (t.folder) {
+    await fs.mkdirs(dir + '/Assets'); await fs.mkdirs(dir + '/ProjectSettings');
+    const settings = await copyFolderTemplate(t, dir, name);
+    settings.created = Date.now(); settings.lastOpened = Date.now(); settings.template = templateId;
+    await fs.writeText(`${dir}/ProjectSettings/ProjectSettings.json`, JSON.stringify(settings, null, 2));
+    return name;
+  }
   const { files, settings } = t.make(name);
   await fs.mkdirs(dir + '/Assets'); await fs.mkdirs(dir + '/ProjectSettings');
   for (const folder of ['Assets/Scenes', 'Assets/Scripts', 'Assets/Materials', 'Assets/Prefabs']) { await fs.mkdirs(`${dir}/${folder}`); await fs.writeText(`${dir}/${folder}.meta`, JSON.stringify({ guid: newGuid(), folder: true })); }

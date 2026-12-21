@@ -1,0 +1,61 @@
+{
+ "root": {
+  "id": "g1",
+  "name": "Game Rules",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     1,
+     1,
+     1
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.GameManager",
+    "enabled": true,
+    "fields": {
+     "winWhen": "ReachFinish",
+     "winVariable": "Coins",
+     "winValue": 10,
+     "collectTag": "Coin",
+     "surviveSeconds": 60,
+     "loseWhen": "PlayerDies",
+     "lives": 3,
+     "timeLimit": 0,
+     "resetVariables": true,
+     "music": null,
+     "musicVolume": 0.45,
+     "winSound": {
+      "asset": "27f46162ce271db8771517bc8db8b4b0"
+     },
+     "loseSound": {
+      "asset": "62ff1486cc2b6a714a3890d42782dfcb"
+     },
+     "nextScene": ""
+    }
+   }
+  ],
+  "children": []
+ }
+}

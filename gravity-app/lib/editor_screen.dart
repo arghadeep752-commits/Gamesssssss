@@ -14,6 +14,7 @@ import 'console_panel.dart';
 import 'core.dart';
 import 'dialogs.dart';
 import 'forms.dart';
+import 'gamekit.dart';
 import 'hierarchy.dart';
 import 'native.dart';
 import 'profiler.dart';
@@ -69,6 +70,7 @@ const _tabInfo = <String, (String, IconData)>{
   'hierarchy': ('Hierarchy', Icons.format_list_bulleted),
   'inspector': ('Inspector', Icons.info_outline),
   'project': ('Project', Icons.folder_outlined),
+  'gamekit': ('Game Kit', Icons.auto_awesome),
   'console': ('Console', Icons.terminal),
   'animation': ('Animation', Icons.animation),
   'profiler': ('Profiler', Icons.speed),
@@ -85,7 +87,7 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
   String get projectName => widget.request?.project ?? '';
   late final StreamSubscription sub;
 
-  List<String> get bottomTabs => ['project', 'console', if (animTab) 'animation', if (profTab) 'profiler'];
+  List<String> get bottomTabs => ['project', 'gamekit', 'console', if (animTab) 'animation', if (profTab) 'profiler'];
 
   @override
   void initState() {
@@ -404,12 +406,14 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
           MI('Inspector', shortcut: 'Ctrl+3', onTap: () => setState(() => portraitId = 'inspector')),
           MI('Hierarchy', shortcut: 'Ctrl+4', onTap: () => setState(() => portraitId = 'hierarchy')),
           MI('Project', shortcut: 'Ctrl+5', onTap: () => showTab('project')),
+          MI('Game Kit (No Code)', onTap: () => showTab('gamekit')),
           MI('Console', shortcut: 'Ctrl+Shift+C', onTap: () => showTab('console')),
         ]),
         MI('Animation', children: [
           MI('Animation', shortcut: 'Ctrl+6', onTap: () => showTab('animation')),
           MI('Animator', onTap: openAnimatorWindow),
         ]),
+        MI('AI', children: [MI('Navigation', onTap: () => openSettings('Navigation'))]),
         MI('Rendering', children: [MI('Lighting', onTap: openLighting)]),
         MI('Analysis', children: [MI('Profiler', shortcut: 'Ctrl+7', onTap: () => showTab('profiler'))]),
         const MI.sep(),
@@ -589,6 +593,7 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
   Widget tabBody(String id) {
     switch (id) {
       case 'project': return const ProjectPanel();
+      case 'gamekit': return const GameKitPanel();
       case 'console': return ConsolePanel(openScript: (p, l) => openCodeEditor(context, p, line: l));
       case 'animation': return const AnimationPanel();
       case 'profiler': return const ProfilerPanel();

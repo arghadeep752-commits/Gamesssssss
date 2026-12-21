@@ -1,9 +1,10 @@
 // Compiles the template scripts plus a larger Unity-style script and checks the C# runtime helpers.
 import { compileProject } from '../web/engine/csharp.js';
 import { templates } from '../web/core/templates.js';
+import { templateFiles } from './make_game.mjs';
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
-for (const t of templates()) {
-  const { files } = t.make('T');
+for (const t of [...templates(), { id: 'rollaball' }]) {
+  const { files } = templateFiles(t.id);
   const cs = Object.entries(files).filter(([p]) => p.endsWith('.cs')).map(([path, text]) => ({ path, source: text }));
   if (!cs.length) continue;
   const r = compileProject(cs, {}); ok(r.ok, `template ${t.id} compiles (${cs.length} scripts)`);

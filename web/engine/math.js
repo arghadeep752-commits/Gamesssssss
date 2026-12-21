@@ -253,9 +253,34 @@ export class Color {
   static op_Equality(a, b) { return a && b && Math.abs(a.r - b.r) < 1e-5 && Math.abs(a.g - b.g) < 1e-5 && Math.abs(a.b - b.b) < 1e-5 && Math.abs(a.a - b.a) < 1e-5; }
 }
 Color.prototype.$struct = true;
-export class Color32 extends Color {
-  constructor(r = 0, g = 0, b = 0, a = 255) { super(r / 255, g / 255, b / 255, a / 255); }
+// ColorUtility.ToHtmlStringRGB(Color.red) == "FF0000"; ColorUtility.TryParseHtmlString("#FF8800", out color)
+const HTML_COLORS = { red: '#FF0000', cyan: '#00FFFF', blue: '#0000FF', darkblue: '#0000A0', lightblue: '#ADD8E6', purple: '#800080', yellow: '#FFFF00', lime: '#00FF00', fuchsia: '#FF00FF', magenta: '#FF00FF', white: '#FFFFFF', silver: '#C0C0C0', grey: '#808080', gray: '#808080', black: '#000000', orange: '#FFA500', brown: '#A52A2A', maroon: '#800000', green: '#008000', olive: '#808000', navy: '#000080', teal: '#008080', aqua: '#00FFFF' };
+export const ColorUtility = {
+  ToHtmlStringRGB(c) { const h = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0').toUpperCase(); return h(c.r) + h(c.g) + h(c.b); },
+  ToHtmlStringRGBA(c) { const h = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0').toUpperCase(); return h(c.r) + h(c.g) + h(c.b) + h(c.a); },
+  TryParseHtmlString(s, out) {
+    let t = String(s || '').trim(); t = HTML_COLORS[t.toLowerCase()] || t;
+    const m = /^#([0-9a-f]{3,8})$/i.exec(t); let c = null;
+    if (m) { let x = m[1]; if (x.length === 3 || x.length === 4) x = x.split('').map(ch => ch + ch).join(''); if (x.length === 6 || x.length === 8) { const v = (i) => parseInt(x.slice(i, i + 2), 16) / 255; c = new Color(v(0), v(2), v(4), x.length === 8 ? v(6) : 1); } }
+    if (out && typeof out === 'object') out.v = c || new Color(0, 0, 0, 0);
+    return !!c;
+  },
+};
+// Color32: bytes 0..255 (Color is 0..1). C# converts between them implicitly; the compiler adds the conversions
+// and Color properties of components accept either.
+export class Color32 {
+  constructor(r = 0, g = 0, b = 0, a = 255) { this.r = r & 255; this.g = g & 255; this.b = b & 255; this.a = a & 255; }
+  clone() { return new Color32(this.r, this.g, this.b, this.a); }
+  get Item() { return [this.r, this.g, this.b, this.a]; }
+  static $fromColor(c) { if (c instanceof Color32) return c.clone(); const b = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255); return new Color32(b(c.r), b(c.g), b(c.b), b(c.a)); }
+  static Lerp(a, b, t) { t = Math.max(0, Math.min(1, t)); return Color32.LerpUnclamped(a, b, t); }
+  static LerpUnclamped(a, b, t) { const l = (x, y) => Math.round(x + (y - x) * t); return new Color32(l(a.r, b.r), l(a.g, b.g), l(a.b, b.b), l(a.a, b.a)); }
+  Equals(o) { return o instanceof Color32 && o.r === this.r && o.g === this.g && o.b === this.b && o.a === this.a; }
+  ToString() { return `RGBA(${this.r}, ${this.g}, ${this.b}, ${this.a})`; }
+  toString() { return this.ToString(); }
 }
+// a Color from a Color or a Color32 (copies)
+Color.$conv = (c) => c instanceof Color32 ? new Color(c.r / 255, c.g / 255, c.b / 255, c.a / 255) : c && c.clone ? c.clone() : new Color(0, 0, 0, 0);
 
 export const Mathf = {
   PI: Math.PI, Infinity, NegativeInfinity: -Infinity, Deg2Rad: D2R, Rad2Deg: R2D, Epsilon: 1.401298e-45,

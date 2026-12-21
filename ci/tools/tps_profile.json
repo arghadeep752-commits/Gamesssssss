@@ -1,0 +1,72 @@
+{
+  "comment": "Which models, sounds and textures the Third Person Shooter template uses, and how they are placed. build_tps.mjs reads this.",
+  "placeholders": true,
+  "assetsDir": "ci/tps_assets",
+  "copy": {
+    "Assets/Models/Characters/Player.glb": "Player.glb",
+    "Assets/Models/Characters/Enemy.glb": "Enemy.glb",
+    "Assets/Models/Weapons/Rifle.glb": "Rifle.glb",
+    "Assets/Textures/Grid.png": "Grid.png",
+    "Assets/Textures/GridDark.png": "GridDark.png",
+    "Assets/Audio/Shot.wav": "Shot.wav",
+    "Assets/Audio/EnemyShot.wav": "EnemyShot.wav",
+    "Assets/Audio/Reload.wav": "Reload.wav",
+    "Assets/Audio/Empty.wav": "Empty.wav",
+    "Assets/Audio/Pickup.wav": "Pickup.wav",
+    "Assets/Audio/Wave.wav": "Wave.wav",
+    "Assets/Audio/GameOver.wav": "GameOver.wav",
+    "Assets/Audio/EnemyHurt.wav": "EnemyHurt.wav",
+    "Assets/Audio/EnemyDeath.wav": "EnemyDeath.wav"
+  },
+  "sounds": {
+    "shot": "Assets/Audio/Shot.wav", "enemyShot": "Assets/Audio/EnemyShot.wav", "reload": "Assets/Audio/Reload.wav", "empty": "Assets/Audio/Empty.wav",
+    "pickup": "Assets/Audio/Pickup.wav", "wave": "Assets/Audio/Wave.wav", "gameOver": "Assets/Audio/GameOver.wav",
+    "enemyHurt": "Assets/Audio/EnemyHurt.wav", "enemyDeath": "Assets/Audio/EnemyDeath.wav"
+  },
+  "clips": {
+    "player": { "idle": "Idle", "run": "Run", "back": "Run_Back", "left": "Run_Left", "right": "Run_Right", "jump": "Jump", "death": "Death" },
+    "enemy": { "idle": "Idle", "run": "Run", "shoot": "Shoot", "hit": "HitReact", "death": "Death" }
+  },
+  "player": { "model": "Assets/Models/Characters/Player.glb", "scale": 1, "hand": "Root/Armature/Hips/Spine/Chest/UpperArm.R/LowerArm.R/Hand.R", "start": [0, 0, -22] },
+  "enemy": { "model": "Assets/Models/Characters/Enemy.glb", "scale": 1, "hand": "Root/Armature/Hips/Spine/Chest/UpperArm.R/LowerArm.R/Hand.R" },
+  "gun": { "model": "Assets/Models/Weapons/Rifle.glb", "inHand": { "p": [0, -0.04, -0.1], "e": [90, 0, 180], "s": [1, 1, 1] }, "muzzle": [0, 0.02, 0.4] },
+  "materials": {
+    "Ground": { "mainTex": "Assets/Textures/Grid.png", "color": [0.5, 0.53, 0.58, 1], "tiling": [15, 15], "smoothness": 0.12 },
+    "Wall": { "mainTex": "Assets/Textures/GridDark.png", "color": [1, 1, 1, 1], "tiling": [1, 1], "smoothness": 0.08 },
+    "Cover": { "color": [0.66, 0.66, 0.68, 1], "smoothness": 0.1 },
+    "Crate": { "mainTex": "Assets/Textures/Grid.png", "color": [0.96, 0.58, 0.22, 1], "smoothness": 0.25 },
+    "Container": { "mainTex": "Assets/Textures/Grid.png", "color": [0.22, 0.55, 0.62, 1], "smoothness": 0.35, "metallic": 0.15 },
+    "ContainerRed": { "mainTex": "Assets/Textures/Grid.png", "color": [0.74, 0.27, 0.22, 1], "smoothness": 0.35, "metallic": 0.15 },
+    "Pillar": { "color": [0.84, 0.84, 0.86, 1], "smoothness": 0.2 }
+  },
+  "arena": 60,
+  "environment": [
+    { "name": "North Wall", "prim": "Cube", "mat": "Assets/Materials/Wall.mat", "p": [0, 1.5, 30], "s": [61, 3, 1] },
+    { "name": "South Wall", "prim": "Cube", "mat": "Assets/Materials/Wall.mat", "p": [0, 1.5, -30], "s": [61, 3, 1] },
+    { "name": "East Wall", "prim": "Cube", "mat": "Assets/Materials/Wall.mat", "p": [30, 1.5, 0], "s": [1, 3, 61] },
+    { "name": "West Wall", "prim": "Cube", "mat": "Assets/Materials/Wall.mat", "p": [-30, 1.5, 0], "s": [1, 3, 61] },
+    { "name": "Container", "prim": "Cube", "mat": "Assets/Materials/Container.mat", "p": [-12, 1.4, 6], "s": [2.6, 2.8, 6] },
+    { "name": "Container (1)", "prim": "Cube", "mat": "Assets/Materials/ContainerRed.mat", "p": [14, 1.4, -4], "s": [6, 2.8, 2.6] },
+    { "name": "Container (2)", "prim": "Cube", "mat": "Assets/Materials/Container.mat", "p": [10, 1.4, 19], "s": [6, 2.8, 2.6] },
+    { "name": "Low Wall", "prim": "Cube", "mat": "Assets/Materials/Cover.mat", "p": [0, 0.6, -4], "s": [5, 1.2, 0.6] },
+    { "name": "Low Wall (1)", "prim": "Cube", "mat": "Assets/Materials/Cover.mat", "p": [-7, 0.6, -13], "s": [0.6, 1.2, 5] },
+    { "name": "Low Wall (2)", "prim": "Cube", "mat": "Assets/Materials/Cover.mat", "p": [7, 0.6, 9], "s": [5, 1.2, 0.6] },
+    { "name": "Low Wall (3)", "prim": "Cube", "mat": "Assets/Materials/Cover.mat", "p": [-20, 0.6, -2], "s": [5, 1.2, 0.6] },
+    { "name": "Low Wall (4)", "prim": "Cube", "mat": "Assets/Materials/Cover.mat", "p": [21, 0.6, 9], "s": [0.6, 1.2, 5] },
+    { "name": "Crate", "prim": "Cube", "mat": "Assets/Materials/Crate.mat", "p": [5, 0.7, -12], "s": [1.4, 1.4, 1.4] },
+    { "name": "Crate (1)", "prim": "Cube", "mat": "Assets/Materials/Crate.mat", "p": [6.5, 0.7, -12.3], "e": [0, 15, 0], "s": [1.4, 1.4, 1.4] },
+    { "name": "Crate (2)", "prim": "Cube", "mat": "Assets/Materials/Crate.mat", "p": [5.7, 2.1, -12.1], "e": [0, 8, 0], "s": [1.4, 1.4, 1.4] },
+    { "name": "Crate (3)", "prim": "Cube", "mat": "Assets/Materials/Crate.mat", "p": [-9, 0.7, 17], "s": [1.4, 1.4, 1.4] },
+    { "name": "Crate (4)", "prim": "Cube", "mat": "Assets/Materials/Crate.mat", "p": [-22, 0.7, 19], "e": [0, 30, 0], "s": [1.4, 1.4, 1.4] },
+    { "name": "Crate (5)", "prim": "Cube", "mat": "Assets/Materials/Crate.mat", "p": [22, 0.7, -19], "s": [1.4, 1.4, 1.4] },
+    { "name": "Crate (6)", "prim": "Cube", "mat": "Assets/Materials/Crate.mat", "p": [-17, 0.7, -21], "e": [0, -20, 0], "s": [1.4, 1.4, 1.4] },
+    { "name": "Pillar", "prim": "Cube", "mat": "Assets/Materials/Pillar.mat", "p": [-14, 2, -18], "s": [1.4, 4, 1.4] },
+    { "name": "Pillar (1)", "prim": "Cube", "mat": "Assets/Materials/Pillar.mat", "p": [17, 2, 6], "s": [1.4, 4, 1.4] },
+    { "name": "Pillar (2)", "prim": "Cube", "mat": "Assets/Materials/Pillar.mat", "p": [-3, 2, 14], "s": [1.4, 4, 1.4] }
+  ],
+  "spawnPoints": [[-25, 0, 25], [0, 0, 26], [25, 0, 25], [26, 0, 2], [25, 0, -25], [-26, 0, 2], [-25, 0, -25]],
+  "light": { "rotation": [50, -30, 0], "color": [1, 0.957, 0.839, 1], "intensity": 1.15 },
+  "sky": { "top": [0.27, 0.47, 0.78], "horizon": [0.76, 0.84, 0.91], "ground": [0.36, 0.34, 0.33], "exposure": 1 },
+  "fog": { "color": [0.72, 0.8, 0.88], "density": 0.01 },
+  "ambient": 1
+}

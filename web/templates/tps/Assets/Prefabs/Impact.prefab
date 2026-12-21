@@ -1,0 +1,143 @@
+{
+ "root": {
+  "id": "g1001",
+  "name": "Impact",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     1,
+     1,
+     1
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "ParticleSystem",
+    "enabled": true,
+    "duration": 0.05,
+    "looping": false,
+    "startLifetime": 0.35,
+    "startSpeed": 3.5,
+    "startSize": 0.07,
+    "startColor": [
+     1,
+     0.8,
+     0.4,
+     1
+    ],
+    "gravityModifier": 1.2,
+    "simulationSpace": "World",
+    "playOnAwake": true,
+    "maxParticles": 30,
+    "rateOverTime": 0,
+    "burstCount": 14,
+    "shape": "Cone",
+    "shapeAngle": 35,
+    "shapeRadius": 0.02,
+    "colorOverLifetime": true,
+    "endColor": [
+     1,
+     0.3,
+     0.1,
+     0
+    ],
+    "sizeOverLifetime": 0.2,
+    "texture": {
+     "asset": "2785301a528ad6780ccd42867277a98a"
+    },
+    "blending": "Additive"
+   }
+  ],
+  "children": [
+   {
+    "id": "g1000",
+    "name": "Dust",
+    "active": true,
+    "tag": "Untagged",
+    "layer": 0,
+    "components": [
+     {
+      "type": "Transform",
+      "p": [
+       0,
+       0,
+       0
+      ],
+      "r": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ],
+      "e": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "type": "ParticleSystem",
+      "enabled": true,
+      "duration": 0.05,
+      "looping": false,
+      "startLifetime": 0.6,
+      "startSpeed": 0.6,
+      "startSize": 0.35,
+      "startColor": [
+       0.75,
+       0.72,
+       0.68,
+       0.55
+      ],
+      "gravityModifier": -0.05,
+      "simulationSpace": "World",
+      "playOnAwake": true,
+      "maxParticles": 30,
+      "rateOverTime": 0,
+      "burstCount": 4,
+      "shape": "Cone",
+      "shapeAngle": 25,
+      "shapeRadius": 0.02,
+      "colorOverLifetime": true,
+      "endColor": [
+       0.6,
+       0.58,
+       0.55,
+       0
+      ],
+      "sizeOverLifetime": 2.2,
+      "texture": {
+       "asset": "2785301a528ad6780ccd42867277a98a"
+      },
+      "blending": "Alpha"
+     }
+    ],
+    "children": []
+   }
+  ]
+ }
+}

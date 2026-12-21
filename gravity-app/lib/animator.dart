@@ -20,21 +20,29 @@ Future<void> openAnimator(BuildContext context, String path) async {
   List<dynamic> clips = const [];
   List<dynamic> anims = const [];
   try {
-    final c = await Core.I.call('modelClips');
+    final c = await Core.I.call('modelClipList');
     if (c is List) clips = c;
     final a = await Core.I.call('animClips');
     if (a is List) anims = a;
   } catch (_) {}
   if (!context.mounted) return;
-  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AnimatorScreen(path: path, data: d, clips: clips.map((x) => '$x').toList(), anims: anims.map((x) => Map<String, dynamic>.from(x as Map)).toList())));
+  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AnimatorScreen(path: path, data: d, modelClips: clips.map((x) => Map<String, dynamic>.from(x as Map)).toList(), anims: anims.map((x) => Map<String, dynamic>.from(x as Map)).toList())));
+}
+
+/// A clip inside a model file (.glb/.fbx): {name, model (guid), file}
+class ModelClip {
+  ModelClip(this.name, this.model, this.file);
+  final String name, model, file;
+  String get label => '$name  ($file)';
 }
 
 class AnimatorScreen extends StatefulWidget {
-  const AnimatorScreen({super.key, required this.path, required this.data, required this.clips, this.anims = const []});
+  const AnimatorScreen({super.key, required this.path, required this.data, this.modelClips = const [], this.anims = const []});
   final String path;
   final Map<String, dynamic> data;
-  final List<String> clips;
+  final List<Map<String, dynamic>> modelClips;
   final List<Map<String, dynamic>> anims; // .anim clips: {guid, name, path}
+  List<ModelClip> get clips => modelClips.map((m) => ModelClip('${m['name']}', '${m['model']}', '${m['file']}')).toList();
   @override
   State<AnimatorScreen> createState() => _AnimatorScreenState();
 }
@@ -237,7 +245,10 @@ class _AnimatorScreenState extends State<AnimatorScreen> {
             border: Border.all(color: sel ? const Color(0xFF7FB2F0) : (linkFrom == name ? Colors.white : Colors.black54), width: sel || linkFrom == name ? 2 : 1),
             boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 4, offset: Offset(0, 2))],
           ),
-          child: Text(name == 'Any' ? 'Any State' : name, style: G.t(color: Colors.white, weight: FontWeight.w500), overflow: TextOverflow.ellipsis),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(name == 'Any' ? 'Any State' : name, style: G.t(color: Colors.white, weight: FontWeight.w500), overflow: TextOverflow.ellipsis),
+            if (!special && states.any((s) => s['name'] == name && s['blendTree'] is Map)) Text('Blend Tree', style: G.t(size: 9.5, color: Colors.white70)),
+          ]),
         ),
       ),
     );
@@ -294,25 +305,40 @@ class _AnimatorScreenState extends State<AnimatorScreen> {
     Widget body;
     if (selState != null && states.any((s) => s['name'] == selState)) {
       final s = states.firstWhere((x) => x['name'] == selState);
-      final clipOpts = {...widget.clips, if ('${s['clip'] ?? ''}'.isNotEmpty) '${s['clip']}'}.toList();
+      final clips = widget.clips;
       final anims = widget.anims;
+      final bt = s['blendTree'] is Map ? Map<String, dynamic>.from(s['blendTree'] as Map) : null;
+      if (bt != null) s['blendTree'] = bt;
       final motion = s['motion'] is Map ? '${(s['motion'] as Map)['asset'] ?? ''}' : '';
+      final modelGuid = s['model'] is Map ? '${(s['model'] as Map)['asset'] ?? ''}' : '';
+      final clipName = '${s['clip'] ?? ''}';
+      // options: None, Blend Tree, .anim clips, model clips
       final ai = anims.indexWhere((a) => a['guid'] == motion);
-      final motionIndex = motion.isNotEmpty ? (ai >= 0 ? ai + 1 : -1) : ('${s['clip'] ?? ''}'.isEmpty ? 0 : 1 + anims.length + clipOpts.indexOf('${s['clip']}'));
+      var ci = clips.indexWhere((c) => c.name == clipName && (modelGuid.isEmpty || c.model == modelGuid));
+      if (ci < 0 && clipName.isNotEmpty) ci = clips.indexWhere((c) => c.name == clipName);
+      final motionIndex = bt != null ? 1 : motion.isNotEmpty ? (ai >= 0 ? 2 + ai : -1) : clipName.isEmpty ? 0 : (ci >= 0 ? 2 + anims.length + ci : -1);
       body = ListView(padding: const EdgeInsets.all(8), children: [
         _row('Name', GTextField(value: '${s['name']}', onCommit: (v) => renameState(s, v))),
         _row('Motion', GDropdown(
-          options: ['None', ...anims.map((a) => '${a['name']}  (Animation Clip)'), ...clipOpts.map((c) => '$c  (Model)')],
+          options: ['None', 'Blend Tree', ...anims.map((a) => '${a['name']}  (Animation Clip)'), ...clips.map((c) => c.label)],
           index: motionIndex,
-          label: motionIndex < 0 ? 'Missing clip' : null,
+          label: motionIndex < 0 ? (clipName.isNotEmpty ? '$clipName (missing)' : 'Missing clip') : null,
           onSelect: (i) {
-            if (i == 0) { s['clip'] = ''; s.remove('motion'); }
-            else if (i <= anims.length) { s['motion'] = {'asset': anims[i - 1]['guid']}; s['clip'] = ''; }
-            else { s['clip'] = clipOpts[i - 1 - anims.length]; s.remove('motion'); }
+            s.remove('motion'); s.remove('model'); s.remove('blendTree'); s['clip'] = '';
+            if (i == 1) {
+              final floats = params.where((p) => p['type'] == 'Float').map((p) => '${p['name']}').toList();
+              if (floats.isEmpty) { params.add({'name': 'Speed', 'type': 'Float', 'default': 0}); floats.add('Speed'); }
+              s['blendTree'] = {'type': '1D', 'param': floats.first, 'paramY': floats.length > 1 ? floats[1] : floats.first, 'motions': <Map<String, dynamic>>[]};
+            } else if (i >= 2 && i < 2 + anims.length) {
+              s['motion'] = {'asset': anims[i - 2]['guid']};
+            } else if (i >= 2 + anims.length) {
+              final c = clips[i - 2 - anims.length]; s['clip'] = c.name; s['model'] = {'asset': c.model};
+            }
             changed();
           })),
         _row('Speed', GTextField(value: '${s['speed'] ?? 1}', numeric: true, onCommit: (v) { s['speed'] = num.tryParse(v) ?? 1; changed(); })),
         _row('Loop Time', Align(alignment: Alignment.centerLeft, child: GCheck(s['loop'] != false, onChanged: (v) { s['loop'] = v; changed(); }))),
+        if (bt != null) ..._blendTree(bt),
         const SizedBox(height: 8),
         if (d['defaultState'] != s['name']) GButton('Set as Layer Default State', onTap: () { d['defaultState'] = s['name']; changed(); }) else Text('Default state', style: G.t(color: const Color(0xFFD9822B))),
         const SizedBox(height: 10),
@@ -320,7 +346,7 @@ class _AnimatorScreenState extends State<AnimatorScreen> {
         for (var i = 0; i < trans.length; i++)
           if (trans[i]['from'] == s['name'])
             InkWell(onTap: () => setState(() { selTrans = i; selState = null; }), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('→ ${trans[i]['to']}', style: G.t(color: G.accentHi)))),
-        if (widget.clips.isEmpty && widget.anims.isEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Create an Animation Clip (Window > Animation > Animation) or import a model with animations (.glb/.fbx) to pick its clips here.', style: G.t(size: 11, color: G.textDim))),
+        if (clips.isEmpty && anims.isEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Create an Animation Clip (Window > Animation > Animation) or import a model with animations (.glb/.fbx) to pick its clips here.', style: G.t(size: 11, color: G.textDim))),
       ]);
     } else if (selTrans != null && selTrans! < trans.length) {
       final t = trans[selTrans!];
@@ -356,6 +382,58 @@ class _AnimatorScreenState extends State<AnimatorScreen> {
       PanelBar(children: [Text('Inspector', style: G.t(weight: FontWeight.w600))]),
       Expanded(child: body),
     ]);
+  }
+
+  static const btTypes = ['1D', 'SimpleDirectional2D', 'FreeformDirectional2D', 'FreeformCartesian2D'];
+  static const btLabels = ['1D', '2D Simple Directional', '2D Freeform Directional', '2D Freeform Cartesian'];
+  List<Widget> _blendTree(Map<String, dynamic> bt) {
+    final floats = params.where((p) => p['type'] == 'Float' || p['type'] == 'Int').map((p) => '${p['name']}').toList();
+    final motions = ((bt['motions'] as List?) ?? []).map((m) => Map<String, dynamic>.from(m as Map)).toList();
+    bt['motions'] = motions;
+    final is2D = bt['type'] != '1D';
+    final clips = widget.clips;
+    Widget motionRow(Map<String, dynamic> m) {
+      final g = m['model'] is Map ? '${(m['model'] as Map)['asset']}' : '';
+      var ci = clips.indexWhere((c) => c.name == m['clip'] && (g.isEmpty || c.model == g));
+      if (ci < 0) ci = clips.indexWhere((c) => c.name == m['clip']);
+      final pos = (m['pos'] as List?) ?? [0, 0];
+      return Container(
+        margin: const EdgeInsets.only(top: 3),
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: G.list, borderRadius: BorderRadius.circular(3)),
+        child: Column(children: [
+          Row(children: [
+            Expanded(child: GDropdown(options: clips.isEmpty ? ['(no model clips)'] : clips.map((c) => c.label).toList(), index: ci, label: ci < 0 ? '${m['clip'] ?? 'None'}' : null, onSelect: (i) { if (clips.isEmpty) return; m['clip'] = clips[i].name; m['model'] = {'asset': clips[i].model}; changed(); })),
+            GIconButton(Icons.close, size: 13, width: 22, onTap: () { motions.remove(m); changed(); }),
+          ]),
+          const SizedBox(height: 3),
+          if (!is2D)
+            _row('Threshold', GTextField(value: '${m['threshold'] ?? 0}', numeric: true, onCommit: (v) { m['threshold'] = num.tryParse(v) ?? 0; changed(); }))
+          else
+            Row(children: [
+              SizedBox(width: 18, child: Text('X', style: G.t(color: const Color(0xFFE06C6C)))),
+              Expanded(child: GTextField(value: '${pos[0]}', numeric: true, onCommit: (v) { m['pos'] = [num.tryParse(v) ?? 0, pos[1]]; changed(); })),
+              const SizedBox(width: 6),
+              SizedBox(width: 18, child: Text('Y', style: G.t(color: const Color(0xFF7CC36E)))),
+              Expanded(child: GTextField(value: '${pos[1]}', numeric: true, onCommit: (v) { m['pos'] = [pos[0], num.tryParse(v) ?? 0]; changed(); })),
+            ]),
+        ]),
+      );
+    }
+    return [
+      const SizedBox(height: 8),
+      Text('Blend Tree', style: G.t(weight: FontWeight.w600)),
+      _row('Blend Type', GDropdown(options: btLabels, index: btTypes.indexOf('${bt['type']}'), onSelect: (i) { bt['type'] = btTypes[i]; changed(); })),
+      _row(is2D ? 'Parameters' : 'Parameter', GDropdown(options: floats.isEmpty ? ['(add a Float)'] : floats, index: floats.indexOf('${bt['param']}'), onSelect: (i) { if (floats.isNotEmpty) { bt['param'] = floats[i]; changed(); } })),
+      if (is2D) _row('', GDropdown(options: floats.isEmpty ? ['(add a Float)'] : floats, index: floats.indexOf('${bt['paramY']}'), onSelect: (i) { if (floats.isNotEmpty) { bt['paramY'] = floats[i]; changed(); } })),
+      for (final m in motions) motionRow(m),
+      Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(top: 4), child: GButton('Add Motion Field', icon: Icons.add, onTap: () {
+        final n = motions.length;
+        motions.add({'clip': clips.isEmpty ? '' : clips.first.name, if (clips.isNotEmpty) 'model': {'asset': clips.first.model}, if (!is2D) 'threshold': n, if (is2D) 'pos': [0, 0]});
+        changed();
+      }))),
+      Padding(padding: const EdgeInsets.only(top: 4), child: Text(is2D ? 'Each motion plays at its position (X, Y). The two parameters pick a point; nearby motions blend.' : 'Motions blend by the parameter between their thresholds.', style: G.t(size: 10.5, color: G.textDim))),
+    ];
   }
 
   // hit test transitions on tap in the painter area

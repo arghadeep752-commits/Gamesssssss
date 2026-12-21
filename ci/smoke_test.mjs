@@ -1,12 +1,16 @@
 // Headless Chrome test of the editor core (the part inside the app's WebView) and of an exported game.
 import { launchChrome } from './cdp.mjs';
 import { startDevServer } from './dev_server.mjs';
-import { makeGame } from './make_game.mjs';
+import { makeGame, templateFiles } from './make_game.mjs';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const shots = path.join(root, 'logs', 'smoke'); fs.mkdirSync(shots, { recursive: true });
 fs.rmSync('/tmp/gravity-smoke', { recursive: true, force: true });
 makeGame('rollaball', '/tmp/gravity-smoke-game');
+// the Roll-a-Ball test project (a fixture, not a template in the app)
+{ const { files, settings } = templateFiles('rollaball'); const dir = '/tmp/gravity-smoke/projects/Roll-a-Ball';
+  for (const [p, t] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), t); }
+  fs.mkdirSync(path.join(dir, 'ProjectSettings'), { recursive: true }); fs.writeFileSync(path.join(dir, 'ProjectSettings/ProjectSettings.json'), JSON.stringify({ ...settings, productName: 'Roll-a-Ball', orientation: 'Portrait' }, null, 2)); }
 const srv = await startDevServer({ webRoot: path.join(root, 'web'), dataRoot: '/tmp/gravity-smoke', port: 8094, extra: { '/game/': '/tmp/gravity-smoke-game' } });
 let fail = 0;
 const check = async (name, fn, test) => {
@@ -21,7 +25,7 @@ try {
   const call = (cmd, args = {}) => c.eval(`window.gravity.core.dispatch(null, ${JSON.stringify(cmd)}, ${JSON.stringify(args)}).then(v => JSON.parse(JSON.stringify(v ?? null)))`);
   const last = (t, f) => c.eval(`(() => { const l = window.__hostLog.filter(m => m.t === ${JSON.stringify(t)} ${f ? '&& ' + f : ''}); return l[l.length - 1] || null; })()`);
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
-  await check('open Roll-a-Ball template', () => call('open', { name: 'Roll-a-Ball', template: 'rollaball', orientation: 'Portrait' }), r => r === 'Roll-a-Ball');
+  await check('open the Roll-a-Ball test project', () => call('open', { name: 'Roll-a-Ball' }), r => r === 'Roll-a-Ball');
   await wait(1200);
   const hier = await check('hierarchy pushed', () => last('hier'), r => r && r.nodes.length >= 8);
   await check('state pushed', () => last('state'), r => r && r.errors === 0 && r.settings.orientation === 'Portrait');

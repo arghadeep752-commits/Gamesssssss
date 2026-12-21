@@ -1,0 +1,280 @@
+{
+ "root": {
+  "id": "g4",
+  "name": "Enemy Shooter",
+  "active": true,
+  "tag": "Enemy",
+  "layer": 9,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     1,
+     1,
+     1
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "CapsuleCollider",
+    "isTrigger": false,
+    "material": null,
+    "center": [
+     0,
+     0.9,
+     0
+    ],
+    "radius": 0.38,
+    "height": 1.8,
+    "direction": 1
+   },
+   {
+    "type": "NavMeshAgent",
+    "enabled": true,
+    "speed": 3.4,
+    "angularSpeed": 360,
+    "acceleration": 12,
+    "stoppingDistance": 1,
+    "autoBraking": true,
+    "radius": 0.4,
+    "height": 1.8,
+    "baseOffset": 0,
+    "obstacleAvoidanceType": 3,
+    "avoidancePriority": 50,
+    "autoRepath": true
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.Health",
+    "enabled": true,
+    "fields": {
+     "maxHealth": 60,
+     "regenPerSecond": 0,
+     "invulnerableTime": 0.1,
+     "whenDead": "Destroy",
+     "destroyDelay": 3,
+     "deathEffect": {
+      "asset": "6309b1bb57bbf76cc65818e22eb5fc10"
+     },
+     "hurtSound": {
+      "asset": "7611e502e82b15ac1a9d1c9690952cac"
+     },
+     "deathSound": {
+      "asset": "c45c22e0763e1df4fc41fb48f15d9df9"
+     },
+     "scoreOnDeath": 100,
+     "scoreVariable": "Score",
+     "dropOnDeath": [
+      {
+       "asset": "6b4b5e87b3af36f4cb48b790b55354f6"
+      },
+      {
+       "asset": "fde8b37856cf190c69482ac60896c350"
+      },
+      {
+       "asset": "a2a2de05dee6e940d263126fb591f193"
+      }
+     ],
+     "dropChance": 0.4,
+     "flashOnHit": true
+    }
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.EnemyAI",
+    "enabled": true,
+    "fields": {
+     "targetTag": "Player",
+     "behaviour": "Chase",
+     "detectRange": 22,
+     "giveUpRange": 40,
+     "moveSpeed": 3.4,
+     "patrolPoints": [],
+     "wanderRadius": 8,
+     "attack": "Shoot",
+     "attackRange": 14,
+     "damage": 7,
+     "attacksPerSecond": 0.9,
+     "accuracy": 0.45,
+     "needsLineOfSight": true,
+     "muzzle": null,
+     "attackSound": {
+      "asset": "5812b6160ae8a14f8e94ea6fe511267e"
+     },
+     "tracerColor": [
+      1,
+      0.4,
+      0.3,
+      1
+     ]
+    }
+   },
+   {
+    "type": "AudioSource",
+    "enabled": true,
+    "clip": null,
+    "playOnAwake": false,
+    "loop": false,
+    "volume": 1,
+    "pitch": 1,
+    "spatialBlend": 1,
+    "minDistance": 2,
+    "maxDistance": 40,
+    "mute": false
+   }
+  ],
+  "children": [
+   {
+    "id": "g3",
+    "name": "Model",
+    "active": true,
+    "tag": "Untagged",
+    "layer": 9,
+    "components": [
+     {
+      "type": "Transform",
+      "p": [
+       0,
+       0,
+       0
+      ],
+      "r": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ],
+      "e": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "type": "MeshFilter",
+      "sharedMesh": {
+       "asset": "0cbb1bf62f103cc02b9f6540f3114164"
+      }
+     },
+     {
+      "type": "MeshRenderer",
+      "castShadows": "On",
+      "receiveShadows": true
+     },
+     {
+      "type": "Animator",
+      "enabled": true,
+      "controller": {
+       "asset": "b7e87dd63051677170ac0500c88dead3"
+      },
+      "applyRootMotion": false,
+      "speed": 1
+     }
+    ],
+    "children": [
+     {
+      "id": "g2",
+      "name": "Rifle",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "components": [
+       {
+        "type": "Transform",
+        "p": [
+         0,
+         -0.04,
+         -0.1
+        ],
+        "r": [
+         0,
+         -0.707107,
+         0.707107,
+         0
+        ],
+        "s": [
+         1,
+         1,
+         1
+        ],
+        "e": [
+         90,
+         0,
+         180
+        ]
+       },
+       {
+        "type": "MeshFilter",
+        "sharedMesh": {
+         "asset": "3e992f35e484964dedf7bfc58606bbd1"
+        }
+       },
+       {
+        "type": "MeshRenderer",
+        "castShadows": "On",
+        "receiveShadows": true
+       }
+      ],
+      "children": [
+       {
+        "id": "g1",
+        "name": "Muzzle",
+        "active": true,
+        "tag": "Untagged",
+        "layer": 0,
+        "components": [
+         {
+          "type": "Transform",
+          "p": [
+           0,
+           0.02,
+           0.4
+          ],
+          "r": [
+           0,
+           0,
+           0,
+           1
+          ],
+          "s": [
+           1,
+           1,
+           1
+          ],
+          "e": [
+           0,
+           0,
+           0
+          ]
+         }
+        ],
+        "children": []
+       }
+      ],
+      "bone": "Root/Armature/Hips/Spine/Chest/UpperArm.R/LowerArm.R/Hand.R"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -4,12 +4,12 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.stream.*;
 
-/** Runs the same export code the phone runs: java ExportCheck <template.apk> <gameDir> <key.pk8> <cert.der> <out.apk> */
+/** Runs the same export code the phone runs: java ExportCheck <template.apk> <gameDir> <key.pk8> <cert.der> <out.apk> [label] [orientation] */
 public class ExportCheck {
     public static void main(String[] a) throws Exception {
         File game = new File(a[1]);
         ApkBuilder.Options o = new ApkBuilder.Options();
-        o.packageName = "com.gravity.testgame"; o.label = "Roll A Ball Test"; o.versionName = "1.2.3"; o.versionCode = 7; o.orientation = "Portrait";
+        o.packageName = "com.gravity.testgame"; o.label = a.length > 5 ? a[5] : "Test Game"; o.versionName = "1.2.3"; o.versionCode = 7; o.orientation = a.length > 6 ? a[6] : "Portrait";
         o.projectDir = game; o.projectJson = Files.readAllBytes(new File(game, "project.json").toPath());
         try (Stream<Path> s = Files.walk(new File(game, "Assets").toPath())) { o.files = s.filter(Files::isRegularFile).map(p -> game.toPath().relativize(p).toString().replace('\\', '/')).collect(Collectors.toList()); }
         o.icon = (w, h) -> null;

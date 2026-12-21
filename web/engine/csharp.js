@@ -347,11 +347,11 @@ class Parser {
     this.expect('('); const ps = [];
     if (!this.is(')')) do {
       this.parseAttributes();
-      let mode = null;
-      while (['out', 'ref', 'in', 'params', 'this'].includes(this.cur.v) && (this.cur.k === 'kw')) { const v = this.next().v; if (v !== 'this') mode = v; }
+      let mode = null, isThis = false;
+      while (['out', 'ref', 'in', 'params', 'this'].includes(this.cur.v) && (this.cur.k === 'kw')) { const v = this.next().v; if (v !== 'this') mode = v; else isThis = true; }
       const type = this.parseType(); const name = this.ident(); let def = null;
       if (this.accept('=')) def = this.parseExpr();
-      ps.push({ mode, type, name, def });
+      ps.push({ mode, type, name, def, isThis });
     } while (this.accept(','));
     this.expect(')');
     return ps;
@@ -838,6 +838,8 @@ const PRIM_RUNTIME = { int: 'Int32', long: 'Int64', short: 'Int16', byte: 'Byte'
 const TYPE_ALIAS = { TextMeshProUGUI: 'Text', TextMeshPro: 'Text', TMP_Text: 'Text', Single: 'float', Int32: 'int', Boolean: 'bool', String: 'string', Double: 'double', UnityAction: 'Action', IEnumerable: 'IEnumerable' };
 
 function typeName(t) { if (!t) return null; let n = TYPE_ALIAS[t.n] || t.n; if (n === 'var' || n === 'dynamic') return null; if (t.a && t.a.length && (n === 'List' || n === 'Dictionary' || n === 'HashSet' || n === 'Queue' || n === 'Stack')) n = `${n}<${t.a.map(typeName).join(',')}>`; return n + '[]'.repeat(t.r || 0); }
+function elemTypeOf(t) { if (!t) return null; let m = /^(?:List|IList|IEnumerable|ICollection|HashSet|Queue|Stack|IReadOnlyList)<(.+)>$/.exec(t); if (m) return m[1]; m = /^(.+)\[\]$/.exec(t); return m ? m[1] : null; }
+const IMPLICIT_CONV = { 'Vector3>Vector2': 'Vector2.$conv', 'Vector2>Vector3': 'Vector3.$conv', 'Vector3Int>Vector3': 'Vector3.$conv', 'Vector2Int>Vector2': 'Vector2.$conv', 'Vector2Int>Vector3': 'Vector3.$conv', 'Color>Color32': 'Color32.$fromColor', 'Color32>Color': 'Color.$conv', 'Vector4>Vector3': 'Vector3.$conv', 'Vector4>Vector2': 'Vector2.$conv' };
 function baseOf(ts) { if (!ts) return null; const m = /^(\w+)(<.*>)?((\[\])*)$/.exec(ts); return m ? (m[3] ? 'Array' : m[1]) : ts; }
 function elemOf(ts) {
   if (!ts) return null;
@@ -862,7 +864,13 @@ class Gen {
   /* scopes */
   pushScope() { this.scopes.push(new Map()); }
   popScope() { this.scopes.pop(); }
-  declare(name, type, kind = 'local') { this.scopes[this.scopes.length - 1].set(name, { type, kind }); }
+  declare(name, type, kind = 'local', nullable = false) { this.scopes[this.scopes.length - 1].set(name, { type, kind, nullable }); }
+  // int? x, float? y ... (Nullable<T>): x.HasValue, x.Value, x.GetValueOrDefault()
+  isNullable(e) {
+    if (e.k === 'id') { const l = this.lookupLocal(e.name); if (l) return !!l.nullable; const cm = this.cls && this.classMember(this.cls, e.name); return !!(cm && cm.m.nullable); }
+    if (e.k === 'member' && e.obj.k === 'this') { const cm = this.cls && this.classMember(this.cls, e.name); return !!(cm && cm.m.nullable); }
+    return false;
+  }
   lookupLocal(name) { for (let i = this.scopes.length - 1; i >= 0; i--) { const v = this.scopes[i].get(name); if (v) return v; } return null; }
   jsName(name) { return JS_RESERVED.has(name) ? name + '$' : name; }
 
@@ -1006,6 +1014,24 @@ class Gen {
     if (this.P.classes.has(name) || this.P.enums.has(name)) return;
     if (this.P.globals && !this.P.globals.has(name) && !this.P.delegates.has(name)) this.err('CS0246', `The type or namespace name '${name}' could not be found (are you missing a using directive or an assembly reference?)`, node);
   }
+  // Unity's serializer never leaves these serialized fields null: lists, arrays, UnityEvents, [Serializable] classes, strings
+  unitySerialized(ci, f) {
+    const has = (n) => f.attrs && f.attrs.some(a => a.name === n);
+    if (f.mods.has('static') || f.mods.has('const') || f.mods.has('readonly') || f.isEvent || has('NonSerialized')) return false;
+    if (!(f.mods.has('public') || has('SerializeField'))) return false;
+    let so = false; for (let c = ci, g = 0; c && g < 50; c = this.P.classes.get(c.baseName), g++) if (c.baseName === 'ScriptableObject') so = true;
+    return ci.isMono || so || (ci.decl.attrs || []).some(a => a.name === 'Serializable');
+  }
+  serializedDefault(t, ci) {
+    if (!t) return null; const b = baseOf(t);
+    if (b === 'UnityEvent') return 'new UnityEvent()';
+    if (/^List</.test(t)) return 'new List()';
+    if (/^[^\[]+\[\]$/.test(t)) return '[]';
+    if (t === 'string') return '""';
+    if (b === 'AnimationCurve') return 'new AnimationCurve()'; if (b === 'Gradient') return 'new Gradient()';
+    const uc = this.P.classes.get(b); if (uc && uc !== ci && uc.kind === 'class' && (uc.decl.attrs || []).some(a => a.name === 'Serializable') && !uc.isMono) return `new ${uc.jsName}()`;
+    return null;
+  }
   defaultValue(ts) {
     if (!ts) return 'null';
     if (isNum(ts)) return '0';
@@ -1030,12 +1056,12 @@ class Gen {
         let s = '`';
         for (const p of e.parts) {
           if (typeof p === 'string') s += p.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
-          else s += '${' + (p.fmt || p.align != null ? `$fmt(${this.expr(p.e)}, ${JSON.stringify(p.fmt)}, ${p.align ?? 'null'})` : `$str(${this.expr(p.e)})`) + '}';
+          else s += '${' + (p.fmt || p.align != null ? `$fmt(${this.expr(p.e)}, ${JSON.stringify(p.fmt)}, ${p.align ?? 'null'})` : this.strOf(p.e)) + '}';
         }
         return s + '`';
       }
       case 'paren': return '(' + this.expr(e.e) + ')';
-      case 'tuple': return '[' + e.items.map(x => this.expr(x)).join(', ') + ']';
+      case 'tuple': return '$tuple(' + e.items.map(x => this.expr(x)).join(', ') + ')';
       case 'this': return 'this';
       case 'base': return 'super';
       case 'typeref': return PRIM_RUNTIME[e.type.n] || e.type.n;
@@ -1067,6 +1093,7 @@ class Gen {
         if (t === 'char') return `$char(${inner})`;
         if (isNum(t) || t === 'bool' || t === 'string' || t === 'object') return inner;
         if (this.P.enums.has(t)) return inner;
+        if (IMPLICIT_CONV[`${it}>${t}`]) return `${IMPLICIT_CONV[`${it}>${t}`]}(${inner})`;
         return inner;
       }
       case 'is': {
@@ -1095,6 +1122,11 @@ class Gen {
     return '[' + init.items.map(i => i.k === 'arrayinit' ? this.arrayInit(i, et && elemOf(et)) : this.copyIfStruct(i, et)).join(', ') + ']';
   }
   lambda(e) {
+    // a lambda is its own function: 'return x;' inside it is fine even in an iterator (coroutine) method
+    const savedIter = this.iterMethod, savedRet = this.retType; this.iterMethod = false; this.retType = null;
+    try { return this.lambdaBody(e); } finally { this.iterMethod = savedIter; this.retType = savedRet; }
+  }
+  lambdaBody(e) {
     this.pushScope();
     const ps = e.params.map(p => { this.declare(p.name, p.type ? typeName(p.type) : null, p.mode ? 'ref' : 'local'); return this.jsName(p.name); });
     let body;
@@ -1145,6 +1177,9 @@ class Gen {
     let obj;
     if (tn && PRIM_RUNTIME[tn]) obj = PRIM_RUNTIME[tn];
     else obj = this.expr(e.obj);
+    if (/^-?\d+(\.\d+)?(e-?\d+)?$/i.test(obj)) obj = `(${obj})`; // 7.ToString() -> (7).ToString()
+    // Nullable<T>: x.HasValue, x.Value
+    if ((e.name === 'HasValue' || e.name === 'Value') && this.isNullable(e.obj)) return e.name === 'HasValue' ? `!$isnull(${obj})` : `$nv(${obj})`;
     if (e.obj.k === 'base') obj = 'super';
     // method group from a user class instance used as a delegate
     if (!asCallee && !tn) {
@@ -1187,6 +1222,26 @@ class Gen {
         const ts = e.args.map(a => this.typeOf(a));
         if (ts.every(isInt)) return `$int(${tn}.${f.name}(${this.args(e.args)}))`;
       }
+      const rt = !tn ? this.typeOf(f.obj) : null;
+      // Nullable<T>: x.GetValueOrDefault()
+      if (f.name === 'GetValueOrDefault' && this.isNullable(f.obj)) return `(${this.expr(f.obj)} ?? ${e.args.length ? this.expr(e.args[0]) : this.defaultValue(rt)})`;
+      // TryGetComponent(out T x) / TryGetComponent(out var x): T comes from the out variable
+      if (f.name === 'TryGetComponent' && !(typeArgs && typeArgs.length) && e.args.length === 1 && e.args[0].k === 'refarg') {
+        const a = e.args[0]; const ot = a.decl ? typeName(a.decl.type) : a.e ? this.typeOf(a.e) : null;
+        if (ot && ot !== 'var') typeArgs = [{ n: ot }];
+      }
+      if (f.name === 'ToString' && !e.args.length && rt && this.enumRef(rt)) return `$enumStr(${this.enumRef(rt)}, ${this.expr(f.obj)})`;
+      // LINQ Count(predicate) / Count() on a collection (List.Count is a property)
+      if (f.name === 'Count' && !this.userMember(rt, 'Count')) return `$linqCount(${this.expr(f.obj)}${e.args.length ? ', ' + this.args(e.args) : ''})`;
+      // FirstOrDefault() of numbers or bools is 0 / false when nothing matches
+      if (/^(FirstOrDefault|LastOrDefault|SingleOrDefault|ElementAtOrDefault)$/.test(f.name)) {
+        const el = elemTypeOf(rt); if (el && (isNum(el) || el === 'bool' || STRUCTS.has(el))) return `(${this.memberExpr(f, true)}(${this.args(e.args)}) ?? ${this.defaultValue(el)})`;
+      }
+      const ext = !tn && this.extensionFor(f);
+      if (ext) {
+        let rest = this.args(e.args); if (typeArgs && typeArgs.length) rest = [rest, ...typeArgs.map(t => this.typeExpr(t))].filter(Boolean).join(', ');
+        return `${ext.cls}.${f.name}(${[this.expr(f.obj), rest].filter(Boolean).join(', ')})`;
+      }
       // user overloaded instance/static methods: fine (dispatcher)
       callee = this.memberExpr(f, true);
       // Dictionary.TryGetValue etc. handled at runtime via refs
@@ -1194,6 +1249,32 @@ class Gen {
     let args = this.args(e.args);
     if (typeArgs && typeArgs.length) args = [args, ...typeArgs.map(t => this.typeExpr(t))].filter(Boolean).join(', ');
     return `${callee}(${args})`;
+  }
+  // string of a value; an enum value gives its name like in C# ("Hard", not 2)
+  strOf(e, js) {
+    const t = this.typeOf(e); const x = js || this.expr(e);
+    const en = t && this.enumRef(t); if (en) return `$enumStr(${en}, ${x})`;
+    return `$str(${x})`;
+  }
+  enumRef(t) {
+    const b = baseOf(t); if (!b || !this.P.enums.has(b)) return null;
+    for (const ci of this.P.classes.values()) if (ci.nestedEnums && ci.nestedEnums.has(b)) return `${ci.jsName}.${b}`;
+    return b;
+  }
+  userMember(t, name) { for (let c = t ? this.P.classes.get(baseOf(t) || t) : null; c; c = c.baseName ? this.P.classes.get(c.baseName) : null) if (c.members.has(name)) return true; return false; }
+  // obj.Name(...) is a call to an extension method when no instance member is called Name and an extension
+  // method for the receiver's type (or for any type, when the receiver's type is not known) exists
+  extensionFor(f) {
+    const cands = this.P.ext.get(f.name); if (!cands || !cands.length) return null;
+    const rt = this.typeOf(f.obj); const rb = rt ? (baseOf(rt) || rt) : null;
+    if (rb) {
+      for (let c = this.P.classes.get(rb); c; c = c.baseName ? this.P.classes.get(c.baseName) : null) { const m = c.members.get(f.name); if (m && !m.static) return null; }
+      const chain = [rb]; for (let c = this.P.classes.get(rb); c; c = c.baseName ? this.P.classes.get(c.baseName) : null) { if (c.baseName) chain.push(c.baseName); chain.push(...(c.interfaces || [])); }
+      const hit = cands.find(x => chain.includes(baseOf(x.thisType) || x.thisType) || (TYPE_ALIAS[rb] && TYPE_ALIAS[rb] === x.thisType));
+      if (hit) return hit;
+      return cands.find(x => x.thisType === 'object' || /^[A-Z]$/.test(x.thisType)) || null;
+    }
+    return cands.length === 1 ? cands[0] : null;
   }
   newExpr(e) {
     let t = e.type; const tn = t ? (TYPE_ALIAS[t.n] && !PRIM_RUNTIME[TYPE_ALIAS[t.n]] ? TYPE_ALIAS[t.n] : t.n) : null;
@@ -1211,6 +1292,8 @@ class Gen {
   }
   copyIfStruct(e, declType) {
     const s = this.expr(e, declType);
+    // C# implicit conversions between Unity structs: Vector2 v = transform.position; Color32 c = Color.red;
+    if (declType && IMPLICIT_CONV[`${this.typeOf(e)}>${baseOf(declType) || declType}`]) return `${IMPLICIT_CONV[`${this.typeOf(e)}>${baseOf(declType) || declType}`]}(${s})`;
     if (e.k === 'id' || e.k === 'member' || e.k === 'index') {
       const t = this.typeOf(e);
       const b = baseOf(declType) || baseOf(t);
@@ -1240,7 +1323,7 @@ class Gen {
       return `(${L} ${op} ${R})`;
     }
     if (op === '+') {
-      if (a === 'string' || b === 'string') return `(${a === 'string' ? L : `$str(${L})`} + ${b === 'string' ? R : `$str(${R})`})`;
+      if (a === 'string' || b === 'string') return `(${a === 'string' ? L : this.strOf(e.l, L)} + ${b === 'string' ? R : this.strOf(e.r, R)})`;
       return `$add(${L}, ${R})`;
     }
     const fn = { '-': '$sub', '*': '$mul', '/': '$div', '%': '$mod' }[op];
@@ -1329,7 +1412,7 @@ class Gen {
           let init;
           if (d.init) init = d.init.k === 'arrayinit' ? this.arrayInit(d.init, t) : this.copyIfStruct(d.init, t);
           const it = t || (d.init ? this.typeOf(d.init) : null);
-          this.declare(d.name, it);
+          this.declare(d.name, it, 'local', !!(s.type && s.type.q));
           return `${this.jsName(d.name)}${init !== undefined ? ' = ' + init : (t ? ' = ' + this.defaultValue(t) : '')}`;
         });
         this.emitWithPending(`let ${parts.join(', ')};`, s.line); return;
@@ -1417,7 +1500,7 @@ class Gen {
   params(ps) {
     return ps.map(p => {
       const t = typeName(p.type);
-      this.declare(p.name, p.mode === 'params' ? (t || null) : t, p.mode === 'out' || p.mode === 'ref' ? 'ref' : 'local');
+      this.declare(p.name, p.mode === 'params' ? (t || null) : t, p.mode === 'out' || p.mode === 'ref' ? 'ref' : 'local', !!(p.type && p.type.q));
       const n = this.jsName(p.name);
       if (p.mode === 'params') return '...' + n;
       if (p.def) return `${n} = ${this.expr(p.def, t)}`;
@@ -1453,7 +1536,7 @@ class Gen {
       this.scopes = [new Map()];
       for (const f of instFields) {
         const t = typeName(f.type);
-        if (f.k === 'field') for (const d of f.decls) this.emit(`this.${d.name} = ${d.init ? (d.init.k === 'arrayinit' ? this.arrayInit(d.init, t) : this.copyIfStruct(d.init, t)) : this.defaultValue(t)};`, d.line);
+        if (f.k === 'field') for (const d of f.decls) this.emit(`this.${d.name} = ${d.init ? (d.init.k === 'arrayinit' ? this.arrayInit(d.init, t) : this.copyIfStruct(d.init, t)) : (this.unitySerialized(ci, f) && this.serializedDefault(t, ci)) || this.defaultValue(t)};`, d.line);
         else this.emit(`this.${f.name} = ${f.init ? this.expr(f.init, t) : this.defaultValue(t)};`, f.line);
       }
       if (this.pending.length) this.err('CS0236', 'A field initializer cannot declare variables', c);
@@ -1539,7 +1622,7 @@ class Gen {
       this.emit(`static ${name}(${this.params(o.params)}) {`, o.line); this.ind++; this.blockBody(o.body); this.ind--; this.emit('}');
       this.staticCtx = false;
     }
-    if (ci.kind === 'struct') this.emit(`clone() { return Object.assign(Object.create(Object.getPrototypeOf(this)), this); }`);
+    if (ci.kind === 'struct') this.emit(`clone() { return $structClone(this); }`); // 'Object' is UnityEngine.Object in scripts
     this.ind--; this.emit('}', c.line);
     if (ci.kind === 'struct') this.emit(`${ci.jsName}.prototype.$struct = true;`);
     // static fields, consts, auto static props
@@ -1616,13 +1699,49 @@ function buildMeta(P, ci) {
 }
 
 /* ----------------------------------------------------------------------------- project compile */
+/* ----------------------------------------------------------------------------- preprocessor */
+// Scripting define symbols, like Unity's Player Settings > Scripting Define Symbols for Android.
+export const DEFINE_SYMBOLS = ['UNITY_ANDROID', 'UNITY_5_3_OR_NEWER', 'UNITY_2017_1_OR_NEWER', 'UNITY_2018_1_OR_NEWER', 'UNITY_2019_1_OR_NEWER',
+  'UNITY_2020_1_OR_NEWER', 'UNITY_2021_1_OR_NEWER', 'UNITY_2022_1_OR_NEWER', 'UNITY_2022_3_OR_NEWER', 'UNITY_2023_1_OR_NEWER', 'UNITY_6000_0_OR_NEWER',
+  'ENABLE_LEGACY_INPUT_MANAGER', 'CSHARP_7_3_OR_NEWER', 'NET_STANDARD_2_1', 'NET_STANDARD', 'PLATFORM_ANDROID', 'GRAVITY_GAME_MAKER'];
+// #if / #elif / #else / #endif / #define / #undef / #region / #pragma / #error / #warning.
+// Lines that are compiled out become blank so error line numbers stay right.
+export function preprocess(src, symbols = DEFINE_SYMBOLS) {
+  const defs = new Set(symbols); const lines = String(src).split('\n'); const stack = []; // {parentOn, taken, on}
+  const active = () => stack.every(f => f.on);
+  const evalCond = (expr, ln) => {
+    const toks = expr.replace(/\/\/.*$/, '').match(/&&|\|\||==|!=|[()!]|[A-Za-z_][A-Za-z0-9_]*/g) || []; let i = 0;
+    const prim = () => { const t = toks[i++]; if (t === '!') return !prim(); if (t === '(') { const v = or(); i++; return v; } if (t === 'true') return true; if (t === 'false') return false; if (t === undefined) throw new CompileError('CS1517', 'Invalid preprocessor expression', ln, 1); return defs.has(t); };
+    const eq = () => { let v = prim(); while (toks[i] === '==' || toks[i] === '!=') { const o = toks[i++]; const r = prim(); v = o === '==' ? v === r : v !== r; } return v; };
+    const and = () => { let v = eq(); while (toks[i] === '&&') { i++; const r = eq(); v = v && r; } return v; };
+    const or = () => { let v = and(); while (toks[i] === '||') { i++; const r = and(); v = v || r; } return v; };
+    return or();
+  };
+  for (let n = 0; n < lines.length; n++) {
+    const m = /^\s*#\s*(\w+)\s*(.*)$/.exec(lines[n]);
+    if (!m) { if (!active()) lines[n] = ''; continue; }
+    const d = m[1], arg = m[2].trim(); const ln = n + 1; lines[n] = '';
+    if (d === 'if') { const parentOn = active(); const v = parentOn && evalCond(arg, ln); stack.push({ parentOn, taken: v, on: v }); }
+    else if (d === 'elif') { const f = stack[stack.length - 1]; if (!f) throw new CompileError('CS1028', 'Unexpected preprocessor directive', ln, 1); const v = f.parentOn && !f.taken && evalCond(arg, ln); f.on = v; if (v) f.taken = true; }
+    else if (d === 'else') { const f = stack[stack.length - 1]; if (!f) throw new CompileError('CS1028', 'Unexpected preprocessor directive', ln, 1); f.on = f.parentOn && !f.taken; f.taken = true; }
+    else if (d === 'endif') { if (!stack.length) throw new CompileError('CS1028', 'Unexpected preprocessor directive', ln, 1); stack.pop(); }
+    else if (!active()) continue;
+    else if (d === 'define') defs.add(arg.split(/\s/)[0]);
+    else if (d === 'undef') defs.delete(arg.split(/\s/)[0]);
+    else if (d === 'error') throw new CompileError('CS1029', '#error: ' + arg, ln, 1);
+    // region, endregion, pragma, warning, nullable, line: ignored
+  }
+  if (stack.length) throw new CompileError('CS1027', '#endif directive expected', lines.length, 1);
+  return lines.join('\n');
+}
+
 export function compileProject(files, opts = {}) {
   const errors = [], warnings = [];
-  const P = { classes: new Map(), enums: new Map(), delegates: new Set(), globals: opts.globals ? new Set(opts.globals) : null };
+  const P = { classes: new Map(), enums: new Map(), delegates: new Set(), ext: new Map(), globals: opts.globals ? new Set(opts.globals) : null };
   const parsed = [];
   for (const f of files) {
     try {
-      const toks = lex(f.source);
+      const toks = lex(preprocess(f.source, opts.defines || DEFINE_SYMBOLS));
       const types = new Parser(toks).parseFile();
       parsed.push({ file: f.path, types });
     } catch (e) {
@@ -1636,9 +1755,13 @@ export function compileProject(files, opts = {}) {
     const ci = { name: d.name, jsName: d.name, decl: d, file, kind: d.kind, members: new Map(), nested: new Set(), nestedEnums: new Map(), outer, generics: d.generics };
     ci.bases = d.bases.map(b => TYPE_ALIAS[b.n] || b.n);
     for (const m of d.members) {
-      if (m.k === 'field') for (const dd of m.decls) ci.members.set(dd.name, { kind: 'field', type: typeName(m.type), static: m.mods.has('static') || m.mods.has('const'), isEvent: m.isEvent });
-      else if (m.k === 'prop') ci.members.set(m.name, { kind: 'prop', type: typeName(m.type), static: m.mods.has('static') });
-      else if (m.k === 'method') { const prev = ci.members.get(m.name); ci.members.set(m.name, { kind: 'method', type: typeName(m.ret), static: m.mods.has('static'), overloads: (prev ? prev.overloads : 0) + 1 }); }
+      if (m.k === 'field') for (const dd of m.decls) ci.members.set(dd.name, { kind: 'field', type: typeName(m.type), static: m.mods.has('static') || m.mods.has('const'), isEvent: m.isEvent, nullable: !!(m.type && m.type.q) });
+      else if (m.k === 'prop') ci.members.set(m.name, { kind: 'prop', type: typeName(m.type), static: m.mods.has('static'), nullable: !!(m.type && m.type.q) });
+      else if (m.k === 'method') {
+        const prev = ci.members.get(m.name); ci.members.set(m.name, { kind: 'method', type: typeName(m.ret), static: m.mods.has('static'), overloads: (prev ? prev.overloads : 0) + 1 });
+        // extension method: static method whose first parameter has 'this'  (static int Twice(this int x))
+        if (m.mods.has('static') && m.params && m.params[0] && m.params[0].isThis) { if (!P.ext.has(m.name)) P.ext.set(m.name, []); P.ext.get(m.name).push({ cls: d.name, thisType: typeName(m.params[0].type) }); }
+      }
       else if (m.k === 'class') { ci.nested.add(m.name); registerClass(m, file, ci); }
       else if (m.k === 'enum') { ci.nested.add(m.name); ci.nestedEnums.set(m.name, m.members.map(x => x.name)); P.enums.set(m.name, m.members.map(x => x.name)); }
       else if (m.k === 'delegate') P.delegates.add(m.name);

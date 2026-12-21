@@ -1,0 +1,81 @@
+{
+ "root": {
+  "id": "g1005",
+  "name": "AmmoPickup",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     0.45,
+     0.45,
+     0.45
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "MeshFilter",
+    "sharedMesh": {
+     "builtin": "Cube"
+    }
+   },
+   {
+    "type": "MeshRenderer",
+    "sharedMaterials": [
+     {
+      "asset": "faeec7f04522e8810d1d02cfdd4a0ae5"
+     }
+    ],
+    "castShadows": "On",
+    "receiveShadows": true
+   },
+   {
+    "type": "BoxCollider",
+    "isTrigger": true,
+    "material": null,
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "size": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "type": "Script",
+    "script": "Pickup",
+    "enabled": true,
+    "fields": {
+     "kind": 1,
+     "healthAmount": 35,
+     "ammoAmount": 45,
+     "pickupSound": {
+      "asset": "67f0ae1b6e6348b4bcfab6eb8ef6ed3c"
+     },
+     "lifetime": 25
+    }
+   }
+  ],
+  "children": []
+ }
+}

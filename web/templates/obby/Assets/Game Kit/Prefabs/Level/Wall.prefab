@@ -1,0 +1,68 @@
+{
+ "root": {
+  "id": "g1",
+  "name": "Wall",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     1.5,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     6,
+     3,
+     0.5
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "MeshFilter",
+    "sharedMesh": {
+     "builtin": "Cube"
+    }
+   },
+   {
+    "type": "MeshRenderer",
+    "sharedMaterials": [
+     {
+      "asset": "542bd3225bb2a938eec82a5155f3974d"
+     }
+    ],
+    "castShadows": "On",
+    "receiveShadows": true
+   },
+   {
+    "type": "BoxCollider",
+    "isTrigger": false,
+    "material": null,
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "size": [
+     1,
+     1,
+     1
+    ]
+   }
+  ],
+  "children": [],
+  "static": true
+ }
+}

@@ -292,7 +292,7 @@ class _HierRowState extends State<_HierRow> {
   @override
   Widget build(BuildContext context) {
     final n = widget.row.node;
-    final color = !n.active ? G.textOff : n.prefab ? G.prefab : G.text;
+    final color = !n.active ? G.textOff : n.prefab || n.model ? G.prefab : n.part ? const Color(0xFF9DB4CC) : G.text;
     final z = zone;
     final row = Container(
       decoration: BoxDecoration(
@@ -321,7 +321,7 @@ class _HierRowState extends State<_HierRow> {
               ? null
               : GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onToggle, child: Icon(widget.expanded ? Icons.arrow_drop_down : Icons.arrow_right, size: 18, color: G.textDim)),
         ),
-        Icon(n.prefab ? Icons.view_in_ar : Icons.view_in_ar_outlined, size: 14, color: n.active ? (n.prefab ? G.prefab : const Color(0xFFBDBDBD)) : G.textOff),
+        Icon(n.prefab || n.model ? Icons.view_in_ar : n.part ? Icons.share_outlined : Icons.view_in_ar_outlined, size: n.part ? 12 : 14, color: n.active ? (n.prefab || n.model ? G.prefab : n.part ? const Color(0xFF7F96AE) : const Color(0xFFBDBDBD)) : G.textOff),
         const SizedBox(width: 5),
         Expanded(child: Text(n.name, style: G.t(color: widget.selected ? G.textHi : color), overflow: TextOverflow.ellipsis, maxLines: 1)),
         if (n.prefab) const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.chevron_right, size: 14, color: G.prefab)),
@@ -331,7 +331,7 @@ class _HierRowState extends State<_HierRow> {
       controller: ctl,
       menuChildren: buildMenu(items),
       child: DragTarget<DragPayload>(
-        onWillAcceptWithDetails: (d) => d.data.isAsset || (d.data.sid != n.id && !d.data.sids.contains(n.id)),
+        onWillAcceptWithDetails: (d) => d.data.isAsset || d.data.kind == 'kit' || (d.data.sid != n.id && !d.data.sids.contains(n.id)),
         onMove: (d) { final zz = zoneAt(d.offset); if (zz != zone) setState(() => zone = zz); },
         onLeave: (_) => setState(() => zone = null),
         onAcceptWithDetails: (d) { final zz = zone ?? zoneAt(d.offset); setState(() => zone = null); widget.onDrop(d.data, d.data.isAsset && zz != 'in' ? zz : zz); },

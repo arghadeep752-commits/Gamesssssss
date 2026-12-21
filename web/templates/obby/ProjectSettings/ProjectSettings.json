@@ -1,0 +1,65 @@
+{
+  "productName": "Obby Adventure",
+  "companyName": "DefaultCompany",
+  "packageName": "com.defaultcompany.obbyadventure",
+  "version": "1.0",
+  "versionCode": 1,
+  "orientation": "Landscape",
+  "icon": null,
+  "scenes": [
+    "Assets/Scenes/Obby.unity"
+  ],
+  "tags": [
+    "Untagged",
+    "Respawn",
+    "Finish",
+    "EditorOnly",
+    "MainCamera",
+    "Player",
+    "GameController",
+    "Enemy",
+    "Coin"
+  ],
+  "layers": [
+    "Default",
+    "TransparentFX",
+    "Ignore Raycast",
+    "",
+    "Water",
+    "UI",
+    "",
+    "",
+    "Player",
+    "Enemy"
+  ],
+  "gravity": [
+    0,
+    -9.81,
+    0
+  ],
+  "quality": "High",
+  "splashSeconds": 1200,
+  "showErrors": false,
+  "mobileControls": {
+    "enabled": false,
+    "joystick": true,
+    "look": false,
+    "lookSensitivity": 0.12,
+    "buttons": []
+  },
+  "navigation": {
+    "agentRadius": 0.4,
+    "agentHeight": 1.8,
+    "maxSlope": 45,
+    "stepHeight": 0.4,
+    "cellSize": 0
+  },
+  "layerCollisionIgnore": [],
+  "variables": [
+    {
+      "name": "Wave",
+      "value": 0,
+      "save": false
+    }
+  ]
+}

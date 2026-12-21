@@ -1,0 +1,152 @@
+{
+ "root": {
+  "id": "g2",
+  "name": "Explosion",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     1,
+     1,
+     1
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "ParticleSystem",
+    "enabled": true,
+    "duration": 0.1,
+    "looping": false,
+    "startLifetime": 0.55,
+    "startSpeed": 7,
+    "startSize": 0.7,
+    "startColor": [
+     1,
+     0.75,
+     0.3,
+     1
+    ],
+    "gravityModifier": 0,
+    "simulationSpace": "World",
+    "playOnAwake": true,
+    "maxParticles": 60,
+    "rateOverTime": 0,
+    "burstCount": 30,
+    "shape": "Sphere",
+    "shapeAngle": 25,
+    "shapeRadius": 0.2,
+    "colorOverLifetime": true,
+    "endColor": [
+     1,
+     0.2,
+     0.05,
+     0
+    ],
+    "sizeOverLifetime": 1.6,
+    "texture": {
+     "asset": "b2a9f2fe7cd960abd714274dad8437b7"
+    },
+    "blending": "Additive"
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.DestroyAfter",
+    "enabled": true,
+    "fields": {
+     "seconds": 2,
+     "effect": null
+    }
+   }
+  ],
+  "children": [
+   {
+    "id": "g1",
+    "name": "Smoke",
+    "active": true,
+    "tag": "Untagged",
+    "layer": 0,
+    "components": [
+     {
+      "type": "Transform",
+      "p": [
+       0,
+       0,
+       0
+      ],
+      "r": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ],
+      "e": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "type": "ParticleSystem",
+      "enabled": true,
+      "duration": 0.1,
+      "looping": false,
+      "startLifetime": 1.4,
+      "startSpeed": 1.5,
+      "startSize": 1.2,
+      "startColor": [
+       0.35,
+       0.33,
+       0.32,
+       0.6
+      ],
+      "gravityModifier": -0.1,
+      "simulationSpace": "World",
+      "playOnAwake": true,
+      "maxParticles": 60,
+      "rateOverTime": 0,
+      "burstCount": 10,
+      "shape": "Sphere",
+      "shapeAngle": 25,
+      "shapeRadius": 0.2,
+      "colorOverLifetime": true,
+      "endColor": [
+       0.2,
+       0.2,
+       0.2,
+       0
+      ],
+      "sizeOverLifetime": 2.4,
+      "texture": {
+       "asset": "b2a9f2fe7cd960abd714274dad8437b7"
+      },
+      "blending": "Alpha"
+     }
+    ],
+    "children": []
+   }
+  ]
+ }
+}

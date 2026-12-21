@@ -95,6 +95,7 @@ class G {
 /// Icon names used by the editor core (forms.js / main.js) mapped to Material icons.
 IconData gIcon(String? name) {
   switch (name) {
+    case 'nocode': return Icons.auto_awesome;
     case 'cube': return Icons.view_in_ar_outlined;
     case 'prefab': return Icons.view_in_ar;
     case 'transform': return Icons.open_with;

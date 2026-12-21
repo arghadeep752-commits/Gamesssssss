@@ -133,7 +133,7 @@ export class Material extends UObject {
     return c;
   }
   get shader() { return new Shader(this.data.shader); } set shader(s) { this.data.shader = s.name || s; this.rebuild(); }
-  get color() { return Color.fromArray(this.data.color); } set color(v) { this.data.color = [v.r, v.g, v.b, v.a]; this.rebuild(); }
+  get color() { return Color.fromArray(this.data.color); } set color(v) { const c = Color.$conv(v); this.data.color = [c.r, c.g, c.b, c.a]; this.rebuild(); }
   get mainTexture() { return this.texObjs.mainTex || (this.data.mainTex && this.db ? this.db.getLoaded(this.data.mainTex) : null); }
   set mainTexture(t) { this.texObjs.mainTex = t; this.data.mainTex = t && t.$guid ? t.$guid : null; this.rebuild(); }
   get mainTextureScale() { return new Vector2(...this.data.tiling); } set mainTextureScale(v) { this.data.tiling = [v.x, v.y]; this.rebuild(); }

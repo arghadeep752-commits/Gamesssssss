@@ -8,8 +8,12 @@ import * as Assets from './assets.js';
 import * as Comps from './components.js';
 import * as UI from './ui.js';
 import * as Phys from './physics.js';
+import * as Nav from './navmesh.js';
+import * as InputSys from './inputsystem.js';
+import * as SysExtra from './sysextra.js';
+import * as NoCode from './nocode.js';
 import { Vector3, Vector2, Quaternion, Color } from './math.js';
-import { ctx, ComponentTypes, GameObject, Transform, Component, Behaviour, MonoBehaviour, UObject, Debug, Time, Input, Screen, Application, PlayerPrefs, Coroutine, WaitForSeconds, WaitForSecondsRealtime, WaitForEndOfFrame, WaitForFixedUpdate, CustomYieldInstruction, AsyncOperation, UnityEvent, typeNameOf } from './core.js';
+import { ctx, ComponentTypes, GameObject, Transform, NodeTransform, Component, Behaviour, MonoBehaviour, UObject, Debug, Time, Input, Screen, Application, PlayerPrefs, Coroutine, WaitForSeconds, WaitForSecondsRealtime, WaitForEndOfFrame, WaitForFixedUpdate, CustomYieldInstruction, AsyncOperation, UnityEvent, typeNameOf } from './core.js';
 import { $isnull, List, toCsException, NullReferenceException } from './bcl.js';
 import { compileProject, formatError } from './csharp.js';
 
@@ -40,7 +44,7 @@ export class Engine {
     this.roots = []; this.gos = new Set(); this.behaviours = []; this.startQueue = []; this.coroutines = []; this.invokes = []; this.destroyQueue = []; this.timedDestroys = [];
     this.updatables = new Set(); this.debugLines = []; this.idCounter = 1;
     this.playing = false; this.paused = false; this.stepOnce = false;
-    this.scriptClasses = {}; this.scriptMeta = {}; this.lineMap = [];
+    this.scriptClasses = Object.assign({}, NoCode.NOCODE); this.scriptMeta = {}; this.lineMap = [];
     this.prefabTemplates = new Map();
     this.sceneInfo = { name: 'Untitled', path: null, index: 0 }; this.lighting = JSON.parse(JSON.stringify(DEFAULT_LIGHTING));
     this.listeners = {};
@@ -148,7 +152,7 @@ export class Engine {
   }
 
   /* ---------------------------------------------------------------- scripts */
-  setScripts(classes, meta, lineMap, lineOffset) { this.scriptClasses = classes || {}; this.scriptMeta = meta || {}; this.lineMap = lineMap || []; this.lineOffset = lineOffset || 2; }
+  setScripts(classes, meta, lineMap, lineOffset) { this.scriptClasses = Object.assign({}, NoCode.NOCODE, classes || {}); this.scriptMeta = meta || {}; this.lineMap = lineMap || []; this.lineOffset = lineOffset || 2; }
   compileScripts(files) {
     const res = compileProject(files, { globals: Object.keys(this.U) });
     if (!res.ok) return res;
@@ -226,6 +230,54 @@ export class Engine {
     this.changed('hierarchy');
   }
   walk(go, f) { f(go); for (const c of go.transform._children) this.walk(c.gameObject, f); }
+  /* ---------------------------------------------------------------- model nodes (bones) as GameObjects, like Unity's model hierarchy */
+  // path of a node GameObject below its model GameObject: "Armature/Hips/Spine/Hand.R"
+  nodePath(t) { const parts = []; for (let x = t; x && x.gameObject.$generated; x = x._parent) parts.unshift(x.gameObject.name); return parts.join('/'); }
+  modelOwner(t) { let x = t; while (x && x.gameObject.$generated) x = x._parent; return x; }
+  findNode(modelT, path) {
+    let t = modelT; for (const part of String(path).split('/')) { t = t._children.find(c => c.gameObject.$generated && c.gameObject.name === part); if (!t) return null; }
+    return t;
+  }
+  // remove the node GameObjects of a model; objects the user parented to nodes are kept aside with their bone path
+  clearModelNodes(go) {
+    const kept = [];
+    const visit = (t) => { for (const c of [...t._children]) { if (c.gameObject.$generated) visit(c); else kept.push({ go: c.gameObject, path: this.nodePath(t), lp: c._lp.clone(), lr: c._lr.clone(), ls: c._ls.clone() }); } };
+    for (const c of [...go.transform._children]) if (c.gameObject.$generated) visit(c);
+    for (const k of kept) { const t = k.go.transform; const p = t._parent; p._children.splice(p._children.indexOf(t), 1); t._parent = go.transform; go.transform._children.push(t); go.obj3d.add(k.go.obj3d); k.go.$pendingBone = k.path; t._lp = k.lp; t._lr = k.lr; t._ls = k.ls; t.$sync(); }
+    const dead = [];
+    for (const c of [...go.transform._children]) if (c.gameObject.$generated) { this.walk(c.gameObject, g => { if (g.$generated) dead.push(g); }); go.transform._children.splice(go.transform._children.indexOf(c), 1); }
+    for (const g of dead) { g.$destroyed = true; this.gos.delete(g); }
+    return kept.length;
+  }
+  buildModelNodes(go, root) {
+    this.clearModelNodes(go);
+    const make = (node, parentT) => {
+      const was = GameObject.$building; GameObject.$building = true;
+      // the names from the model file (three.js removes '.' and ':' from node names; Unity keeps them)
+      const nm = (node.userData && node.userData.name) || node.name || (parentT === go.transform ? 'Root' : node.type);
+      let ng; try { ng = new GameObject(nm); } finally { GameObject.$building = was; }
+      const t = new NodeTransform(); t.gameObject = ng; t.$node = node; ng.components[0] = t; ng.transform = t;
+      ng.obj3d = node; ng.$generated = true; ng.layer = go.layer; ng.tag = 'Untagged'; node.userData.nodeGO = ng;
+      if (go.$template) ng.$template = true; else this.gos.add(ng);
+      parentT._children.push(t); t._parent = parentT;
+      ng._activeH = parentT.gameObject._activeH;
+      for (const ch of node.children) make(ch, t);
+      return ng;
+    };
+    // node GameObjects come first, like Unity's model hierarchy
+    const userKids = go.transform._children.filter(c => !c.gameObject.$generated); go.transform._children = go.transform._children.filter(c => c.gameObject.$generated);
+    for (const n of root.children) make(n, go.transform);
+    go.transform._children.push(...userKids);
+    // objects saved under a bone go back onto it
+    for (const c of [...go.transform._children]) {
+      const g = c.gameObject; if (!g.$pendingBone) continue;
+      const nt = this.findNode(go.transform, g.$pendingBone); if (!nt) continue;
+      const lp = c._lp.clone(), lr = c._lr.clone(), ls = c._ls.clone();
+      go.transform._children.splice(go.transform._children.indexOf(c), 1); nt._children.push(c); c._parent = nt; nt.gameObject.obj3d.add(g.obj3d);
+      c._lp = lp; c._lr = lr; c._ls = ls; c.$sync(); g.$pendingBone = null;
+    }
+    this.changed('hierarchy');
+  }
   allObjects() { const out = []; for (const r of this.roots) this.walk(r, g => out.push(g)); return out; }
   computeActive(go, initial) {
     const parentActive = go.transform._parent ? go.transform._parent.gameObject._activeH : !go.$template;
@@ -414,11 +466,14 @@ export class Engine {
     if (v instanceof Vector3) return [v.x, v.y, v.z];
     if (v instanceof Vector2) return [v.x, v.y];
     if (v instanceof Quaternion) return [v.x, v.y, v.z, v.w];
-    if (v instanceof Color) return [v.r, v.g, v.b, v.a];
+    if (v instanceof Color || v instanceof MathM.Color32) return [v.r, v.g, v.b, v.a];
     if (v instanceof MathM.Vector4) return [v.x, v.y, v.z, v.w];
     if (v instanceof MathM.Rect) return [v.x, v.y, v.width, v.height];
     if (Array.isArray(v)) return v.map(x => this.encodeValue(x, sctx));
     if (v instanceof UnityEvent) return { persistent: v.$persistent.map(p => ({ ...p, target: sctx.mapRef ? sctx.mapRef(p.target) : p.target })) };
+    if (v instanceof NoCode.NoCodeRules) return v.$encode((x) => this.encodeValue(x, sctx));
+    if (v instanceof SysExtra.AnimationCurve) return { curve: v.keys.map(k => [k.time, k.value, k.inTangent, k.outTangent]), pre: v.preWrapMode, post: v.postWrapMode };
+    if (v instanceof SysExtra.Gradient) return { gradient: { c: v.colorKeys.map(k => [k.color.r, k.color.g, k.color.b, k.time]), a: v.alphaKeys.map(k => [k.alpha, k.time]), mode: v.mode } };
     if (v instanceof GameObject || v instanceof Component) {
       if (v.$destroyed) return null;
       const go = v instanceof GameObject ? v : v.gameObject;
@@ -438,6 +493,7 @@ export class Engine {
     return null;
   }
   decodeValue(v, type, dctx, set) {
+    if (typeof type === 'string' && /^UnityEvent</.test(type)) type = 'UnityEvent'; // UnityEvent<int> ...
     if (v === null || v === undefined) { set(defaultFor(type, this)); return; }
     const elem = elemType(type);
     if (elem !== null) {
@@ -451,8 +507,12 @@ export class Engine {
       case 'Vector2': case 'Vector2Int': set(Array.isArray(v) ? new Vector2(v[0], v[1]) : new Vector2()); return;
       case 'Vector4': set(new MathM.Vector4(...v)); return;
       case 'Quaternion': set(new Quaternion(...v)); return;
-      case 'Color': case 'Color32': set(Color.fromArray(v)); return;
+      case 'Color': set(Color.fromArray(v)); return;
+      case 'Color32': set(Array.isArray(v) && v.some(x => x > 1) ? new MathM.Color32(...v) : MathM.Color32.$fromColor(Color.fromArray(v))); return;
       case 'Rect': set(new MathM.Rect(...v)); return;
+      case 'NoCodeRules': set(NoCode.NoCodeRules.$decode(v, (x, t, s) => this.decodeValue(x, t, dctx, s))); return;
+      case 'AnimationCurve': { const c = new SysExtra.AnimationCurve((v.curve || []).map(k => new SysExtra.Keyframe(k[0], k[1], k[2] || 0, k[3] || 0))); if (v.pre) c.preWrapMode = v.pre; if (v.post) c.postWrapMode = v.post; set(c); return; }
+      case 'Gradient': { const g = new SysExtra.Gradient(); const d = v.gradient || {}; if (d.c) g.colorKeys = d.c.map(k => new SysExtra.GradientColorKey(new Color(k[0], k[1], k[2], 1), k[3])); if (d.a) g.alphaKeys = d.a.map(k => new SysExtra.GradientAlphaKey(k[0], k[1])); g.mode = d.mode || 0; set(g); return; }
       case 'UnityEvent': { const e = new UnityEvent(); e.$persistent = (v.persistent || []).map(p => ({ ...p, target: dctx.idMap && dctx.idMap.has(p.target) ? dctx.idMap.get(p.target).$sid : p.target })); set(e); return; }
     }
     if (typeof v !== 'object') { set(v); return; }
@@ -498,7 +558,16 @@ export class Engine {
     if (go.isStatic) d.static = true;
     if (go.$prefabGuid && !go.$template) d.prefab = go.$prefabGuid;
     d.components = go.components.filter(c => !c.$destroyed && !c.$noSave).map(c => this.serializeComponent(c, sctx));
-    d.children = go.transform._children.map(t => this.serializeGO(t.gameObject, sctx));
+    d.children = [];
+    // nodes of a model are not saved (they come from the model); objects parented to them are saved with their bone path
+    const visit = (t) => {
+      for (const c of t._children) {
+        const g = c.gameObject;
+        if (g.$generated) visit(c);
+        else { const cd = this.serializeGO(g, sctx); if (t !== go.transform) cd.bone = this.nodePath(t); else if (g.$pendingBone) cd.bone = g.$pendingBone; d.children.push(cd); }
+      }
+    };
+    visit(go.transform);
     return d;
   }
   serializeScene() {
@@ -553,7 +622,10 @@ export class Engine {
       this.applyComponentData(c, cd, dctx);
       if (c instanceof MonoBehaviour && dctx.playing && !dctx.template) { this.behaviours.push(c); dctx.newBehaviours.push(c); }
     }
-    for (const cd of d.children || []) this.buildGO(cd, t, dctx);
+    for (const cd of d.children || []) {
+      if (cd.bone) { const nt = this.findNode(t, cd.bone); const child = this.buildGO(cd, nt || t, dctx); if (!nt) child.$pendingBone = cd.bone; }
+      else this.buildGO(cd, t, dctx);
+    }
     go._activeSelf = wantActive;
     return go;
   }
@@ -580,6 +652,7 @@ export class Engine {
   }
   buildSceneNow(data, info = {}) {
     this.clearScene();
+    this.$nav = null; // the NavMesh is baked again for the new scene on first use
     this.sceneInfo = { name: info.name || data.name || 'Untitled', path: info.path || null, index: info.index ?? 0 };
     this.lighting = Object.assign(JSON.parse(JSON.stringify(DEFAULT_LIGHTING)), data.lighting || {});
     this.lighting.skybox = Object.assign({}, DEFAULT_LIGHTING.skybox, (data.lighting || {}).skybox || {});
@@ -654,12 +727,12 @@ export class Engine {
     this.prefabTemplates.clear();
     this.applyPhysicsSettings();
     this.physics = new Phys.PhysicsWorld(this);
-    Input.ResetInputAxes();
+    Input.ResetInputAxes(); NoCode.nocodeStart(this);
     this.buildSceneNow(this.snapshot, this.sceneInfo);
     this.emit('play', true);
   }
   beginPlayer() {
-    this.playing = true; Application.isPlaying = true; Application.isEditor = false;
+    this.playing = true; Application.isPlaying = true; Application.isEditor = false; NoCode.nocodeStart(this);
     this.fixedAcc = 0; this.applyPhysicsSettings(); this.physics = new Phys.PhysicsWorld(this);
   }
   // Project Settings: layer collision matrix, time and audio
@@ -768,6 +841,7 @@ export class Engine {
     if (steps >= 6) this.fixedAcc = 0;
     Time.time += dt; Time.timeSinceLevelLoad += dt;
     this.emit('preUpdate');
+    try { NoCode.nocodeFrame(this); } catch (e) { console.error(e); }
     this.callAll('Update');
     this.runInvokes();
     this.runCoroutines('update');
@@ -791,9 +865,10 @@ export class Engine {
   buildApi() {
     const U = {};
     const add = (mod) => { for (const [k, v] of Object.entries(mod)) if (/^[A-Z$]/.test(k)) U[k] = v; };
-    add(MathM); add(BCL); add(Core); add(Assets); add(Comps); add(UI); add(Phys);
+    add(MathM); add(BCL); add(Core); add(Assets); add(Comps); add(UI); add(Phys); add(Nav); add(InputSys); add(SysExtra);
     delete U.ComponentTypes; delete U.AssetDB; delete U.ASSET_TYPES; delete U.DEFAULT_MATERIAL_DATA; delete U.PRIMITIVES; delete U.SHADERS; delete U.D2R; delete U.R2D;
-    U.Object = UObject; U.UObject = UObject; U.Math = BCL.CSMath; U.print = Core.print; U.Resources = this.makeResources();
+    U.GameVariables = NoCode.GameVariables; U.Gravity = NoCode.Gravity;
+    U.Object = UObject; U.UObject = UObject; U.Math = BCL.CSMath; U.Array = BCL.CSArray; U.print = Core.print; U.Resources = this.makeResources();
     U.Scene = Scene; U.LoadSceneMode = LoadSceneMode;
     const eng = this;
     U.SceneManager = {
@@ -852,8 +927,9 @@ function defaultFor(type, eng) {
   switch (type) {
     case 'int': case 'float': case 'double': case 'long': case 'short': case 'byte': case 'enum': return 0;
     case 'bool': return false; case 'string': return '';
-    case 'Vector3': return new Vector3(); case 'Vector2': return new Vector2(); case 'Quaternion': return Quaternion.identity; case 'Color': return Color.white;
+    case 'Vector3': return new Vector3(); case 'Vector2': return new Vector2(); case 'Quaternion': return Quaternion.identity; case 'Color': return Color.white; case 'Color32': return new MathM.Color32(0, 0, 0, 0);
     case 'UnityEvent': return new UnityEvent();
+    case 'AnimationCurve': return new SysExtra.AnimationCurve(); case 'Gradient': return new SysExtra.Gradient(); case 'NoCodeRules': return new NoCode.NoCodeRules();
   }
   if (type && (type.endsWith('[]'))) return [];
   if (type && type.startsWith('List<')) return new List();
@@ -866,7 +942,7 @@ function builtinAsset(name) {
   return Assets.builtinMesh(name);
 }
 export function modelGOData(m, guid) {
-  return { name: m.name, components: [{ type: 'Transform' }, { type: 'MeshFilter', mesh: { asset: guid } }, { type: 'MeshRenderer', materials: [] }, ...(m.clips.length ? [{ type: 'Animator', controller: null, clips: true }] : [])], children: [] };
+  return { name: m.name, components: [{ type: 'Transform' }, { type: 'MeshFilter', sharedMesh: { asset: guid } }, { type: 'MeshRenderer', materials: [] }, ...(m.clips.length ? [{ type: 'Animator', controller: null, clips: true }] : [])], children: [] };
 }
 
 /* ---------------------------------------------------------------- procedural skybox */

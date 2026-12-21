@@ -1,0 +1,158 @@
+{
+ "parameters": [
+  {
+   "name": "MoveX",
+   "type": "Float",
+   "default": 0
+  },
+  {
+   "name": "MoveZ",
+   "type": "Float",
+   "default": 0
+  },
+  {
+   "name": "Speed",
+   "type": "Float",
+   "default": 0
+  },
+  {
+   "name": "Aiming",
+   "type": "Bool",
+   "default": false
+  },
+  {
+   "name": "Grounded",
+   "type": "Bool",
+   "default": true
+  },
+  {
+   "name": "Jump",
+   "type": "Trigger"
+  },
+  {
+   "name": "Shoot",
+   "type": "Trigger"
+  },
+  {
+   "name": "Die",
+   "type": "Trigger"
+  }
+ ],
+ "defaultState": "Locomotion",
+ "entryPos": [
+  40,
+  60
+ ],
+ "anyPos": [
+  40,
+  200
+ ],
+ "states": [
+  {
+   "name": "Locomotion",
+   "pos": [
+    260,
+    60
+   ],
+   "blendTree": {
+    "type": "FreeformDirectional2D",
+    "param": "MoveX",
+    "paramY": "MoveZ",
+    "motions": [
+     {
+      "clip": "Idle",
+      "pos": [
+       0,
+       0
+      ]
+     },
+     {
+      "clip": "Run",
+      "pos": [
+       0,
+       1
+      ]
+     },
+     {
+      "clip": "Run_Back",
+      "pos": [
+       0,
+       -1
+      ]
+     },
+     {
+      "clip": "Run_Left",
+      "pos": [
+       -1,
+       0
+      ]
+     },
+     {
+      "clip": "Run_Right",
+      "pos": [
+       1,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Jump",
+   "pos": [
+    480,
+    160
+   ],
+   "clip": "Jump",
+   "loop": false
+  },
+  {
+   "name": "Death",
+   "pos": [
+    480,
+    260
+   ],
+   "clip": "Death",
+   "loop": false
+  }
+ ],
+ "transitions": [
+  {
+   "from": "Locomotion",
+   "to": "Jump",
+   "conditions": [
+    {
+     "param": "Jump",
+     "mode": "If"
+    }
+   ],
+   "duration": 0.1,
+   "hasExitTime": false
+  },
+  {
+   "from": "Jump",
+   "to": "Locomotion",
+   "conditions": [
+    {
+     "param": "Grounded",
+     "mode": "If"
+    }
+   ],
+   "duration": 0.15,
+   "hasExitTime": true,
+   "exitTime": 0.5
+  },
+  {
+   "from": "Any",
+   "to": "Death",
+   "conditions": [
+    {
+     "param": "Die",
+     "mode": "If"
+    }
+   ],
+   "duration": 0.1,
+   "hasExitTime": false
+  }
+ ]
+}

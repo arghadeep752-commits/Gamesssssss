@@ -1,0 +1,225 @@
+{
+ "root": {
+  "id": "g4",
+  "name": "Finish Line",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     1,
+     1,
+     1
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "BoxCollider",
+    "isTrigger": true,
+    "material": null,
+    "center": [
+     0,
+     2,
+     0
+    ],
+    "size": [
+     4,
+     4,
+     1.5
+    ]
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.TriggerZone",
+    "enabled": true,
+    "fields": {
+     "triggeredBy": "Player",
+     "action": "Win",
+     "target": null,
+     "scene": "",
+     "message": "YOU WIN!",
+     "launchSpeed": 16,
+     "once": true,
+     "sound": {
+      "asset": "27f46162ce271db8771517bc8db8b4b0"
+     },
+     "activeColor": [
+      1,
+      1,
+      1,
+      1
+     ]
+    }
+   }
+  ],
+  "children": [
+   {
+    "id": "g1",
+    "name": "Left Post",
+    "active": true,
+    "tag": "Untagged",
+    "layer": 0,
+    "components": [
+     {
+      "type": "Transform",
+      "p": [
+       -2,
+       1.75,
+       0
+      ],
+      "r": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       0.3,
+       3.5,
+       0.3
+      ],
+      "e": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "type": "MeshFilter",
+      "sharedMesh": {
+       "builtin": "Cube"
+      }
+     },
+     {
+      "type": "MeshRenderer",
+      "sharedMaterials": [
+       {
+        "asset": "dbab762a4fc714f2b7f4cb7a78b541fe"
+       }
+      ],
+      "castShadows": "On",
+      "receiveShadows": true
+     }
+    ],
+    "children": []
+   },
+   {
+    "id": "g2",
+    "name": "Right Post",
+    "active": true,
+    "tag": "Untagged",
+    "layer": 0,
+    "components": [
+     {
+      "type": "Transform",
+      "p": [
+       2,
+       1.75,
+       0
+      ],
+      "r": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       0.3,
+       3.5,
+       0.3
+      ],
+      "e": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "type": "MeshFilter",
+      "sharedMesh": {
+       "builtin": "Cube"
+      }
+     },
+     {
+      "type": "MeshRenderer",
+      "sharedMaterials": [
+       {
+        "asset": "dbab762a4fc714f2b7f4cb7a78b541fe"
+       }
+      ],
+      "castShadows": "On",
+      "receiveShadows": true
+     }
+    ],
+    "children": []
+   },
+   {
+    "id": "g3",
+    "name": "Banner",
+    "active": true,
+    "tag": "Untagged",
+    "layer": 0,
+    "components": [
+     {
+      "type": "Transform",
+      "p": [
+       0,
+       3.4,
+       0
+      ],
+      "r": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       4.3,
+       0.6,
+       0.15
+      ],
+      "e": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "type": "MeshFilter",
+      "sharedMesh": {
+       "builtin": "Cube"
+      }
+     },
+     {
+      "type": "MeshRenderer",
+      "sharedMaterials": [
+       {
+        "asset": "dbab762a4fc714f2b7f4cb7a78b541fe"
+       }
+      ],
+      "castShadows": "On",
+      "receiveShadows": true
+     }
+    ],
+    "children": []
+   }
+  ]
+ }
+}

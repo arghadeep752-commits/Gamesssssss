@@ -40,6 +40,17 @@ jobs:
       - name: Editor core and game player test in headless Chrome
         run: node ci/smoke_test.mjs
 
+      - name: Engine features (model bones, blend trees, NavMesh)
+        run: node ci/engine_test.mjs
+
+      - name: Play the Third Person Shooter sample
+        run: node ci/tps_test.mjs
+
+      - name: Unity API coverage (C# features, physics, UI, Input System, files)
+        run: node ci/api_test.mjs
+      - name: No-code test (Game Kit, Obby Adventure, Visual Events)
+        run: node ci/nocode_test.mjs
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

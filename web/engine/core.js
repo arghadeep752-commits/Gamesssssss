@@ -274,11 +274,11 @@ export class UObject {
     else if (a instanceof Transform) { parent = a; worldStays = !!b; }
     return ctx.engine.instantiate(original, { parent, pos, rot, worldStays });
   }
-  static FindObjectOfType(T, includeInactive) { return ctx.engine.findObjectsOfType(T, includeInactive, true)[0] || null; }
-  static FindAnyObjectByType(T) { return UObject.FindObjectOfType(T); }
-  static FindFirstObjectByType(T) { return UObject.FindObjectOfType(T); }
-  static FindObjectsOfType(T, includeInactive) { return ctx.engine.findObjectsOfType(T, includeInactive, false); }
-  static FindObjectsByType(T) { return ctx.engine.findObjectsOfType(T, false, false); }
+  static FindObjectOfType(T, includeInactive) { if (typeof T !== 'function' && typeof includeInactive === 'function') [T, includeInactive] = [includeInactive, T]; return ctx.engine.findObjectsOfType(T, includeInactive, true)[0] || null; }
+  static FindAnyObjectByType(T, a) { return UObject.FindObjectOfType(typeof T === 'function' ? T : a); }
+  static FindFirstObjectByType(T, a) { return UObject.FindObjectOfType(typeof T === 'function' ? T : a); }
+  static FindObjectsOfType(T, includeInactive) { if (typeof T !== 'function' && typeof includeInactive === 'function') [T, includeInactive] = [includeInactive, T]; return ctx.engine.findObjectsOfType(T, includeInactive, false); }
+  static FindObjectsByType(T, ...rest) { const t = typeof T === 'function' ? T : rest.find(x => typeof x === 'function'); return ctx.engine.findObjectsOfType(t, false, false); }
   static op_Equality(a, b) { return ($isnull(a) && $isnull(b)) || a === b; }
 }
 
@@ -292,8 +292,8 @@ export class Component extends UObject {
   CompareTag(t) { return this.gameObject.CompareTag(t); }
   GetComponent(T) { return this.gameObject.GetComponent(T); }
   GetComponents(T) { return this.gameObject.GetComponents(T); }
-  TryGetComponent(T, r) { const c = this.gameObject.GetComponent(T); if (r) r.v = c; return !$isnull(c); }
-  GetComponentInChildren(T, inc) { return this.gameObject.GetComponentInChildren(T, inc); }
+  TryGetComponent(T, r) { if (typeof T !== 'function' && typeof r === 'function') [T, r] = [r, T]; const c = this.gameObject.GetComponent(T); if (r) r.v = c; return !$isnull(c); }
+  GetComponentInChildren(T, inc) { return this.gameObject.GetComponentInChildren(T, inc); } // (T, bool) or (bool, T) from scripts: sorted by GameObject
   GetComponentsInChildren(T, inc) { return this.gameObject.GetComponentsInChildren(T, inc); }
   GetComponentInParent(T, inc) { return this.gameObject.GetComponentInParent(T, inc); }
   GetComponentsInParent(T, inc) { return this.gameObject.GetComponentsInParent(T, inc); }
@@ -431,6 +431,40 @@ export class Transform extends Component {
 }
 export const Space = { World: 0, Self: 1 };
 registerComponent(Transform, { name: 'Transform' });
+// Transform of a node inside an imported model (a bone or a mesh node). It reads and writes the node of the
+// model directly, so animation moves it and objects parented to it (a weapon in a hand) follow the animation.
+export class NodeTransform extends Transform {
+  get _lp() { const n = this.$node; return n ? new Vector3(n.position.x, n.position.y, -n.position.z) : new Vector3(); }
+  set _lp(v) { const n = this.$node; if (n && v) n.position.set(v.x, v.y, -(v.z || 0)); }
+  get _lr() { const n = this.$node; if (!n) return new Quaternion(); const q = n.quaternion; return new Quaternion(-q.x, -q.y, q.z, q.w); }
+  set _lr(q) { const n = this.$node; if (n && q) n.quaternion.set(-q.x, -q.y, q.z, q.w); }
+  get _ls() { const n = this.$node; return n ? new Vector3(n.scale.x, n.scale.y, n.scale.z) : new Vector3(1, 1, 1); }
+  set _ls(v) { const n = this.$node; if (n && v) n.scale.set(v.x, v.y, v.z ?? 1); }
+  $sync() { this.hasChanged = true; this.$markMoved(); }
+}
+// Unity's HumanBodyBones (Animator.GetBoneTransform)
+export const HumanBodyBones = { Hips: 0, LeftUpperLeg: 1, RightUpperLeg: 2, LeftLowerLeg: 3, RightLowerLeg: 4, LeftFoot: 5, RightFoot: 6, Spine: 7, Chest: 8, Neck: 9, Head: 10,
+  LeftShoulder: 11, RightShoulder: 12, LeftUpperArm: 13, RightUpperArm: 14, LeftLowerArm: 15, RightLowerArm: 16, LeftHand: 17, RightHand: 18, LeftToes: 19, RightToes: 20, LeftEye: 21, RightEye: 22, Jaw: 23, UpperChest: 54, LastBone: 55 };
+const BONE_PARTS = { 0: ['hips', 'hip', 'pelvis'], 1: ['upperleg', 'upleg', 'thigh'], 3: ['lowerleg', 'leg', 'calf', 'shin', 'knee'], 5: ['foot', 'ankle'], 7: ['spine', 'spine0', 'spine00', 'abdomen', 'torso'], 8: ['chest', 'spine1', 'spine01', 'spine001'],
+  9: ['neck'], 10: ['head'], 11: ['shoulder', 'clavicle', 'collar'], 13: ['upperarm', 'arm', 'uparm'], 15: ['lowerarm', 'forearm', 'elbow'], 17: ['hand', 'wrist'], 19: ['toes', 'toe', 'toebase', 'ball'], 21: ['eye'], 23: ['jaw'], 54: ['upperchest', 'spine2', 'spine02', 'spine002'] };
+export function boneKey(name) {
+  // "mixamorig:LeftForeArm" -> {side:'l', base:'forearm'}; "Hand.R" -> {side:'r', base:'hand'}
+  let n = String(name).replace(/^.*[:|]/, '').replace(/^(bip0?0?1|def|org|mch|armature)[_\s.-]*/i, '');
+  let side = '';
+  const m1 = /^(left|right)[_\s.-]?(.*)$/i.exec(n); if (m1) { side = m1[1][0].toLowerCase(); n = m1[2]; }
+  const m2 = /^(.*?)[_\s.-]?(left|right)$/i.exec(n); if (!side && m2) { side = m2[2][0].toLowerCase(); n = m2[1]; }
+  const m3 = /^(.*?)[_.\s-]([lr])$/i.exec(n); if (!side && m3) { side = m3[2].toLowerCase(); n = m3[1]; }
+  const m4 = /^([lr])[_.\s-](.*)$/i.exec(n); if (!side && m4) { side = m4[1].toLowerCase(); n = m4[2]; }
+  return { side, base: n.toLowerCase().replace(/[^a-z0-9]/g, '') };
+}
+export function findHumanBone(rootT, bone) {
+  const id = +bone; const sided = { 1: 'l', 2: 'r', 3: 'l', 4: 'r', 5: 'l', 6: 'r', 11: 'l', 12: 'r', 13: 'l', 14: 'r', 15: 'l', 16: 'r', 17: 'l', 18: 'r', 19: 'l', 20: 'r', 21: 'l', 22: 'r' }[id] || '';
+  const partId = { 2: 1, 4: 3, 6: 5, 12: 11, 14: 13, 16: 15, 18: 17, 20: 19, 22: 21 }[id] ?? id;
+  const parts = BONE_PARTS[partId]; if (!parts) return null;
+  const all = []; const walk = (t) => { for (const c of t._children) { if (c.gameObject.$generated) { all.push(c); walk(c); } } }; walk(rootT);
+  for (const want of parts) for (const t of all) { const k = boneKey(t.gameObject.name); if (k.base === want && k.side === sided) return t; }
+  return null;
+}
 
 /* ------------------------------------------------------------------ GameObject */
 export class GameObject extends UObject {
@@ -465,16 +499,17 @@ export class GameObject extends UObject {
   }
   GetComponent(T) { if (T === Transform || T === 'Transform') return this.transform; for (const c of this.components) if (!c.$destroyed && this.$match(c, T)) return c; return null; }
   GetComponents(T) { const r = new List(); for (const c of this.components) if (!c.$destroyed && this.$match(c, T)) r.push(c); return r.ToArray(); }
-  TryGetComponent(T, r) { const c = this.GetComponent(T); if (r) r.v = c; return !!c; }
+  TryGetComponent(T, r) { if (typeof T !== 'function' && typeof r === 'function') [T, r] = [r, T]; const c = this.GetComponent(T); if (r) r.v = c; return !!c; } // TryGetComponent<T>(out x): (out, T) from scripts
   GetComponentInChildren(T, includeInactive = false) {
+    if (typeof T !== 'function' && typeof T !== 'string' && (typeof includeInactive === 'function' || typeof includeInactive === 'string')) [T, includeInactive] = [includeInactive, T];
     if (!includeInactive && !this._activeH) return null;
     const c = this.GetComponent(T); if (c && (includeInactive || !(c instanceof Behaviour) || c.enabled || true)) return c;
     for (const ch of this.transform._children) { const r = ch.gameObject.GetComponentInChildren(T, includeInactive); if (r) return r; }
     return null;
   }
-  GetComponentsInChildren(T, includeInactive = false) { const out = []; const walk = (g) => { if (!includeInactive && !g._activeH) return; out.push(...g.GetComponents(T)); for (const ch of g.transform._children) walk(ch.gameObject); }; walk(this); return out; }
-  GetComponentInParent(T, includeInactive = false) { for (let t = this.transform; t; t = t._parent) { if (!includeInactive && !t.gameObject._activeH) continue; const c = t.gameObject.GetComponent(T); if (c) return c; } return null; }
-  GetComponentsInParent(T) { const out = []; for (let t = this.transform; t; t = t._parent) out.push(...t.gameObject.GetComponents(T)); return out; }
+  GetComponentsInChildren(T, includeInactive = false) { if (typeof T !== 'function' && typeof T !== 'string' && (typeof includeInactive === 'function' || typeof includeInactive === 'string')) [T, includeInactive] = [includeInactive, T]; const out = []; const walk = (g) => { if (!includeInactive && !g._activeH) return; out.push(...g.GetComponents(T)); for (const ch of g.transform._children) walk(ch.gameObject); }; walk(this); return out; }
+  GetComponentInParent(T, includeInactive = false) { if (typeof T !== 'function' && typeof T !== 'string' && (typeof includeInactive === 'function' || typeof includeInactive === 'string')) [T, includeInactive] = [includeInactive, T]; for (let t = this.transform; t; t = t._parent) { if (!includeInactive && !t.gameObject._activeH) continue; const c = t.gameObject.GetComponent(T); if (c) return c; } return null; }
+  GetComponentsInParent(T, inc) { if (typeof T !== 'function' && typeof T !== 'string' && (typeof inc === 'function' || typeof inc === 'string')) T = inc; const out = []; for (let t = this.transform; t; t = t._parent) out.push(...t.gameObject.GetComponents(T)); return out; }
   AddComponent(T) {
     if (typeof T === 'string') T = ComponentTypes.get(T) || (this.$engine.scriptClasses && this.$engine.scriptClasses[T]);
     if (!T) { Debug.LogError('AddComponent asking for invalid type'); return null; }

@@ -1,0 +1,309 @@
+{
+ "version": 1,
+ "items": [
+  {
+   "id": "explosion",
+   "name": "Explosion",
+   "cat": "Effects",
+   "desc": "A fiery burst with smoke.",
+   "prefab": "Assets/Game Kit/Prefabs/Effects/Explosion.prefab",
+   "guid": "6309b1bb57bbf76cc65818e22eb5fc10"
+  },
+  {
+   "id": "sparkle",
+   "name": "Sparkle",
+   "cat": "Effects",
+   "desc": "Little stars for pickups.",
+   "prefab": "Assets/Game Kit/Prefabs/Effects/Sparkle.prefab",
+   "guid": "aa16f5813e1f89073c7fee354eb5ec98"
+  },
+  {
+   "id": "impact",
+   "name": "Impact",
+   "cat": "Effects",
+   "desc": "Sparks where a bullet hits.",
+   "prefab": "Assets/Game Kit/Prefabs/Effects/Impact.prefab",
+   "guid": "4e8f4f191fa3b11fdd5ac12f2cb4fbfc"
+  },
+  {
+   "id": "player",
+   "name": "Player",
+   "cat": "Characters",
+   "desc": "A third-person hero: joystick to run, drag to look, Jump button. Respawns at the last checkpoint.",
+   "prefab": "Assets/Game Kit/Prefabs/Characters/Player.prefab",
+   "guid": "6fb7414884521885f39cd4bb28a13ca3"
+  },
+  {
+   "id": "shooter-player",
+   "name": "Shooter Player",
+   "cat": "Characters",
+   "desc": "Third-person shooter hero with a rifle: hold FIRE to shoot (aim assist on phones), R to reload.",
+   "prefab": "Assets/Game Kit/Prefabs/Characters/Shooter Player.prefab",
+   "guid": "ab9378becf9b472c31e7a21fcaf081cf"
+  },
+  {
+   "id": "first-person-player",
+   "name": "First Person Player",
+   "cat": "Characters",
+   "desc": "First-person view with a gun: look by dragging, FIRE to shoot.",
+   "prefab": "Assets/Game Kit/Prefabs/Characters/First Person Player.prefab",
+   "guid": "b734fda6f8751ebccdfe08cc515cf48a"
+  },
+  {
+   "id": "side-scroller-player",
+   "name": "Side Scroller Player",
+   "cat": "Characters",
+   "desc": "Runs left and right like a platformer (2.5D), with double jump.",
+   "prefab": "Assets/Game Kit/Prefabs/Characters/Side Scroller Player.prefab",
+   "guid": "9ea60641553ec799d6a64d069f44a199"
+  },
+  {
+   "id": "top-down-shooter",
+   "name": "Top Down Shooter",
+   "cat": "Characters",
+   "desc": "Seen from above: move with the joystick, it shoots by itself at enemies in range.",
+   "prefab": "Assets/Game Kit/Prefabs/Characters/Top Down Shooter.prefab",
+   "guid": "4dbbecdc69712a67935f77badb313c29"
+  },
+  {
+   "id": "coin",
+   "name": "Coin",
+   "cat": "Pickups",
+   "desc": "Adds 1 to Coins when the player touches it. Flies to the player when close.",
+   "prefab": "Assets/Game Kit/Prefabs/Pickups/Coin.prefab",
+   "guid": "a2a2de05dee6e940d263126fb591f193"
+  },
+  {
+   "id": "gem",
+   "name": "Gem",
+   "cat": "Pickups",
+   "desc": "Adds 10 to Score.",
+   "prefab": "Assets/Game Kit/Prefabs/Pickups/Gem.prefab",
+   "guid": "0681ae19b96845d155dc168f5d5214df"
+  },
+  {
+   "id": "health-pack",
+   "name": "Health Pack",
+   "cat": "Pickups",
+   "desc": "Heals the player by 35.",
+   "prefab": "Assets/Game Kit/Prefabs/Pickups/Health Pack.prefab",
+   "guid": "6b4b5e87b3af36f4cb48b790b55354f6"
+  },
+  {
+   "id": "ammo-box",
+   "name": "Ammo Box",
+   "cat": "Pickups",
+   "desc": "Gives the player 45 bullets.",
+   "prefab": "Assets/Game Kit/Prefabs/Pickups/Ammo Box.prefab",
+   "guid": "fde8b37856cf190c69482ac60896c350"
+  },
+  {
+   "id": "key",
+   "name": "Key",
+   "cat": "Pickups",
+   "desc": "Adds 1 to Keys: opens a Locked Door.",
+   "prefab": "Assets/Game Kit/Prefabs/Pickups/Key.prefab",
+   "guid": "652c92032b984bcc3bbc92cdf0b29a1d"
+  },
+  {
+   "id": "enemy",
+   "name": "Enemy",
+   "cat": "Characters",
+   "desc": "A robot that finds its way to the player and hits up close. Worth 100 points.",
+   "prefab": "Assets/Game Kit/Prefabs/Characters/Enemy.prefab",
+   "guid": "3545f4285a87d80487a1ae9957dce694"
+  },
+  {
+   "id": "enemy-shooter",
+   "name": "Enemy Shooter",
+   "cat": "Characters",
+   "desc": "A robot with a rifle: chases the player and shoots when it can see them.",
+   "prefab": "Assets/Game Kit/Prefabs/Characters/Enemy Shooter.prefab",
+   "guid": "754754e2f69e3db0236b3ff6bb10e77d"
+  },
+  {
+   "id": "turret",
+   "name": "Turret",
+   "cat": "Characters",
+   "desc": "Turns to the player and shoots. Destroy it for 150 points.",
+   "prefab": "Assets/Game Kit/Prefabs/Characters/Turret.prefab",
+   "guid": "96a3b9fcedcffa80b481eccbb9afdaca"
+  },
+  {
+   "id": "ground",
+   "name": "Ground",
+   "cat": "Level",
+   "desc": "A big grassy floor, 40 by 40 meters.",
+   "prefab": "Assets/Game Kit/Prefabs/Level/Ground.prefab",
+   "guid": "c4bf0f596c91709a9976fd64cb7ca00c"
+  },
+  {
+   "id": "platform",
+   "name": "Platform",
+   "cat": "Level",
+   "desc": "A 4 x 4 platform to jump on.",
+   "prefab": "Assets/Game Kit/Prefabs/Level/Platform.prefab",
+   "guid": "8f87ae145cf1def8c5fbec012fe55d41"
+  },
+  {
+   "id": "moving-platform",
+   "name": "Moving Platform",
+   "cat": "Level",
+   "desc": "Moves back and forth; the player rides along.",
+   "prefab": "Assets/Game Kit/Prefabs/Level/Moving Platform.prefab",
+   "guid": "ce281769b6619788a1f5fe98907a76f6"
+  },
+  {
+   "id": "elevator",
+   "name": "Elevator",
+   "cat": "Level",
+   "desc": "Goes up and down.",
+   "prefab": "Assets/Game Kit/Prefabs/Level/Elevator.prefab",
+   "guid": "18d986d641a02d1c73e439d9fcdf5d33"
+  },
+  {
+   "id": "wall",
+   "name": "Wall",
+   "cat": "Level",
+   "desc": "A wall, 6 m long and 3 m high.",
+   "prefab": "Assets/Game Kit/Prefabs/Level/Wall.prefab",
+   "guid": "52efd05481d922940a2a1f59fadb94b2"
+  },
+  {
+   "id": "ramp",
+   "name": "Ramp",
+   "cat": "Level",
+   "desc": "A slope to walk up.",
+   "prefab": "Assets/Game Kit/Prefabs/Level/Ramp.prefab",
+   "guid": "bfd2a82c81b3fc806178663d7b0d8690"
+  },
+  {
+   "id": "crate",
+   "name": "Crate",
+   "cat": "Level",
+   "desc": "A wooden box that can be pushed and shot.",
+   "prefab": "Assets/Game Kit/Prefabs/Level/Crate.prefab",
+   "guid": "cd2ff8e742b72782d5f9b91e71d4b39f"
+  },
+  {
+   "id": "explosive-barrel",
+   "name": "Explosive Barrel",
+   "cat": "Level",
+   "desc": "Blows up when shot, hurting what is near (Visual Events).",
+   "prefab": "Assets/Game Kit/Prefabs/Level/Explosive Barrel.prefab",
+   "guid": "ed22db099658a53fb492b4e34796208e"
+  },
+  {
+   "id": "door",
+   "name": "Door",
+   "cat": "Level",
+   "desc": "Slides open when the player comes near.",
+   "prefab": "Assets/Game Kit/Prefabs/Level/Door.prefab",
+   "guid": "5887707829f749e5592f52921e471114"
+  },
+  {
+   "id": "locked-door",
+   "name": "Locked Door",
+   "cat": "Level",
+   "desc": "Opens only when the player has a Key.",
+   "prefab": "Assets/Game Kit/Prefabs/Level/Locked Door.prefab",
+   "guid": "91b7ec9eb5d8da78bd3c4f34cee90409"
+  },
+  {
+   "id": "spinner",
+   "name": "Spinner",
+   "cat": "Hazards",
+   "desc": "A spinning bar that knocks the player off.",
+   "prefab": "Assets/Game Kit/Prefabs/Hazards/Spinner.prefab",
+   "guid": "7326d0f7318f0b78b5d233bf99d6a54b"
+  },
+  {
+   "id": "spikes",
+   "name": "Spikes",
+   "cat": "Hazards",
+   "desc": "Hurts the player who steps on them.",
+   "prefab": "Assets/Game Kit/Prefabs/Hazards/Spikes.prefab",
+   "guid": "dfff431e8f6d96828158a06d3464d1b1"
+  },
+  {
+   "id": "lava",
+   "name": "Lava",
+   "cat": "Hazards",
+   "desc": "Falling in costs a life: back to the last checkpoint.",
+   "prefab": "Assets/Game Kit/Prefabs/Hazards/Lava.prefab",
+   "guid": "76cf168e0f9c5d6938c80e9049c286a8"
+  },
+  {
+   "id": "jump-pad",
+   "name": "Jump Pad",
+   "cat": "Level",
+   "desc": "Launches the player high into the air.",
+   "prefab": "Assets/Game Kit/Prefabs/Level/Jump Pad.prefab",
+   "guid": "4592565d29ffd6058fb3a4b6f6368931"
+  },
+  {
+   "id": "checkpoint",
+   "name": "Checkpoint",
+   "cat": "Level",
+   "desc": "The player comes back here after falling or dying. Turns green when reached.",
+   "prefab": "Assets/Game Kit/Prefabs/Level/Checkpoint.prefab",
+   "guid": "d7e303952aae71aba910c8f8e569e89f"
+  },
+  {
+   "id": "finish-line",
+   "name": "Finish Line",
+   "cat": "Level",
+   "desc": "Reaching it wins the game.",
+   "prefab": "Assets/Game Kit/Prefabs/Level/Finish Line.prefab",
+   "guid": "651d32a63cee2f1d003682ce047896af"
+  },
+  {
+   "id": "enemy-spawner",
+   "name": "Enemy Spawner",
+   "cat": "Characters",
+   "desc": "Sends enemies in waves that get bigger. Put it far from the player.",
+   "prefab": "Assets/Game Kit/Prefabs/Characters/Enemy Spawner.prefab",
+   "guid": "c0e6cfd3a26a6889767e2f1ebcd13a39"
+  },
+  {
+   "id": "game-rules",
+   "name": "Game Rules",
+   "cat": "Game",
+   "desc": "Wins at the Finish Line; 3 lives; shows the win and game over screens. Change how you win in the Inspector.",
+   "prefab": "Assets/Game Kit/Prefabs/Game/Game Rules.prefab",
+   "guid": "b0ff6a71bdcbce0126d7a826661e09a6"
+  },
+  {
+   "id": "logic",
+   "name": "Logic",
+   "cat": "Game",
+   "desc": "An empty object with Visual Events: add \"When ... do ...\" rules to it.",
+   "prefab": "Assets/Game Kit/Prefabs/Game/Logic.prefab",
+   "guid": "4b3399931a53a2abb8a35104f2183f6a"
+  },
+  {
+   "id": "game-hud",
+   "name": "Game HUD",
+   "cat": "UI",
+   "desc": "Coins, score, health bar, ammo, lives and a pause button. The texts use {Coins}, {Score} ...",
+   "prefab": "Assets/Game Kit/Prefabs/UI/Game HUD.prefab",
+   "guid": "d2a3bec01e64cedeb0ddd94395f598d9"
+  },
+  {
+   "id": "win-and-lose-screens",
+   "name": "Win and Lose Screens",
+   "cat": "UI",
+   "desc": "The \"You win\" and \"Game over\" screens with Play Again / Next Level buttons.",
+   "prefab": "Assets/Game Kit/Prefabs/UI/Win and Lose Screens.prefab",
+   "guid": "0fd9dab7235d043f967eeda5aa8f95ec"
+  },
+  {
+   "id": "main-menu",
+   "name": "Main Menu",
+   "cat": "UI",
+   "desc": "A title screen with a Play button that loads the next scene.",
+   "prefab": "Assets/Game Kit/Prefabs/UI/Main Menu.prefab",
+   "guid": "7e0be957a8e24e3b0ce36989cacb4c79"
+  }
+ ]
+}

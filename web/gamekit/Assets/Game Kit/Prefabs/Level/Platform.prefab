@@ -1,0 +1,68 @@
+{
+ "root": {
+  "id": "g1",
+  "name": "Platform",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     4,
+     0.5,
+     4
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "MeshFilter",
+    "sharedMesh": {
+     "builtin": "Cube"
+    }
+   },
+   {
+    "type": "MeshRenderer",
+    "sharedMaterials": [
+     {
+      "asset": "01bef2f12c26393101e7225069771f67"
+     }
+    ],
+    "castShadows": "On",
+    "receiveShadows": true
+   },
+   {
+    "type": "BoxCollider",
+    "isTrigger": false,
+    "material": null,
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "size": [
+     1,
+     1,
+     1
+    ]
+   }
+  ],
+  "children": [],
+  "static": true
+ }
+}

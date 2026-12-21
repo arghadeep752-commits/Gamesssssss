@@ -37,7 +37,8 @@ Future<List<ProjectInfo>> listProjects() async {
 const templates = <(String, String, String, IconData)>[
   ('3d', '3D (Core)', 'An empty 3D scene with a camera and a directional light.', Icons.view_in_ar_outlined),
   ('2d', '2D (Core)', 'An empty 2D scene with an orthographic camera.', Icons.image_outlined),
-  ('rollaball', 'Roll-a-Ball (Sample)', 'The classic first game: roll a ball and collect the cubes. C# scripts included.', Icons.sports_baseball_outlined),
+  ('obby', 'Obby Adventure (No Code)', 'A whole 3D platformer made without any code: Game Kit prefabs, ready-made behaviours and Visual Events. Change everything in the Inspector.', Icons.auto_awesome),
+  ('tps', 'Third Person Shooter (Sample)', 'A complete mobile shooter: run, aim and fire while enemies come in waves. C# scripts, animations, NavMesh AI and touch controls included.', Icons.gps_fixed),
 ];
 
 String _ago(int ms) {
@@ -197,7 +198,7 @@ class _HubScreenState extends State<HubScreen> {
                     const SizedBox(height: 10),
                     Text(q.isEmpty ? 'No projects yet' : 'No matching projects', style: G.t(size: 14, color: G.text)),
                     const SizedBox(height: 4),
-                    if (q.isEmpty) Text('Create one with "New project" — try the Roll-a-Ball sample!', style: G.t(color: G.textDim)),
+                    if (q.isEmpty) Text('Create one with "New project" — try the Third Person Shooter sample!', style: G.t(color: G.textDim)),
                     const SizedBox(height: 14),
                     if (q.isEmpty) GButton('New project', primary: true, height: 32, onTap: newProject),
                   ]))
@@ -255,7 +256,7 @@ class _HubScreenState extends State<HubScreen> {
       Text('Learn', style: G.t(size: 22, weight: FontWeight.w600, color: G.textHi)),
       const SizedBox(height: 14),
       Wrap(spacing: 12, runSpacing: 12, children: [
-        card(Icons.sports_baseball_outlined, 'Roll-a-Ball', 'Create a new project from the Roll-a-Ball sample to see a complete game with C# scripts, materials, UI and physics.'),
+        card(Icons.gps_fixed, 'Third Person Shooter', 'Create a project from the Third Person Shooter sample: a whole mobile game with C# scripts, an Animator with blend trees, NavMesh enemies, prefabs and a touch HUD. Its README explains every part.'),
         card(Icons.code, 'C# scripting', 'Add a script with Add Component > New script. Start() runs once, Update() every frame. The API is the familiar UnityEngine one.'),
         card(Icons.touch_app_outlined, 'Editor controls', 'One finger orbits the Scene view, two fingers pan and zoom. Long-press anything for its menu. Double-tap a Scene tab to maximize.'),
         card(Icons.android, 'Build an APK', 'File > Build Settings: pick Portrait or Landscape and tap Build. The signed APK is saved to Download/GravityGameMaker.'),
@@ -273,7 +274,7 @@ class _NewProject extends StatefulWidget {
 class _NewProjectState extends State<_NewProject> {
   int t = 2;
   String orient = 'Landscape';
-  final name = TextEditingController(text: 'Roll-a-Ball');
+  final name = TextEditingController(text: 'My Game');
 
   @override
   Widget build(BuildContext context) {
@@ -297,9 +298,9 @@ class _NewProjectState extends State<_NewProject> {
             for (var i = 0; i < templates.length; i++)
               InkWell(
                 onTap: () => setState(() {
-                  final wasDefault = name.text == 'My project' || templates.any((x) => x.$2 == name.text) || name.text == 'Roll-a-Ball';
+                  final wasDefault = name.text == 'My project' || templates.any((x) => x.$2 == name.text) || name.text == 'My Shooter' || name.text == 'My Game';
                   t = i;
-                  if (wasDefault) name.text = templates[i].$1 == 'rollaball' ? 'Roll-a-Ball' : 'My project';
+                  if (wasDefault) name.text = templates[i].$1 == 'tps' ? 'My Shooter' : templates[i].$1 == 'obby' ? 'My Game' : 'My project';
                 }),
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 6),

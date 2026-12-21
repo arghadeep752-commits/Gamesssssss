@@ -1,0 +1,33 @@
+{
+ "shader": "Standard",
+ "color": [
+  0.5,
+  0.53,
+  0.58,
+  1
+ ],
+ "mainTex": "47aaea64a31a324aa4adc914b5dabc9e",
+ "metallic": 0,
+ "smoothness": 0.12,
+ "normalMap": null,
+ "normalScale": 1,
+ "emission": false,
+ "emissionColor": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "emissionMap": null,
+ "tiling": [
+  15,
+  15
+ ],
+ "offset": [
+  0,
+  0
+ ],
+ "renderingMode": "Opaque",
+ "alphaCutoff": 0.5,
+ "doubleSided": false
+}

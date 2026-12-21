@@ -1,0 +1,78 @@
+{
+ "root": {
+  "id": "g1",
+  "name": "Crate",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0.6,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     1.2,
+     1.2,
+     1.2
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "MeshFilter",
+    "sharedMesh": {
+     "builtin": "Cube"
+    }
+   },
+   {
+    "type": "MeshRenderer",
+    "sharedMaterials": [
+     {
+      "asset": "15106ba9b11dce7ac8ecd049c3085968"
+     }
+    ],
+    "castShadows": "On",
+    "receiveShadows": true
+   },
+   {
+    "type": "BoxCollider",
+    "isTrigger": false,
+    "material": null,
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "size": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "type": "Rigidbody",
+    "mass": 2,
+    "drag": 0.5,
+    "angularDrag": 0.5,
+    "useGravity": true,
+    "isKinematic": false,
+    "interpolation": "None",
+    "collisionDetection": "Discrete",
+    "constraints": 0
+   }
+  ],
+  "children": []
+ }
+}

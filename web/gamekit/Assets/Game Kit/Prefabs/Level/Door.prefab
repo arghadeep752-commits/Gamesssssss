@@ -1,0 +1,93 @@
+{
+ "root": {
+  "id": "g1",
+  "name": "Door",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     1.5,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     3,
+     3,
+     0.4
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "MeshFilter",
+    "sharedMesh": {
+     "builtin": "Cube"
+    }
+   },
+   {
+    "type": "MeshRenderer",
+    "sharedMaterials": [
+     {
+      "asset": "f2fdc056a1676f1ca75781311949d738"
+     }
+    ],
+    "castShadows": "On",
+    "receiveShadows": true
+   },
+   {
+    "type": "BoxCollider",
+    "isTrigger": false,
+    "material": null,
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "size": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.Door",
+    "enabled": true,
+    "fields": {
+     "openWhen": "PlayerNear",
+     "range": 3.5,
+     "keyVariable": "Keys",
+     "keysNeeded": 1,
+     "useKey": true,
+     "lockedMessage": "You need a key",
+     "message": "Open",
+     "motion": "Slide",
+     "slideBy": [
+      0,
+      3,
+      0
+     ],
+     "swingAngle": 90,
+     "speed": 2.5,
+     "autoClose": true,
+     "sound": {
+      "asset": "6c32331cae5e6f0c4effbdd554be3bab"
+     }
+    }
+   }
+  ],
+  "children": []
+ }
+}

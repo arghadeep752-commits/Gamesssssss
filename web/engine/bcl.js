@@ -105,6 +105,13 @@ export function $coll(o, items, indexed) {
   }
   return o;
 }
+// (a, b) tuples: arrays (so deconstruction works) with Item1, Item2 ...
+export function $tuple(...v) { const a = [...v]; for (let i = 0; i < v.length; i++) Object.defineProperty(a, 'Item' + (i + 1), { get() { return a[i]; }, set(x) { a[i] = x; }, enumerable: false }); return a; }
+// Enumerable.Count(source, predicate)
+export function $linqCount(o, p) { if (!o) throw new NullReferenceException(); if (!p && typeof o.length === 'number') return o.length; if (!p && o.Count !== undefined && typeof o.Count === 'number') return o.Count; let n = 0; for (const x of (o[Symbol.iterator] ? o : [])) if (!p || p(x)) n++; return n; }
+// Nullable<T>.Value
+export function $nv(v) { if (v === null || v === undefined) throw new InvalidOperationException('Nullable object must have a value.'); return v; }
+export function $structClone(o) { const c = Object.assign(Object.create(Object.getPrototypeOf(o)), o); for (const k of Object.keys(c)) { const v = c[k]; if (v && typeof v === 'object' && typeof v.clone === 'function' && !Array.isArray(v) && Object.getPrototypeOf(v).constructor.$meta && Object.getPrototypeOf(v).constructor.$meta.kind === 'struct') c[k] = v.clone(); } return c; }
 export function $newArr(n, def) { const a = new Array(n); for (let i = 0; i < n; i++) a[i] = typeof def === 'function' ? def() : def; return a; }
 export function $gi(o, k) {
   if (o == null) throw new NullReferenceException();
@@ -170,11 +177,28 @@ export const String_ = { $prim: 'string', Empty: '', IsNullOrEmpty: (s) => s == 
 export const Object_ = { $prim: 'object', ReferenceEquals: (a, b) => a === b, Equals: (a, b) => $eq(a, b) };
 export const Void = { $prim: 'void' };
 export const Convert = { ToInt32: (v) => typeof v === 'string' ? Int32.Parse(v) : Math.round(Number(v)), ToSingle: (v) => Number(v), ToDouble: (v) => Number(v), ToString: (v) => $str(v), ToBoolean: (v) => typeof v === 'string' ? Boolean.Parse(v) : !!v, ToInt64: (v) => Math.round(Number(v)), ToChar: (v) => String.fromCharCode(v) };
+// System.Array static methods (Array.Sort, Array.IndexOf, Array.Copy ...). Arrays are plain JS arrays.
+const $acmp = (cmp) => typeof cmp === 'function' ? cmp : cmp && cmp.Compare ? (a, b) => cmp.Compare(a, b) : (a, b) => (a && a.CompareTo ? a.CompareTo(b) : a < b ? -1 : a > b ? 1 : 0);
+const $aref = (r) => r && typeof r === 'object' && !Array.isArray(r) && 'v' in r ? r : null;
+export const CSArray = {
+  Sort(a, b, c) { if (Array.isArray(b)) { const keys = a, items = b; const idx = keys.map((_, i) => i).sort((i, j) => $acmp(c)(keys[i], keys[j])); const k2 = idx.map(i => keys[i]), it2 = idx.map(i => items[i]); k2.forEach((v, i) => { keys[i] = v; items[i] = it2[i]; }); return; } if (typeof b === 'number') { const part = a.slice(b, b + c).sort($acmp(arguments[3])); part.forEach((v, i) => a[b + i] = v); return; } a.sort($acmp(b)); },
+  IndexOf(a, v, start = 0) { for (let i = start; i < a.length; i++) if ($eq(a[i], v)) return i; return -1; },
+  LastIndexOf(a, v) { for (let i = a.length - 1; i >= 0; i--) if ($eq(a[i], v)) return i; return -1; },
+  Reverse(a, i = 0, n) { const len = n === undefined ? a.length - i : n; const part = a.slice(i, i + len).reverse(); part.forEach((v, k) => a[i + k] = v); },
+  Copy(src, a, b, c, d) { if (Array.isArray(a)) { for (let i = 0; i < b; i++) a[i] = src[i]; } else { for (let i = 0; i < d; i++) b[c + i] = src[a + i]; } },
+  Clear(a, i = 0, n) { const len = n === undefined ? a.length - i : n; for (let k = i; k < i + len; k++) a[k] = typeof a[k] === 'number' ? 0 : typeof a[k] === 'boolean' ? false : null; },
+  Resize(ref, n) { const r = $aref(ref); const a = (r ? r.v : ref) || []; const out = a.slice(0, n); for (let i = out.length; i < n; i++) out.push(typeof a[0] === 'number' ? 0 : null); if (r) r.v = out; return out; },
+  Exists: (a, p) => a.some(x => p(x)), Find: (a, p) => { const r = a.find(x => p(x)); return r === undefined ? null : r; }, FindIndex: (a, p) => a.findIndex(x => p(x)), FindLast: (a, p) => { for (let i = a.length - 1; i >= 0; i--) if (p(a[i])) return a[i]; return null; },
+  FindAll: (a, p) => a.filter(x => p(x)), TrueForAll: (a, p) => a.every(x => p(x)), ForEach: (a, f) => a.forEach(x => f(x)), ConvertAll: (a, f) => a.map(x => f(x)),
+  Empty: () => [], BinarySearch(a, v) { let lo = 0, hi = a.length - 1; const c = $acmp(); while (lo <= hi) { const m = (lo + hi) >> 1; const r = c(a[m], v); if (r === 0) return m; if (r < 0) lo = m + 1; else hi = m - 1; } return ~lo; },
+};
 export const CSMath = { PI: Math.PI, E: Math.E, Abs: Math.abs, Max: Math.max, Min: Math.min, Sqrt: Math.sqrt, Pow: Math.pow, Floor: Math.floor, Ceiling: Math.ceil, Round: (v, d) => d ? Math.round(v * 10 ** d) / 10 ** d : Math.round(v), Truncate: Math.trunc,
   Sin: Math.sin, Cos: Math.cos, Tan: Math.tan, Asin: Math.asin, Acos: Math.acos, Atan: Math.atan, Atan2: Math.atan2, Log: (a, b) => b === undefined ? Math.log(a) : Math.log(a) / Math.log(b), Log10: Math.log10, Exp: Math.exp, Sign: Math.sign, Clamp: (v, a, b) => Math.min(Math.max(v, a), b) };
 
 export function $interface(name) { return { $isInterface: true, name, toString() { return name; } }; }
 export function $implements(cls, names) { cls.$interfaces = [...(cls.$interfaces || []), ...names]; }
+// enum value to text: its name, or names joined with ", " for [Flags] combinations, else the number
+export function $enumStr(E, v) { if (!E || !E.$names) return String(v); if (E.$names[v] !== undefined) return E.$names[v]; if (typeof v === 'number' && v > 0) { const parts = Object.keys(E).filter(k => E[k] && (v & E[k]) === E[k]); if (parts.length && parts.reduce((a, k) => a | E[k], 0) === v) return parts.join(', '); } return String(v); }
 export function $enum(name, obj) { Object.defineProperty(obj, '$enumName', { value: name }); Object.defineProperty(obj, '$names', { value: Object.fromEntries(Object.entries(obj).map(([k, v]) => [v, k])) }); return Object.freeze(obj); }
 function implementsIface(o, name) { for (let c = o && o.constructor; c; c = Object.getPrototypeOf(c)) if (c.$interfaces && c.$interfaces.includes(name)) return true; return false; }
 export function $is(o, T) {
@@ -358,7 +382,7 @@ def(S, 'ToString', function () { return String(this); }); def(S, 'ToCharArray', 
 def(S, 'get_Item', function (i) { return this[i]; });
 const N = Number.prototype;
 def(N, 'ToString', function (f) { return formatNumber(Number(this), f); });
-def(N, 'CompareTo', function (o) { return this < o ? -1 : this > o ? 1 : 0; }); def(N, 'Equals', function (o) { return Number(this) === o; }); def(N, 'GetHashCode', function () { return Number(this) | 0; });
+def(N, 'CompareTo', function (o) { return this < o ? -1 : this > o ? 1 : 0; }); def(N, 'HasFlag', function (f) { return (Number(this) & Number(f)) === Number(f); }); def(N, 'Equals', function (o) { return Number(this) === o; }); def(N, 'GetHashCode', function () { return Number(this) | 0; });
 def(globalThis.Boolean.prototype, 'ToString', function () { return this.valueOf() ? 'True' : 'False'; });
 // LINQ on every array / iterable we produce
 const A = Array.prototype;

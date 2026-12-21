@@ -31,6 +31,13 @@ if [ -n "$APK" ] && [ -n "$PKG" ]; then
   adb install -r /tmp/phone-built.apk && echo "phone-built game installed" || RESULT=1
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
   sleep 15; shot 8_game
+  # play the exported game with real touches (landscape 1600x720): run with the joystick, then hold Fire
+  adb shell input motionevent DOWN 178 542
+  for k in 1 2 3 4 5 6; do adb shell input motionevent MOVE 178 $((542 - k * 12)); done
+  sleep 2; shot 8b_game_run
+  adb shell input motionevent UP 178 470
+  adb shell input swipe 1422 528 1422 528 2200 &
+  sleep 1.3; shot 8c_game_fire; wait
   adb logcat -d -s GravityGame:D | tail -n 20
   # the launcher: app icons of the editor and the exported game
   adb shell input keyevent 3; sleep 3

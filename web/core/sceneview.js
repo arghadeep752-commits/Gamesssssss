@@ -201,7 +201,12 @@ export class SceneView {
     this.lastPick = { x: e.clientX, y: e.clientY };
     if (additive) this.ed.toggleSelect(go); else this.ed.select(go);
   }
-  prefabRoot(go) { let r = null; for (let t = go.transform; t; t = t.parent) if (t.gameObject.$prefabGuid) r = t.gameObject; return r; }
+  // the object a first click selects: the outermost prefab instance, or for a part of a model the model object itself
+  prefabRoot(go) {
+    let r = null; for (let t = go.transform; t; t = t.parent) if (t.gameObject.$prefabGuid) r = t.gameObject;
+    if (!r && go.$generated) for (let t = go.transform; t; t = t.parent) if (!t.gameObject.$generated) { r = t.gameObject; break; }
+    return r;
+  }
   frame(go) {
     const list = go ? [go] : this.targets(); if (!list.length) return;
     const box = new THREE.Box3(); for (const g of list) { g.obj3d.updateWorldMatrix(true, true); box.expandByObject(g.obj3d, true); }
@@ -230,6 +235,12 @@ export class SceneView {
   isHidden(go) { for (let t = go.transform; t; t = t.parent) if (this.hidden.has(t.gameObject.$sid)) return true; return false; }
   isUnpickable(go) { for (let t = go.transform; t; t = t.parent) if (this.unpickable.has(t.gameObject.$sid) || this.hidden.has(t.gameObject.$sid)) return true; return false; }
   // hides hidden objects and objects on hidden layers for a render or raycast; returns the undo
+  // the baked NavMesh (Window > AI > Navigation), drawn in blue on the walkable ground like Unity
+  updateNavMesh() {
+    if (this.navMesh) { this.inScene.remove(this.navMesh); this.navMesh.geometry.dispose(); this.navMesh.material.dispose(); this.navMesh = null; }
+    const g = this.ed.navBaked; if (g && this.ed.prefs.showNavMesh) { this.navMesh = g.debugMesh(); if (this.navMesh) this.inScene.add(this.navMesh); }
+    this.ed.requestRender && this.ed.requestRender();
+  }
   applyFilters() {
     const saved = []; const mask = this.ed.layerMask ?? -1;
     if (this.hidden.size) for (const sid of this.hidden) { const go = this.engine.resolveRef(sid); if (go && !go.$destroyed && go.obj3d.visible) { saved.push(go.obj3d); go.obj3d.visible = false; } }

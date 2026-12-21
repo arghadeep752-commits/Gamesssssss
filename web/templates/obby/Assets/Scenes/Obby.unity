@@ -1,0 +1,7886 @@
+{
+ "version": 1,
+ "name": "Obby",
+ "lighting": {
+  "skybox": {
+   "type": "Procedural",
+   "top": [
+    0.25,
+    0.48,
+    0.85
+   ],
+   "horizon": [
+    0.78,
+    0.87,
+    0.95
+   ],
+   "ground": [
+    0.38,
+    0.35,
+    0.32
+   ],
+   "color": [
+    0.25,
+    0.48,
+    0.85
+   ],
+   "exposure": 1,
+   "sunSize": 0.035,
+   "texture": null
+  },
+  "ambientMode": "Skybox",
+  "ambientIntensity": 1,
+  "ambientColor": [
+   0.5,
+   0.5,
+   0.5
+  ],
+  "ambientSky": [
+   0.25,
+   0.48,
+   0.85
+  ],
+  "ambientGround": [
+   0.38,
+   0.35,
+   0.32
+  ],
+  "fog": {
+   "enabled": true,
+   "color": [
+    0.76,
+    0.85,
+    0.93
+   ],
+   "mode": "Exponential",
+   "density": 0.008,
+   "start": 20,
+   "end": 150
+  }
+ },
+ "nextId": 114,
+ "objects": [
+  {
+   "id": "s1",
+   "name": "Main Camera",
+   "active": true,
+   "tag": "MainCamera",
+   "layer": 0,
+   "components": [
+    {
+     "type": "Transform",
+     "p": [
+      0,
+      4,
+      -26
+     ],
+     "r": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "s": [
+      1,
+      1,
+      1
+     ],
+     "e": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "type": "Camera",
+     "enabled": true,
+     "clearFlags": "Skybox",
+     "backgroundColor": [
+      0.45,
+      0.62,
+      0.82,
+      1
+     ],
+     "projection": "Perspective",
+     "fieldOfView": 60,
+     "orthographicSize": 5,
+     "nearClipPlane": 0.1,
+     "farClipPlane": 400,
+     "rect": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "depth": -1
+    },
+    {
+     "type": "AudioListener",
+     "enabled": true
+    },
+    {
+     "type": "Script",
+     "script": "Gravity.FollowCamera",
+     "enabled": true,
+     "fields": {
+      "target": null,
+      "mode": "Auto",
+      "distance": 5,
+      "height": 1.6,
+      "shoulder": 0.4,
+      "sensitivity": 1,
+      "minPitch": -30,
+      "maxPitch": 70,
+      "smooth": 14,
+      "avoidWalls": true,
+      "sideDistance": 12,
+      "topHeight": 14,
+      "topAngle": 62,
+      "fov": 62
+     }
+    }
+   ],
+   "children": []
+  },
+  {
+   "id": "s2",
+   "name": "Directional Light",
+   "active": true,
+   "tag": "Untagged",
+   "layer": 0,
+   "components": [
+    {
+     "type": "Transform",
+     "p": [
+      0,
+      10,
+      0
+     ],
+     "r": [
+      0.387912,
+      -0.274708,
+      0.122308,
+      0.871264
+     ],
+     "s": [
+      1,
+      1,
+      1
+     ],
+     "e": [
+      48,
+      -35,
+      0
+     ]
+    },
+    {
+     "type": "Light",
+     "enabled": true,
+     "lightType": "Directional",
+     "intensity": 1.15,
+     "color": [
+      1,
+      0.96,
+      0.86,
+      1
+     ],
+     "range": 10,
+     "spotAngle": 30,
+     "shadows": "Soft"
+    }
+   ],
+   "children": []
+  },
+  {
+   "id": "s3",
+   "name": "Game Rules",
+   "active": true,
+   "tag": "Untagged",
+   "layer": 0,
+   "components": [
+    {
+     "type": "Transform",
+     "p": [
+      0,
+      0,
+      0
+     ],
+     "r": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "s": [
+      1,
+      1,
+      1
+     ],
+     "e": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "type": "Script",
+     "script": "Gravity.GameManager",
+     "enabled": true,
+     "fields": {
+      "winWhen": "ReachFinish",
+      "winVariable": "Coins",
+      "winValue": 10,
+      "collectTag": "Coin",
+      "surviveSeconds": 60,
+      "loseWhen": "PlayerDies",
+      "lives": 3,
+      "timeLimit": 0,
+      "resetVariables": true,
+      "music": null,
+      "musicVolume": 0.45,
+      "winSound": {
+       "asset": "27f46162ce271db8771517bc8db8b4b0"
+      },
+      "loseSound": {
+       "asset": "62ff1486cc2b6a714a3890d42782dfcb"
+      },
+      "nextScene": ""
+     }
+    }
+   ],
+   "children": [],
+   "prefab": "b0ff6a71bdcbce0126d7a826661e09a6"
+  },
+  {
+   "id": "s4",
+   "name": "Game HUD",
+   "active": true,
+   "tag": "Untagged",
+   "layer": 5,
+   "components": [
+    {
+     "type": "Transform",
+     "p": [
+      0,
+      0,
+      0
+     ],
+     "r": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "s": [
+      1,
+      1,
+      1
+     ],
+     "e": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "type": "RectTransform",
+     "anchoredPosition": [
+      0,
+      0
+     ],
+     "sizeDelta": [
+      0,
+      0
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ]
+    },
+    {
+     "type": "Canvas",
+     "enabled": true,
+     "renderMode": "ScreenSpaceOverlay",
+     "sortingOrder": 10,
+     "uiScaleMode": "ScaleWithScreenSize",
+     "scaleFactor": 1,
+     "referenceResolution": [
+      1920,
+      1080
+     ],
+     "matchWidthOrHeight": 0.6
+    }
+   ],
+   "children": [
+    {
+     "id": "s5",
+     "name": "Health Bar",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 5,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        0,
+        0
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "RectTransform",
+       "anchoredPosition": [
+        40,
+        -40
+       ],
+       "sizeDelta": [
+        440,
+        40
+       ],
+       "anchorMin": [
+        0,
+        1
+       ],
+       "anchorMax": [
+        0,
+        1
+       ],
+       "pivot": [
+        0,
+        1
+       ]
+      },
+      {
+       "type": "Image",
+       "enabled": true,
+       "sprite": {
+        "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+       },
+       "color": [
+        0,
+        0,
+        0,
+        0.45
+       ],
+       "raycastTarget": false,
+       "imageType": "Simple",
+       "fillMethod": "Horizontal",
+       "fillOrigin": 0,
+       "fillAmount": 1,
+       "preserveAspect": false
+      }
+     ],
+     "children": [
+      {
+       "id": "s6",
+       "name": "Fill",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          0,
+          0
+         ],
+         "sizeDelta": [
+          -12,
+          -12
+         ],
+         "anchorMin": [
+          0,
+          0
+         ],
+         "anchorMax": [
+          1,
+          1
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Image",
+         "enabled": true,
+         "sprite": {
+          "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+         },
+         "color": [
+          0.35,
+          0.85,
+          0.45,
+          1
+         ],
+         "raycastTarget": false,
+         "imageType": "Filled",
+         "fillMethod": "Horizontal",
+         "fillOrigin": 0,
+         "fillAmount": 1,
+         "preserveAspect": false
+        },
+        {
+         "type": "Script",
+         "script": "Gravity.HealthBar",
+         "enabled": true,
+         "fields": {
+          "targetTag": "Player",
+          "target": null,
+          "full": [
+           0.35,
+           0.85,
+           0.45,
+           1
+          ],
+          "low": [
+           0.9,
+           0.25,
+           0.2,
+           1
+          ]
+         }
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s7",
+       "name": "Value",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          0,
+          0
+         ],
+         "sizeDelta": [
+          0,
+          0
+         ],
+         "anchorMin": [
+          0,
+          0
+         ],
+         "anchorMax": [
+          1,
+          1
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Text",
+         "enabled": true,
+         "text": "",
+         "font": null,
+         "fontStyle": "Bold",
+         "fontSize": 26,
+         "lineSpacing": 1,
+         "richText": true,
+         "alignment": "MiddleCenter",
+         "horizontalOverflow": "Overflow",
+         "color": [
+          1,
+          1,
+          1,
+          1
+         ],
+         "raycastTarget": false
+        },
+        {
+         "type": "Script",
+         "script": "Gravity.ShowText",
+         "enabled": true,
+         "fields": {
+          "text": "{Health}"
+         }
+        }
+       ],
+       "children": []
+      }
+     ]
+    },
+    {
+     "id": "s8",
+     "name": "Coins",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 5,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        0,
+        0
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "RectTransform",
+       "anchoredPosition": [
+        40,
+        -100
+       ],
+       "sizeDelta": [
+        220,
+        64
+       ],
+       "anchorMin": [
+        0,
+        1
+       ],
+       "anchorMax": [
+        0,
+        1
+       ],
+       "pivot": [
+        0,
+        1
+       ]
+      },
+      {
+       "type": "Image",
+       "enabled": true,
+       "sprite": {
+        "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+       },
+       "color": [
+        0,
+        0,
+        0,
+        0.45
+       ],
+       "raycastTarget": false,
+       "imageType": "Simple",
+       "fillMethod": "Horizontal",
+       "fillOrigin": 0,
+       "fillAmount": 1,
+       "preserveAspect": false
+      }
+     ],
+     "children": [
+      {
+       "id": "s9",
+       "name": "Icon",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          36,
+          0
+         ],
+         "sizeDelta": [
+          38,
+          38
+         ],
+         "anchorMin": [
+          0,
+          0.5
+         ],
+         "anchorMax": [
+          0,
+          0.5
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Image",
+         "enabled": true,
+         "sprite": {
+          "asset": "096356edd51fd17cb5c3fb31ccfc2e58"
+         },
+         "color": [
+          1,
+          0.8,
+          0.2,
+          1
+         ],
+         "raycastTarget": false,
+         "imageType": "Simple",
+         "fillMethod": "Horizontal",
+         "fillOrigin": 0,
+         "fillAmount": 1,
+         "preserveAspect": false
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s10",
+       "name": "Value",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          -20,
+          0
+         ],
+         "sizeDelta": [
+          140,
+          56
+         ],
+         "anchorMin": [
+          1,
+          0.5
+         ],
+         "anchorMax": [
+          1,
+          0.5
+         ],
+         "pivot": [
+          1,
+          0.5
+         ]
+        },
+        {
+         "type": "Text",
+         "enabled": true,
+         "text": "",
+         "font": null,
+         "fontStyle": "Bold",
+         "fontSize": 34,
+         "lineSpacing": 1,
+         "richText": true,
+         "alignment": "MiddleRight",
+         "horizontalOverflow": "Overflow",
+         "color": [
+          1,
+          1,
+          1,
+          1
+         ],
+         "raycastTarget": false
+        },
+        {
+         "type": "Script",
+         "script": "Gravity.ShowText",
+         "enabled": true,
+         "fields": {
+          "text": "{Coins}"
+         }
+        }
+       ],
+       "children": []
+      }
+     ]
+    },
+    {
+     "id": "s11",
+     "name": "Lives",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 5,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        0,
+        0
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "RectTransform",
+       "anchoredPosition": [
+        280,
+        -100
+       ],
+       "sizeDelta": [
+        200,
+        64
+       ],
+       "anchorMin": [
+        0,
+        1
+       ],
+       "anchorMax": [
+        0,
+        1
+       ],
+       "pivot": [
+        0,
+        1
+       ]
+      },
+      {
+       "type": "Image",
+       "enabled": true,
+       "sprite": {
+        "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+       },
+       "color": [
+        0,
+        0,
+        0,
+        0.45
+       ],
+       "raycastTarget": false,
+       "imageType": "Simple",
+       "fillMethod": "Horizontal",
+       "fillOrigin": 0,
+       "fillAmount": 1,
+       "preserveAspect": false
+      }
+     ],
+     "children": [
+      {
+       "id": "s12",
+       "name": "Icon",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          36,
+          0
+         ],
+         "sizeDelta": [
+          38,
+          38
+         ],
+         "anchorMin": [
+          0,
+          0.5
+         ],
+         "anchorMax": [
+          0,
+          0.5
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Image",
+         "enabled": true,
+         "sprite": {
+          "asset": "b0fc7683d4073e2aaa0a1c861666852f"
+         },
+         "color": [
+          1,
+          0.4,
+          0.4,
+          1
+         ],
+         "raycastTarget": false,
+         "imageType": "Simple",
+         "fillMethod": "Horizontal",
+         "fillOrigin": 0,
+         "fillAmount": 1,
+         "preserveAspect": false
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s13",
+       "name": "Value",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          -20,
+          0
+         ],
+         "sizeDelta": [
+          120,
+          56
+         ],
+         "anchorMin": [
+          1,
+          0.5
+         ],
+         "anchorMax": [
+          1,
+          0.5
+         ],
+         "pivot": [
+          1,
+          0.5
+         ]
+        },
+        {
+         "type": "Text",
+         "enabled": true,
+         "text": "",
+         "font": null,
+         "fontStyle": "Bold",
+         "fontSize": 34,
+         "lineSpacing": 1,
+         "richText": true,
+         "alignment": "MiddleRight",
+         "horizontalOverflow": "Overflow",
+         "color": [
+          1,
+          1,
+          1,
+          1
+         ],
+         "raycastTarget": false
+        },
+        {
+         "type": "Script",
+         "script": "Gravity.ShowText",
+         "enabled": true,
+         "fields": {
+          "text": "{Lives}"
+         }
+        }
+       ],
+       "children": []
+      }
+     ]
+    },
+    {
+     "id": "s14",
+     "name": "Score",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 5,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        0,
+        0
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "RectTransform",
+       "anchoredPosition": [
+        0,
+        -46
+       ],
+       "sizeDelta": [
+        600,
+        70
+       ],
+       "anchorMin": [
+        0.5,
+        1
+       ],
+       "anchorMax": [
+        0.5,
+        1
+       ],
+       "pivot": [
+        0.5,
+        1
+       ]
+      },
+      {
+       "type": "Text",
+       "enabled": true,
+       "text": "",
+       "font": null,
+       "fontStyle": "Bold",
+       "fontSize": 44,
+       "lineSpacing": 1,
+       "richText": true,
+       "alignment": "MiddleCenter",
+       "horizontalOverflow": "Overflow",
+       "color": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "raycastTarget": false
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.ShowText",
+       "enabled": true,
+       "fields": {
+        "text": "SCORE {Score}"
+       }
+      }
+     ],
+     "children": []
+    },
+    {
+     "id": "s16",
+     "name": "Pause Button",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 5,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        0,
+        0
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "RectTransform",
+       "anchoredPosition": [
+        -60,
+        -60
+       ],
+       "sizeDelta": [
+        90,
+        90
+       ],
+       "anchorMin": [
+        1,
+        1
+       ],
+       "anchorMax": [
+        1,
+        1
+       ],
+       "pivot": [
+        0.5,
+        0.5
+       ]
+      },
+      {
+       "type": "Image",
+       "enabled": true,
+       "sprite": {
+        "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+       },
+       "color": [
+        0,
+        0,
+        0,
+        0.45
+       ],
+       "raycastTarget": true,
+       "imageType": "Simple",
+       "fillMethod": "Horizontal",
+       "fillOrigin": 0,
+       "fillAmount": 1,
+       "preserveAspect": false
+      },
+      {
+       "type": "Button",
+       "enabled": true,
+       "interactable": true,
+       "transition": "ColorTint",
+       "onClick": {
+        "persistent": []
+       }
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.ButtonAction",
+       "enabled": true,
+       "fields": {
+        "action": "TogglePause",
+        "scene": "",
+        "message": "",
+        "variable": "Score",
+        "value": 1,
+        "target": null,
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        }
+       }
+      }
+     ],
+     "children": [
+      {
+       "id": "s17",
+       "name": "Label",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          0,
+          0
+         ],
+         "sizeDelta": [
+          0,
+          0
+         ],
+         "anchorMin": [
+          0,
+          0
+         ],
+         "anchorMax": [
+          1,
+          1
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Text",
+         "enabled": true,
+         "text": "II",
+         "font": null,
+         "fontStyle": "Bold",
+         "fontSize": 32,
+         "lineSpacing": 1,
+         "richText": true,
+         "alignment": "MiddleCenter",
+         "horizontalOverflow": "Overflow",
+         "color": [
+          0.1,
+          0.08,
+          0.05,
+          1
+         ],
+         "raycastTarget": false
+        }
+       ],
+       "children": []
+      }
+     ]
+    }
+   ],
+   "prefab": "d2a3bec01e64cedeb0ddd94395f598d9"
+  },
+  {
+   "id": "s18",
+   "name": "Win and Lose Screens",
+   "active": true,
+   "tag": "Untagged",
+   "layer": 5,
+   "components": [
+    {
+     "type": "Transform",
+     "p": [
+      0,
+      0,
+      0
+     ],
+     "r": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "s": [
+      1,
+      1,
+      1
+     ],
+     "e": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "type": "RectTransform",
+     "anchoredPosition": [
+      0,
+      0
+     ],
+     "sizeDelta": [
+      0,
+      0
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ]
+    },
+    {
+     "type": "Canvas",
+     "enabled": true,
+     "renderMode": "ScreenSpaceOverlay",
+     "sortingOrder": 50,
+     "uiScaleMode": "ScaleWithScreenSize",
+     "scaleFactor": 1,
+     "referenceResolution": [
+      1920,
+      1080
+     ],
+     "matchWidthOrHeight": 0.6
+    }
+   ],
+   "children": [
+    {
+     "id": "s19",
+     "name": "Win Screen",
+     "active": false,
+     "tag": "Untagged",
+     "layer": 5,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        0,
+        0
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "RectTransform",
+       "anchoredPosition": [
+        0,
+        0
+       ],
+       "sizeDelta": [
+        0,
+        0
+       ],
+       "anchorMin": [
+        0,
+        0
+       ],
+       "anchorMax": [
+        1,
+        1
+       ],
+       "pivot": [
+        0.5,
+        0.5
+       ]
+      },
+      {
+       "type": "Image",
+       "enabled": true,
+       "sprite": null,
+       "color": [
+        0.02,
+        0.05,
+        0.03,
+        0.72
+       ],
+       "raycastTarget": true,
+       "imageType": "Simple",
+       "fillMethod": "Horizontal",
+       "fillOrigin": 0,
+       "fillAmount": 1,
+       "preserveAspect": false
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.UIScreen",
+       "enabled": true,
+       "fields": {
+        "kind": "Win"
+       }
+      }
+     ],
+     "children": [
+      {
+       "id": "s20",
+       "name": "Title",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          0,
+          160
+         ],
+         "sizeDelta": [
+          1200,
+          160
+         ],
+         "anchorMin": [
+          0.5,
+          0.5
+         ],
+         "anchorMax": [
+          0.5,
+          0.5
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Text",
+         "enabled": true,
+         "text": "YOU WIN!",
+         "font": null,
+         "fontStyle": "Bold",
+         "fontSize": 120,
+         "lineSpacing": 1,
+         "richText": true,
+         "alignment": "MiddleCenter",
+         "horizontalOverflow": "Overflow",
+         "color": [
+          1,
+          0.84,
+          0.3,
+          1
+         ],
+         "raycastTarget": false
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s21",
+       "name": "Score",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          0,
+          20
+         ],
+         "sizeDelta": [
+          1200,
+          90
+         ],
+         "anchorMin": [
+          0.5,
+          0.5
+         ],
+         "anchorMax": [
+          0.5,
+          0.5
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Text",
+         "enabled": true,
+         "text": "",
+         "font": null,
+         "fontStyle": "Bold",
+         "fontSize": 46,
+         "lineSpacing": 1,
+         "richText": true,
+         "alignment": "MiddleCenter",
+         "horizontalOverflow": "Overflow",
+         "color": [
+          1,
+          1,
+          1,
+          1
+         ],
+         "raycastTarget": false
+        },
+        {
+         "type": "Script",
+         "script": "Gravity.ShowText",
+         "enabled": true,
+         "fields": {
+          "text": "Coins {Coins}   Score {Score}"
+         }
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s22",
+       "name": "Play Again",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          -220,
+          -140
+         ],
+         "sizeDelta": [
+          400,
+          110
+         ],
+         "anchorMin": [
+          0.5,
+          0.5
+         ],
+         "anchorMax": [
+          0.5,
+          0.5
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Image",
+         "enabled": true,
+         "sprite": {
+          "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+         },
+         "color": [
+          0.96,
+          0.62,
+          0.16,
+          1
+         ],
+         "raycastTarget": true,
+         "imageType": "Simple",
+         "fillMethod": "Horizontal",
+         "fillOrigin": 0,
+         "fillAmount": 1,
+         "preserveAspect": false
+        },
+        {
+         "type": "Button",
+         "enabled": true,
+         "interactable": true,
+         "transition": "ColorTint",
+         "onClick": {
+          "persistent": []
+         }
+        },
+        {
+         "type": "Script",
+         "script": "Gravity.ButtonAction",
+         "enabled": true,
+         "fields": {
+          "action": "Restart",
+          "scene": "",
+          "message": "",
+          "variable": "Score",
+          "value": 1,
+          "target": null,
+          "sound": {
+           "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+          }
+         }
+        }
+       ],
+       "children": [
+        {
+         "id": "s23",
+         "name": "Label",
+         "active": true,
+         "tag": "Untagged",
+         "layer": 5,
+         "components": [
+          {
+           "type": "Transform",
+           "p": [
+            0,
+            0,
+            0
+           ],
+           "r": [
+            0,
+            0,
+            0,
+            1
+           ],
+           "s": [
+            1,
+            1,
+            1
+           ],
+           "e": [
+            0,
+            0,
+            0
+           ]
+          },
+          {
+           "type": "RectTransform",
+           "anchoredPosition": [
+            0,
+            0
+           ],
+           "sizeDelta": [
+            0,
+            0
+           ],
+           "anchorMin": [
+            0,
+            0
+           ],
+           "anchorMax": [
+            1,
+            1
+           ],
+           "pivot": [
+            0.5,
+            0.5
+           ]
+          },
+          {
+           "type": "Text",
+           "enabled": true,
+           "text": "PLAY AGAIN",
+           "font": null,
+           "fontStyle": "Bold",
+           "fontSize": 40,
+           "lineSpacing": 1,
+           "richText": true,
+           "alignment": "MiddleCenter",
+           "horizontalOverflow": "Overflow",
+           "color": [
+            0.1,
+            0.08,
+            0.05,
+            1
+           ],
+           "raycastTarget": false
+          }
+         ],
+         "children": []
+        }
+       ]
+      },
+      {
+       "id": "s24",
+       "name": "Next Level",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          220,
+          -140
+         ],
+         "sizeDelta": [
+          400,
+          110
+         ],
+         "anchorMin": [
+          0.5,
+          0.5
+         ],
+         "anchorMax": [
+          0.5,
+          0.5
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Image",
+         "enabled": true,
+         "sprite": {
+          "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+         },
+         "color": [
+          0.35,
+          0.8,
+          0.45,
+          1
+         ],
+         "raycastTarget": true,
+         "imageType": "Simple",
+         "fillMethod": "Horizontal",
+         "fillOrigin": 0,
+         "fillAmount": 1,
+         "preserveAspect": false
+        },
+        {
+         "type": "Button",
+         "enabled": true,
+         "interactable": true,
+         "transition": "ColorTint",
+         "onClick": {
+          "persistent": []
+         }
+        },
+        {
+         "type": "Script",
+         "script": "Gravity.ButtonAction",
+         "enabled": true,
+         "fields": {
+          "action": "NextLevel",
+          "scene": "",
+          "message": "",
+          "variable": "Score",
+          "value": 1,
+          "target": null,
+          "sound": {
+           "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+          }
+         }
+        }
+       ],
+       "children": [
+        {
+         "id": "s25",
+         "name": "Label",
+         "active": true,
+         "tag": "Untagged",
+         "layer": 5,
+         "components": [
+          {
+           "type": "Transform",
+           "p": [
+            0,
+            0,
+            0
+           ],
+           "r": [
+            0,
+            0,
+            0,
+            1
+           ],
+           "s": [
+            1,
+            1,
+            1
+           ],
+           "e": [
+            0,
+            0,
+            0
+           ]
+          },
+          {
+           "type": "RectTransform",
+           "anchoredPosition": [
+            0,
+            0
+           ],
+           "sizeDelta": [
+            0,
+            0
+           ],
+           "anchorMin": [
+            0,
+            0
+           ],
+           "anchorMax": [
+            1,
+            1
+           ],
+           "pivot": [
+            0.5,
+            0.5
+           ]
+          },
+          {
+           "type": "Text",
+           "enabled": true,
+           "text": "NEXT LEVEL",
+           "font": null,
+           "fontStyle": "Bold",
+           "fontSize": 40,
+           "lineSpacing": 1,
+           "richText": true,
+           "alignment": "MiddleCenter",
+           "horizontalOverflow": "Overflow",
+           "color": [
+            0.1,
+            0.08,
+            0.05,
+            1
+           ],
+           "raycastTarget": false
+          }
+         ],
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "s26",
+     "name": "Lose Screen",
+     "active": false,
+     "tag": "Untagged",
+     "layer": 5,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        0,
+        0
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "RectTransform",
+       "anchoredPosition": [
+        0,
+        0
+       ],
+       "sizeDelta": [
+        0,
+        0
+       ],
+       "anchorMin": [
+        0,
+        0
+       ],
+       "anchorMax": [
+        1,
+        1
+       ],
+       "pivot": [
+        0.5,
+        0.5
+       ]
+      },
+      {
+       "type": "Image",
+       "enabled": true,
+       "sprite": null,
+       "color": [
+        0.06,
+        0.02,
+        0.02,
+        0.75
+       ],
+       "raycastTarget": true,
+       "imageType": "Simple",
+       "fillMethod": "Horizontal",
+       "fillOrigin": 0,
+       "fillAmount": 1,
+       "preserveAspect": false
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.UIScreen",
+       "enabled": true,
+       "fields": {
+        "kind": "Lose"
+       }
+      }
+     ],
+     "children": [
+      {
+       "id": "s27",
+       "name": "Title",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          0,
+          160
+         ],
+         "sizeDelta": [
+          1200,
+          160
+         ],
+         "anchorMin": [
+          0.5,
+          0.5
+         ],
+         "anchorMax": [
+          0.5,
+          0.5
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Text",
+         "enabled": true,
+         "text": "GAME OVER",
+         "font": null,
+         "fontStyle": "Bold",
+         "fontSize": 120,
+         "lineSpacing": 1,
+         "richText": true,
+         "alignment": "MiddleCenter",
+         "horizontalOverflow": "Overflow",
+         "color": [
+          1,
+          0.35,
+          0.3,
+          1
+         ],
+         "raycastTarget": false
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s28",
+       "name": "Score",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          0,
+          20
+         ],
+         "sizeDelta": [
+          1200,
+          90
+         ],
+         "anchorMin": [
+          0.5,
+          0.5
+         ],
+         "anchorMax": [
+          0.5,
+          0.5
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Text",
+         "enabled": true,
+         "text": "",
+         "font": null,
+         "fontStyle": "Bold",
+         "fontSize": 46,
+         "lineSpacing": 1,
+         "richText": true,
+         "alignment": "MiddleCenter",
+         "horizontalOverflow": "Overflow",
+         "color": [
+          1,
+          1,
+          1,
+          1
+         ],
+         "raycastTarget": false
+        },
+        {
+         "type": "Script",
+         "script": "Gravity.ShowText",
+         "enabled": true,
+         "fields": {
+          "text": "Score {Score}   Best {HighScore}"
+         }
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s29",
+       "name": "Try Again",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          0,
+          -140
+         ],
+         "sizeDelta": [
+          420,
+          110
+         ],
+         "anchorMin": [
+          0.5,
+          0.5
+         ],
+         "anchorMax": [
+          0.5,
+          0.5
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Image",
+         "enabled": true,
+         "sprite": {
+          "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+         },
+         "color": [
+          0.96,
+          0.62,
+          0.16,
+          1
+         ],
+         "raycastTarget": true,
+         "imageType": "Simple",
+         "fillMethod": "Horizontal",
+         "fillOrigin": 0,
+         "fillAmount": 1,
+         "preserveAspect": false
+        },
+        {
+         "type": "Button",
+         "enabled": true,
+         "interactable": true,
+         "transition": "ColorTint",
+         "onClick": {
+          "persistent": []
+         }
+        },
+        {
+         "type": "Script",
+         "script": "Gravity.ButtonAction",
+         "enabled": true,
+         "fields": {
+          "action": "Restart",
+          "scene": "",
+          "message": "",
+          "variable": "Score",
+          "value": 1,
+          "target": null,
+          "sound": {
+           "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+          }
+         }
+        }
+       ],
+       "children": [
+        {
+         "id": "s30",
+         "name": "Label",
+         "active": true,
+         "tag": "Untagged",
+         "layer": 5,
+         "components": [
+          {
+           "type": "Transform",
+           "p": [
+            0,
+            0,
+            0
+           ],
+           "r": [
+            0,
+            0,
+            0,
+            1
+           ],
+           "s": [
+            1,
+            1,
+            1
+           ],
+           "e": [
+            0,
+            0,
+            0
+           ]
+          },
+          {
+           "type": "RectTransform",
+           "anchoredPosition": [
+            0,
+            0
+           ],
+           "sizeDelta": [
+            0,
+            0
+           ],
+           "anchorMin": [
+            0,
+            0
+           ],
+           "anchorMax": [
+            1,
+            1
+           ],
+           "pivot": [
+            0.5,
+            0.5
+           ]
+          },
+          {
+           "type": "Text",
+           "enabled": true,
+           "text": "TRY AGAIN",
+           "font": null,
+           "fontStyle": "Bold",
+           "fontSize": 40,
+           "lineSpacing": 1,
+           "richText": true,
+           "alignment": "MiddleCenter",
+           "horizontalOverflow": "Overflow",
+           "color": [
+            0.1,
+            0.08,
+            0.05,
+            1
+           ],
+           "raycastTarget": false
+          }
+         ],
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "s31",
+     "name": "Pause Screen",
+     "active": false,
+     "tag": "Untagged",
+     "layer": 5,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        0,
+        0
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "RectTransform",
+       "anchoredPosition": [
+        0,
+        0
+       ],
+       "sizeDelta": [
+        0,
+        0
+       ],
+       "anchorMin": [
+        0,
+        0
+       ],
+       "anchorMax": [
+        1,
+        1
+       ],
+       "pivot": [
+        0.5,
+        0.5
+       ]
+      },
+      {
+       "type": "Image",
+       "enabled": true,
+       "sprite": null,
+       "color": [
+        0,
+        0,
+        0,
+        0.6
+       ],
+       "raycastTarget": true,
+       "imageType": "Simple",
+       "fillMethod": "Horizontal",
+       "fillOrigin": 0,
+       "fillAmount": 1,
+       "preserveAspect": false
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.UIScreen",
+       "enabled": true,
+       "fields": {
+        "kind": "Pause"
+       }
+      }
+     ],
+     "children": [
+      {
+       "id": "s32",
+       "name": "Title",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          0,
+          120
+         ],
+         "sizeDelta": [
+          1200,
+          160
+         ],
+         "anchorMin": [
+          0.5,
+          0.5
+         ],
+         "anchorMax": [
+          0.5,
+          0.5
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Text",
+         "enabled": true,
+         "text": "PAUSED",
+         "font": null,
+         "fontStyle": "Bold",
+         "fontSize": 110,
+         "lineSpacing": 1,
+         "richText": true,
+         "alignment": "MiddleCenter",
+         "horizontalOverflow": "Overflow",
+         "color": [
+          1,
+          1,
+          1,
+          1
+         ],
+         "raycastTarget": false
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s33",
+       "name": "Resume",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          0,
+          -60
+         ],
+         "sizeDelta": [
+          400,
+          110
+         ],
+         "anchorMin": [
+          0.5,
+          0.5
+         ],
+         "anchorMax": [
+          0.5,
+          0.5
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Image",
+         "enabled": true,
+         "sprite": {
+          "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+         },
+         "color": [
+          0.96,
+          0.62,
+          0.16,
+          1
+         ],
+         "raycastTarget": true,
+         "imageType": "Simple",
+         "fillMethod": "Horizontal",
+         "fillOrigin": 0,
+         "fillAmount": 1,
+         "preserveAspect": false
+        },
+        {
+         "type": "Button",
+         "enabled": true,
+         "interactable": true,
+         "transition": "ColorTint",
+         "onClick": {
+          "persistent": []
+         }
+        },
+        {
+         "type": "Script",
+         "script": "Gravity.ButtonAction",
+         "enabled": true,
+         "fields": {
+          "action": "Resume",
+          "scene": "",
+          "message": "",
+          "variable": "Score",
+          "value": 1,
+          "target": null,
+          "sound": {
+           "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+          }
+         }
+        }
+       ],
+       "children": [
+        {
+         "id": "s34",
+         "name": "Label",
+         "active": true,
+         "tag": "Untagged",
+         "layer": 5,
+         "components": [
+          {
+           "type": "Transform",
+           "p": [
+            0,
+            0,
+            0
+           ],
+           "r": [
+            0,
+            0,
+            0,
+            1
+           ],
+           "s": [
+            1,
+            1,
+            1
+           ],
+           "e": [
+            0,
+            0,
+            0
+           ]
+          },
+          {
+           "type": "RectTransform",
+           "anchoredPosition": [
+            0,
+            0
+           ],
+           "sizeDelta": [
+            0,
+            0
+           ],
+           "anchorMin": [
+            0,
+            0
+           ],
+           "anchorMax": [
+            1,
+            1
+           ],
+           "pivot": [
+            0.5,
+            0.5
+           ]
+          },
+          {
+           "type": "Text",
+           "enabled": true,
+           "text": "RESUME",
+           "font": null,
+           "fontStyle": "Bold",
+           "fontSize": 40,
+           "lineSpacing": 1,
+           "richText": true,
+           "alignment": "MiddleCenter",
+           "horizontalOverflow": "Overflow",
+           "color": [
+            0.1,
+            0.08,
+            0.05,
+            1
+           ],
+           "raycastTarget": false
+          }
+         ],
+         "children": []
+        }
+       ]
+      },
+      {
+       "id": "s35",
+       "name": "Restart",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 5,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "RectTransform",
+         "anchoredPosition": [
+          0,
+          -200
+         ],
+         "sizeDelta": [
+          400,
+          110
+         ],
+         "anchorMin": [
+          0.5,
+          0.5
+         ],
+         "anchorMax": [
+          0.5,
+          0.5
+         ],
+         "pivot": [
+          0.5,
+          0.5
+         ]
+        },
+        {
+         "type": "Image",
+         "enabled": true,
+         "sprite": {
+          "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+         },
+         "color": [
+          0.8,
+          0.8,
+          0.85,
+          1
+         ],
+         "raycastTarget": true,
+         "imageType": "Simple",
+         "fillMethod": "Horizontal",
+         "fillOrigin": 0,
+         "fillAmount": 1,
+         "preserveAspect": false
+        },
+        {
+         "type": "Button",
+         "enabled": true,
+         "interactable": true,
+         "transition": "ColorTint",
+         "onClick": {
+          "persistent": []
+         }
+        },
+        {
+         "type": "Script",
+         "script": "Gravity.ButtonAction",
+         "enabled": true,
+         "fields": {
+          "action": "Restart",
+          "scene": "",
+          "message": "",
+          "variable": "Score",
+          "value": 1,
+          "target": null,
+          "sound": {
+           "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+          }
+         }
+        }
+       ],
+       "children": [
+        {
+         "id": "s36",
+         "name": "Label",
+         "active": true,
+         "tag": "Untagged",
+         "layer": 5,
+         "components": [
+          {
+           "type": "Transform",
+           "p": [
+            0,
+            0,
+            0
+           ],
+           "r": [
+            0,
+            0,
+            0,
+            1
+           ],
+           "s": [
+            1,
+            1,
+            1
+           ],
+           "e": [
+            0,
+            0,
+            0
+           ]
+          },
+          {
+           "type": "RectTransform",
+           "anchoredPosition": [
+            0,
+            0
+           ],
+           "sizeDelta": [
+            0,
+            0
+           ],
+           "anchorMin": [
+            0,
+            0
+           ],
+           "anchorMax": [
+            1,
+            1
+           ],
+           "pivot": [
+            0.5,
+            0.5
+           ]
+          },
+          {
+           "type": "Text",
+           "enabled": true,
+           "text": "RESTART",
+           "font": null,
+           "fontStyle": "Bold",
+           "fontSize": 40,
+           "lineSpacing": 1,
+           "richText": true,
+           "alignment": "MiddleCenter",
+           "horizontalOverflow": "Overflow",
+           "color": [
+            0.1,
+            0.08,
+            0.05,
+            1
+           ],
+           "raycastTarget": false
+          }
+         ],
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "s37",
+     "name": "Message",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 5,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        0,
+        0
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "RectTransform",
+       "anchoredPosition": [
+        0,
+        230
+       ],
+       "sizeDelta": [
+        1400,
+        140
+       ],
+       "anchorMin": [
+        0.5,
+        0.5
+       ],
+       "anchorMax": [
+        0.5,
+        0.5
+       ],
+       "pivot": [
+        0.5,
+        0.5
+       ]
+      },
+      {
+       "type": "Text",
+       "enabled": true,
+       "text": "",
+       "font": null,
+       "fontStyle": "Bold",
+       "fontSize": 70,
+       "lineSpacing": 1,
+       "richText": true,
+       "alignment": "MiddleCenter",
+       "horizontalOverflow": "Overflow",
+       "color": [
+        1,
+        0.88,
+        0.35,
+        1
+       ],
+       "raycastTarget": false
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.MessageText",
+       "enabled": true,
+       "fields": {}
+      }
+     ],
+     "children": []
+    }
+   ],
+   "prefab": "0fd9dab7235d043f967eeda5aa8f95ec"
+  },
+  {
+   "id": "s38",
+   "name": "Lava",
+   "active": true,
+   "tag": "Untagged",
+   "layer": 0,
+   "components": [
+    {
+     "type": "Transform",
+     "p": [
+      0,
+      -1.75,
+      40
+     ],
+     "r": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "s": [
+      70,
+      1,
+      120
+     ],
+     "e": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "type": "MeshFilter",
+     "sharedMesh": {
+      "builtin": "Cube"
+     }
+    },
+    {
+     "type": "MeshRenderer",
+     "sharedMaterials": [
+      {
+       "asset": "d9bd103f3bc9b11d2b83a669cce87783"
+      }
+     ],
+     "castShadows": "Off",
+     "receiveShadows": true
+    },
+    {
+     "type": "BoxCollider",
+     "isTrigger": true,
+     "material": null,
+     "center": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "type": "Script",
+     "script": "Gravity.TriggerZone",
+     "enabled": true,
+     "fields": {
+      "triggeredBy": "Player",
+      "action": "Kill",
+      "target": null,
+      "scene": "",
+      "message": "",
+      "launchSpeed": 16,
+      "once": false,
+      "sound": {
+       "asset": "62ff1486cc2b6a714a3890d42782dfcb"
+      },
+      "activeColor": [
+       1,
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "children": [],
+   "prefab": "76cf168e0f9c5d6938c80e9049c286a8"
+  },
+  {
+   "id": "s40",
+   "name": "Player",
+   "active": true,
+   "tag": "Player",
+   "layer": 8,
+   "components": [
+    {
+     "type": "Transform",
+     "p": [
+      0,
+      0.3,
+      -22
+     ],
+     "r": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "s": [
+      1,
+      1,
+      1
+     ],
+     "e": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "type": "CharacterController",
+     "slopeLimit": 45,
+     "stepOffset": 0.35,
+     "skinWidth": 0.05,
+     "minMoveDistance": 0.001,
+     "center": [
+      0,
+      0.9,
+      0
+     ],
+     "radius": 0.35,
+     "height": 1.8
+    },
+    {
+     "type": "Script",
+     "script": "Gravity.PlayerCharacter",
+     "enabled": true,
+     "fields": {
+      "mode": "ThirdPerson",
+      "moveSpeed": 6,
+      "sprintSpeed": 9,
+      "turnSpeed": 12,
+      "canJump": true,
+      "jumpHeight": 1.4,
+      "doubleJump": false,
+      "gravity": -22,
+      "autoCamera": true,
+      "touchControls": "Auto",
+      "lookSensitivity": 1,
+      "jumpSound": null
+     }
+    },
+    {
+     "type": "Script",
+     "script": "Gravity.Health",
+     "enabled": true,
+     "fields": {
+      "maxHealth": 100,
+      "regenPerSecond": 0,
+      "invulnerableTime": 0.1,
+      "whenDead": "Respawn",
+      "destroyDelay": 0,
+      "deathEffect": null,
+      "hurtSound": {
+       "asset": "7611e502e82b15ac1a9d1c9690952cac"
+      },
+      "deathSound": {
+       "asset": "62ff1486cc2b6a714a3890d42782dfcb"
+      },
+      "scoreOnDeath": 0,
+      "scoreVariable": "Score",
+      "dropOnDeath": [],
+      "dropChance": 0.35,
+      "flashOnHit": true
+     }
+    },
+    {
+     "type": "AudioSource",
+     "enabled": true,
+     "clip": null,
+     "playOnAwake": false,
+     "loop": false,
+     "volume": 1,
+     "pitch": 1,
+     "spatialBlend": 0,
+     "minDistance": 2,
+     "maxDistance": 40,
+     "mute": false
+    }
+   ],
+   "children": [
+    {
+     "id": "s41",
+     "name": "Model",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 8,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        0,
+        0
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "asset": "866f4c8d9f4622c52f712763194ac27e"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "Animator",
+       "enabled": true,
+       "controller": {
+        "asset": "33bec7aeec9eeeb86084b38982131378"
+       },
+       "applyRootMotion": false,
+       "speed": 1
+      }
+     ],
+     "children": []
+    }
+   ],
+   "prefab": "6fb7414884521885f39cd4bb28a13ca3"
+  },
+  {
+   "id": "s102",
+   "name": "Level",
+   "active": true,
+   "tag": "Untagged",
+   "layer": 0,
+   "components": [
+    {
+     "type": "Transform",
+     "p": [
+      0,
+      0,
+      0
+     ],
+     "r": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "s": [
+      1,
+      1,
+      1
+     ],
+     "e": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "children": [
+    {
+     "id": "s39",
+     "name": "Platform",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        0,
+        -20
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        12,
+        0.5,
+        12
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "01bef2f12c26393101e7225069771f67"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      }
+     ],
+     "children": [],
+     "static": true,
+     "prefab": "8f87ae145cf1def8c5fbec012fe55d41"
+    },
+    {
+     "id": "s42",
+     "name": "Platform",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        0.5,
+        -9
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        3,
+        0.5,
+        3
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "2d4e4656e45426ed4172c59af92072d7"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      }
+     ],
+     "children": [],
+     "static": true,
+     "prefab": "8f87ae145cf1def8c5fbec012fe55d41"
+    },
+    {
+     "id": "s43",
+     "name": "Platform",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -3,
+        1.2,
+        -3
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        3,
+        0.5,
+        3
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "2d4e4656e45426ed4172c59af92072d7"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      }
+     ],
+     "children": [],
+     "static": true,
+     "prefab": "8f87ae145cf1def8c5fbec012fe55d41"
+    },
+    {
+     "id": "s44",
+     "name": "Platform",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        2,
+        2,
+        3
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        3,
+        0.5,
+        3
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "2d4e4656e45426ed4172c59af92072d7"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      }
+     ],
+     "children": [],
+     "static": true,
+     "prefab": "8f87ae145cf1def8c5fbec012fe55d41"
+    },
+    {
+     "id": "s45",
+     "name": "Moving Platform",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        2,
+        2,
+        8
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        3,
+        0.4,
+        3
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "2d4e4656e45426ed4172c59af92072d7"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Mover",
+       "enabled": true,
+       "fields": {
+        "moveBy": [
+         0,
+         0,
+         8
+        ],
+        "duration": 3,
+        "loop": "PingPong",
+        "waitAtEnds": 0.6,
+        "smooth": true,
+        "startOffset": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "ce281769b6619788a1f5fe98907a76f6"
+    },
+    {
+     "id": "s46",
+     "name": "Platform",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        2,
+        2,
+        23
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        6,
+        0.5,
+        8
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "01bef2f12c26393101e7225069771f67"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      }
+     ],
+     "children": [],
+     "static": true,
+     "prefab": "8f87ae145cf1def8c5fbec012fe55d41"
+    },
+    {
+     "id": "s47",
+     "name": "Checkpoint",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        2,
+        2.25,
+        20.2
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        2,
+        0
+       ],
+       "size": [
+        3,
+        4,
+        3
+       ]
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.TriggerZone",
+       "enabled": true,
+       "fields": {
+        "triggeredBy": "Player",
+        "action": "Checkpoint",
+        "target": null,
+        "scene": "",
+        "message": "Checkpoint!",
+        "launchSpeed": 16,
+        "once": false,
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "activeColor": [
+         0.25,
+         0.9,
+         0.4,
+         1
+        ]
+       }
+      }
+     ],
+     "children": [
+      {
+       "id": "s48",
+       "name": "Pole",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          1.25,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          0.12,
+          1.25,
+          0.12
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cylinder"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "a9092fb556db84763469e0c1bb8dc581"
+          }
+         ],
+         "castShadows": "On",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s49",
+       "name": "Flag",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0.45,
+          2.2,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          0.8,
+          0.5,
+          0.05
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "f5bb013214054ff0ec295449c5658063"
+          }
+         ],
+         "castShadows": "On",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      }
+     ],
+     "prefab": "d7e303952aae71aba910c8f8e569e89f"
+    },
+    {
+     "id": "s50",
+     "name": "Spinner",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        2,
+        2.75,
+        24
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.6,
+        0.5,
+        0.6
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "a9092fb556db84763469e0c1bb8dc581"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        2,
+        1
+       ]
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.SpinAndFloat",
+       "enabled": true,
+       "fields": {
+        "spin": [
+         0,
+         110,
+         0
+        ],
+        "floatHeight": 0,
+        "floatSpeed": 2
+       }
+      }
+     ],
+     "children": [
+      {
+       "id": "s51",
+       "name": "Bar",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0.8,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          9,
+          0.5,
+          0.5
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "239261d8478f1bc61ba45cc6adfc5527"
+          }
+         ],
+         "castShadows": "On",
+         "receiveShadows": true
+        },
+        {
+         "type": "BoxCollider",
+         "isTrigger": true,
+         "material": null,
+         "center": [
+          0,
+          0,
+          0
+         ],
+         "size": [
+          1,
+          1,
+          1
+         ]
+        },
+        {
+         "type": "Script",
+         "script": "Gravity.DamageOnTouch",
+         "enabled": true,
+         "fields": {
+          "damage": 15,
+          "targetTag": "Player",
+          "repeatEvery": 1,
+          "killInstantly": false,
+          "knockback": 9,
+          "destroySelf": false,
+          "sound": {
+           "asset": "7611e502e82b15ac1a9d1c9690952cac"
+          }
+         }
+        }
+       ],
+       "children": []
+      }
+     ],
+     "static": true,
+     "prefab": "7326d0f7318f0b78b5d233bf99d6a54b"
+    },
+    {
+     "id": "s52",
+     "name": "Platform",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -6,
+        3,
+        30
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        3,
+        0.5,
+        3
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "1af95e2d9419993162c0b657ea87cdde"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      }
+     ],
+     "children": [],
+     "static": true,
+     "prefab": "8f87ae145cf1def8c5fbec012fe55d41"
+    },
+    {
+     "id": "s53",
+     "name": "Platform",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -12,
+        4,
+        34
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        3,
+        0.5,
+        3
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "1af95e2d9419993162c0b657ea87cdde"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      }
+     ],
+     "children": [],
+     "static": true,
+     "prefab": "8f87ae145cf1def8c5fbec012fe55d41"
+    },
+    {
+     "id": "s54",
+     "name": "Elevator",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -18,
+        4,
+        34
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        3,
+        0.4,
+        3
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "1af95e2d9419993162c0b657ea87cdde"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Mover",
+       "enabled": true,
+       "fields": {
+        "moveBy": [
+         0,
+         6,
+         0
+        ],
+        "duration": 3,
+        "loop": "PingPong",
+        "waitAtEnds": 1,
+        "smooth": true,
+        "startOffset": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "18d986d641a02d1c73e439d9fcdf5d33"
+    },
+    {
+     "id": "s55",
+     "name": "Platform",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -18,
+        10.5,
+        42
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        6,
+        0.5,
+        8
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "01bef2f12c26393101e7225069771f67"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      }
+     ],
+     "children": [],
+     "static": true,
+     "prefab": "8f87ae145cf1def8c5fbec012fe55d41"
+    },
+    {
+     "id": "s56",
+     "name": "Key",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -18,
+        11.65,
+        44
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.3,
+        0.45,
+        0.3
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Capsule"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Keys",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "You found a key!",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 0,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "652c92032b984bcc3bbc92cdf0b29a1d"
+    },
+    {
+     "id": "s57",
+     "name": "Checkpoint",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -18,
+        10.75,
+        40
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        2,
+        0
+       ],
+       "size": [
+        3,
+        4,
+        3
+       ]
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.TriggerZone",
+       "enabled": true,
+       "fields": {
+        "triggeredBy": "Player",
+        "action": "Checkpoint",
+        "target": null,
+        "scene": "",
+        "message": "Checkpoint!",
+        "launchSpeed": 16,
+        "once": false,
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "activeColor": [
+         0.25,
+         0.9,
+         0.4,
+         1
+        ]
+       }
+      }
+     ],
+     "children": [
+      {
+       "id": "s58",
+       "name": "Pole",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          1.25,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          0.12,
+          1.25,
+          0.12
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cylinder"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "a9092fb556db84763469e0c1bb8dc581"
+          }
+         ],
+         "castShadows": "On",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s59",
+       "name": "Flag",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0.45,
+          2.2,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          0.8,
+          0.5,
+          0.05
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "f5bb013214054ff0ec295449c5658063"
+          }
+         ],
+         "castShadows": "On",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      }
+     ],
+     "prefab": "d7e303952aae71aba910c8f8e569e89f"
+    },
+    {
+     "id": "s60",
+     "name": "Jump Pad",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -18,
+        10.81,
+        45.5
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1.6,
+        0.12,
+        1.6
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8780931bf074c5828bdefd1f5d6a2237"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        1.5,
+        0
+       ],
+       "size": [
+        1,
+        4,
+        1
+       ]
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.TriggerZone",
+       "enabled": true,
+       "fields": {
+        "triggeredBy": "Player",
+        "action": "JumpPad",
+        "target": null,
+        "scene": "",
+        "message": "",
+        "launchSpeed": 17,
+        "once": false,
+        "sound": {
+         "asset": "27f46162ce271db8771517bc8db8b4b0"
+        },
+        "activeColor": [
+         1,
+         1,
+         1,
+         1
+        ]
+       }
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.SpinAndFloat",
+       "enabled": true,
+       "fields": {
+        "spin": [
+         0,
+         60,
+         0
+        ],
+        "floatHeight": 0,
+        "floatSpeed": 2
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "4592565d29ffd6058fb3a4b6f6368931"
+    },
+    {
+     "id": "s61",
+     "name": "Platform",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -10,
+        4,
+        56
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        10,
+        0.5,
+        8
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "01bef2f12c26393101e7225069771f67"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      }
+     ],
+     "children": [],
+     "static": true,
+     "prefab": "8f87ae145cf1def8c5fbec012fe55d41"
+    },
+    {
+     "id": "s62",
+     "name": "Spikes",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -12,
+        4.37,
+        54
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        2,
+        0.25,
+        2
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "a9092fb556db84763469e0c1bb8dc581"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0.6,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.DamageOnTouch",
+       "enabled": true,
+       "fields": {
+        "damage": 25,
+        "targetTag": "Player",
+        "repeatEvery": 0.8,
+        "killInstantly": false,
+        "knockback": 7,
+        "destroySelf": false,
+        "sound": {
+         "asset": "7611e502e82b15ac1a9d1c9690952cac"
+        }
+       }
+      }
+     ],
+     "children": [
+      {
+       "id": "s63",
+       "name": "Spike",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          -0.25,
+          1.2,
+          -0.25
+         ],
+         "r": [
+          0,
+          0.382683,
+          0,
+          0.92388
+         ],
+         "s": [
+          0.12,
+          2,
+          0.12
+         ],
+         "e": [
+          0,
+          45,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "239261d8478f1bc61ba45cc6adfc5527"
+          }
+         ],
+         "castShadows": "Off",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s64",
+       "name": "Spike",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0.25,
+          1.2,
+          -0.25
+         ],
+         "r": [
+          0,
+          0.382683,
+          0,
+          0.92388
+         ],
+         "s": [
+          0.12,
+          2,
+          0.12
+         ],
+         "e": [
+          0,
+          45,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "239261d8478f1bc61ba45cc6adfc5527"
+          }
+         ],
+         "castShadows": "Off",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s65",
+       "name": "Spike",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          -0.25,
+          1.2,
+          0.25
+         ],
+         "r": [
+          0,
+          0.382683,
+          0,
+          0.92388
+         ],
+         "s": [
+          0.12,
+          2,
+          0.12
+         ],
+         "e": [
+          0,
+          45,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "239261d8478f1bc61ba45cc6adfc5527"
+          }
+         ],
+         "castShadows": "Off",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s66",
+       "name": "Spike",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0.25,
+          1.2,
+          0.25
+         ],
+         "r": [
+          0,
+          0.382683,
+          0,
+          0.92388
+         ],
+         "s": [
+          0.12,
+          2,
+          0.12
+         ],
+         "e": [
+          0,
+          45,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "239261d8478f1bc61ba45cc6adfc5527"
+          }
+         ],
+         "castShadows": "Off",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      }
+     ],
+     "prefab": "dfff431e8f6d96828158a06d3464d1b1"
+    },
+    {
+     "id": "s67",
+     "name": "Spikes",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -8,
+        4.37,
+        57
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        2,
+        0.25,
+        2
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "a9092fb556db84763469e0c1bb8dc581"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0.6,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.DamageOnTouch",
+       "enabled": true,
+       "fields": {
+        "damage": 25,
+        "targetTag": "Player",
+        "repeatEvery": 0.8,
+        "killInstantly": false,
+        "knockback": 7,
+        "destroySelf": false,
+        "sound": {
+         "asset": "7611e502e82b15ac1a9d1c9690952cac"
+        }
+       }
+      }
+     ],
+     "children": [
+      {
+       "id": "s68",
+       "name": "Spike",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          -0.25,
+          1.2,
+          -0.25
+         ],
+         "r": [
+          0,
+          0.382683,
+          0,
+          0.92388
+         ],
+         "s": [
+          0.12,
+          2,
+          0.12
+         ],
+         "e": [
+          0,
+          45,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "239261d8478f1bc61ba45cc6adfc5527"
+          }
+         ],
+         "castShadows": "Off",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s69",
+       "name": "Spike",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0.25,
+          1.2,
+          -0.25
+         ],
+         "r": [
+          0,
+          0.382683,
+          0,
+          0.92388
+         ],
+         "s": [
+          0.12,
+          2,
+          0.12
+         ],
+         "e": [
+          0,
+          45,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "239261d8478f1bc61ba45cc6adfc5527"
+          }
+         ],
+         "castShadows": "Off",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s70",
+       "name": "Spike",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          -0.25,
+          1.2,
+          0.25
+         ],
+         "r": [
+          0,
+          0.382683,
+          0,
+          0.92388
+         ],
+         "s": [
+          0.12,
+          2,
+          0.12
+         ],
+         "e": [
+          0,
+          45,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "239261d8478f1bc61ba45cc6adfc5527"
+          }
+         ],
+         "castShadows": "Off",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s71",
+       "name": "Spike",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0.25,
+          1.2,
+          0.25
+         ],
+         "r": [
+          0,
+          0.382683,
+          0,
+          0.92388
+         ],
+         "s": [
+          0.12,
+          2,
+          0.12
+         ],
+         "e": [
+          0,
+          45,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "239261d8478f1bc61ba45cc6adfc5527"
+          }
+         ],
+         "castShadows": "Off",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      }
+     ],
+     "prefab": "dfff431e8f6d96828158a06d3464d1b1"
+    },
+    {
+     "id": "s72",
+     "name": "Wall",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -13.5,
+        5.75,
+        60
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        6,
+        3,
+        0.5
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "542bd3225bb2a938eec82a5155f3974d"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      }
+     ],
+     "children": [],
+     "static": true,
+     "prefab": "52efd05481d922940a2a1f59fadb94b2"
+    },
+    {
+     "id": "s73",
+     "name": "Wall",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -6.5,
+        5.75,
+        60
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        3,
+        3,
+        0.5
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "542bd3225bb2a938eec82a5155f3974d"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      }
+     ],
+     "children": [],
+     "static": true,
+     "prefab": "52efd05481d922940a2a1f59fadb94b2"
+    },
+    {
+     "id": "s74",
+     "name": "Locked Door",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -10,
+        5.75,
+        60
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        3,
+        3,
+        0.4
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "090cb964b1dc4031cb79a4e275bff0c4"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Door",
+       "enabled": true,
+       "fields": {
+        "openWhen": "Key",
+        "range": 3.5,
+        "keyVariable": "Keys",
+        "keysNeeded": 1,
+        "useKey": true,
+        "lockedMessage": "Locked! Find the key.",
+        "message": "Open",
+        "motion": "Slide",
+        "slideBy": [
+         0,
+         3,
+         0
+        ],
+        "swingAngle": 90,
+        "speed": 2,
+        "autoClose": false,
+        "sound": {
+         "asset": "6c32331cae5e6f0c4effbdd554be3bab"
+        }
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "91b7ec9eb5d8da78bd3c4f34cee90409"
+    },
+    {
+     "id": "s75",
+     "name": "Platform",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -10,
+        4,
+        70
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        8,
+        0.5,
+        12
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "01bef2f12c26393101e7225069771f67"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "size": [
+        1,
+        1,
+        1
+       ]
+      }
+     ],
+     "children": [],
+     "static": true,
+     "prefab": "8f87ae145cf1def8c5fbec012fe55d41"
+    },
+    {
+     "id": "s76",
+     "name": "Enemy",
+     "active": true,
+     "tag": "Enemy",
+     "layer": 9,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -10,
+        4.25,
+        72
+       ],
+       "r": [
+        0,
+        1,
+        0,
+        0
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        180,
+        0
+       ]
+      },
+      {
+       "type": "CapsuleCollider",
+       "isTrigger": false,
+       "material": null,
+       "center": [
+        0,
+        0.9,
+        0
+       ],
+       "radius": 0.38,
+       "height": 1.8,
+       "direction": 1
+      },
+      {
+       "type": "NavMeshAgent",
+       "enabled": true,
+       "speed": 3.4,
+       "angularSpeed": 360,
+       "acceleration": 12,
+       "stoppingDistance": 1,
+       "autoBraking": true,
+       "radius": 0.4,
+       "height": 1.8,
+       "baseOffset": 0,
+       "obstacleAvoidanceType": 3,
+       "avoidancePriority": 50,
+       "autoRepath": true
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Health",
+       "enabled": true,
+       "fields": {
+        "maxHealth": 60,
+        "regenPerSecond": 0,
+        "invulnerableTime": 0.1,
+        "whenDead": "Destroy",
+        "destroyDelay": 3,
+        "deathEffect": {
+         "asset": "6309b1bb57bbf76cc65818e22eb5fc10"
+        },
+        "hurtSound": {
+         "asset": "7611e502e82b15ac1a9d1c9690952cac"
+        },
+        "deathSound": {
+         "asset": "c45c22e0763e1df4fc41fb48f15d9df9"
+        },
+        "scoreOnDeath": 100,
+        "scoreVariable": "Score",
+        "dropOnDeath": [
+         {
+          "asset": "6b4b5e87b3af36f4cb48b790b55354f6"
+         },
+         {
+          "asset": "fde8b37856cf190c69482ac60896c350"
+         },
+         {
+          "asset": "a2a2de05dee6e940d263126fb591f193"
+         }
+        ],
+        "dropChance": 0.4,
+        "flashOnHit": true
+       }
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.EnemyAI",
+       "enabled": true,
+       "fields": {
+        "targetTag": "Player",
+        "behaviour": "Guard",
+        "detectRange": 10,
+        "giveUpRange": 40,
+        "moveSpeed": 3.4,
+        "patrolPoints": [],
+        "wanderRadius": 8,
+        "attack": "Melee",
+        "attackRange": 1.8,
+        "damage": 12,
+        "attacksPerSecond": 1,
+        "accuracy": 0.45,
+        "needsLineOfSight": true,
+        "muzzle": null,
+        "attackSound": {
+         "asset": "7611e502e82b15ac1a9d1c9690952cac"
+        },
+        "tracerColor": [
+         1,
+         0.4,
+         0.3,
+         1
+        ]
+       }
+      },
+      {
+       "type": "AudioSource",
+       "enabled": true,
+       "clip": null,
+       "playOnAwake": false,
+       "loop": false,
+       "volume": 1,
+       "pitch": 1,
+       "spatialBlend": 1,
+       "minDistance": 2,
+       "maxDistance": 40,
+       "mute": false
+      }
+     ],
+     "children": [
+      {
+       "id": "s77",
+       "name": "Model",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 9,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          0,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          1,
+          1,
+          1
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "asset": "0cbb1bf62f103cc02b9f6540f3114164"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "castShadows": "On",
+         "receiveShadows": true
+        },
+        {
+         "type": "Animator",
+         "enabled": true,
+         "controller": {
+          "asset": "b7e87dd63051677170ac0500c88dead3"
+         },
+         "applyRootMotion": false,
+         "speed": 1
+        }
+       ],
+       "children": []
+      }
+     ],
+     "prefab": "3545f4285a87d80487a1ae9957dce694"
+    },
+    {
+     "id": "s78",
+     "name": "Finish Line",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -10,
+        4.25,
+        75
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        1,
+        1,
+        1
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "BoxCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        2,
+        0
+       ],
+       "size": [
+        4,
+        4,
+        1.5
+       ]
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.TriggerZone",
+       "enabled": true,
+       "fields": {
+        "triggeredBy": "Player",
+        "action": "Win",
+        "target": null,
+        "scene": "",
+        "message": "YOU WIN!",
+        "launchSpeed": 16,
+        "once": true,
+        "sound": {
+         "asset": "27f46162ce271db8771517bc8db8b4b0"
+        },
+        "activeColor": [
+         1,
+         1,
+         1,
+         1
+        ]
+       }
+      }
+     ],
+     "children": [
+      {
+       "id": "s79",
+       "name": "Left Post",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          -2,
+          1.75,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          0.3,
+          3.5,
+          0.3
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "dbab762a4fc714f2b7f4cb7a78b541fe"
+          }
+         ],
+         "castShadows": "On",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s80",
+       "name": "Right Post",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          2,
+          1.75,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          0.3,
+          3.5,
+          0.3
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "dbab762a4fc714f2b7f4cb7a78b541fe"
+          }
+         ],
+         "castShadows": "On",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      },
+      {
+       "id": "s81",
+       "name": "Banner",
+       "active": true,
+       "tag": "Untagged",
+       "layer": 0,
+       "components": [
+        {
+         "type": "Transform",
+         "p": [
+          0,
+          3.4,
+          0
+         ],
+         "r": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "s": [
+          4.3,
+          0.6,
+          0.15
+         ],
+         "e": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "type": "MeshFilter",
+         "sharedMesh": {
+          "builtin": "Cube"
+         }
+        },
+        {
+         "type": "MeshRenderer",
+         "sharedMaterials": [
+          {
+           "asset": "dbab762a4fc714f2b7f4cb7a78b541fe"
+          }
+         ],
+         "castShadows": "On",
+         "receiveShadows": true
+        }
+       ],
+       "children": []
+      }
+     ],
+     "prefab": "651d32a63cee2f1d003682ce047896af"
+    },
+    {
+     "id": "s82",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        1.5,
+        -9
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s83",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -3,
+        2.2,
+        -3
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s84",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        2,
+        3,
+        3
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s85",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        2,
+        3,
+        10
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s86",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        2,
+        3,
+        14
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s87",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        0,
+        3,
+        22
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s88",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        4,
+        3,
+        22
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s89",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -6,
+        4,
+        30
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s90",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -12,
+        5,
+        34
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s91",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -18,
+        11.5,
+        40
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s92",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -16,
+        11.5,
+        42
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s93",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -20,
+        11.5,
+        42
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s94",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -10,
+        5,
+        52
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s95",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -6,
+        5,
+        56
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s96",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -14,
+        5,
+        57
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s97",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -10,
+        5,
+        66
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s98",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -8,
+        5,
+        68
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s99",
+     "name": "Coin",
+     "active": true,
+     "tag": "Coin",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -12,
+        5,
+        68
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.7,
+        0.06,
+        0.7
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cylinder"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "8a9b99f60f2e0efa838c65b9dd3487a1"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Coins",
+        "amount": 1,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 2.5,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "a2a2de05dee6e940d263126fb591f193"
+    },
+    {
+     "id": "s100",
+     "name": "Gem",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        -20,
+        11.5,
+        46
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.45,
+        0.45,
+        0.45
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "4bccaae086cced0d181b84b7da042992"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Score",
+        "amount": 10,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 0,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "0681ae19b96845d155dc168f5d5214df"
+    },
+    {
+     "id": "s101",
+     "name": "Gem",
+     "active": true,
+     "tag": "Untagged",
+     "layer": 0,
+     "components": [
+      {
+       "type": "Transform",
+       "p": [
+        4,
+        3,
+        25
+       ],
+       "r": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "s": [
+        0.45,
+        0.45,
+        0.45
+       ],
+       "e": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "type": "MeshFilter",
+       "sharedMesh": {
+        "builtin": "Cube"
+       }
+      },
+      {
+       "type": "MeshRenderer",
+       "sharedMaterials": [
+        {
+         "asset": "4bccaae086cced0d181b84b7da042992"
+        }
+       ],
+       "castShadows": "On",
+       "receiveShadows": true
+      },
+      {
+       "type": "SphereCollider",
+       "isTrigger": true,
+       "material": null,
+       "center": [
+        0,
+        0,
+        0
+       ],
+       "radius": 0.9
+      },
+      {
+       "type": "Script",
+       "script": "Gravity.Collectible",
+       "enabled": true,
+       "fields": {
+        "collectedBy": "Player",
+        "variable": "Score",
+        "amount": 10,
+        "heal": 0,
+        "ammo": 0,
+        "message": "",
+        "sound": {
+         "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+        },
+        "effect": {
+         "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+        },
+        "spin": true,
+        "bob": true,
+        "magnetRange": 0,
+        "respawnAfter": 0
+       }
+      }
+     ],
+     "children": [],
+     "prefab": "0681ae19b96845d155dc168f5d5214df"
+    }
+   ]
+  },
+  {
+   "id": "s103",
+   "name": "Logic",
+   "active": true,
+   "tag": "Untagged",
+   "layer": 0,
+   "components": [
+    {
+     "type": "Transform",
+     "p": [
+      -10,
+      4.25,
+      58
+     ],
+     "r": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "s": [
+      1,
+      1,
+      1
+     ],
+     "e": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "type": "Script",
+     "script": "Gravity.VisualEvents",
+     "enabled": true,
+     "fields": {
+      "rules": {
+       "$rules": [
+        {
+         "name": "Welcome",
+         "on": "after",
+         "p": {
+          "seconds": 1
+         },
+         "if": [],
+         "do": [
+          {
+           "a": "message",
+           "p": {
+            "text": "Reach the green finish line!",
+            "seconds": 3
+           }
+          }
+         ],
+         "enabled": true
+        },
+        {
+         "name": "Gate hint",
+         "on": "near",
+         "p": {
+          "distance": 5
+         },
+         "if": [
+          {
+           "c": "variable",
+           "p": {
+            "var": "Keys",
+            "op": "==",
+            "value": 0
+           }
+          }
+         ],
+         "do": [
+          {
+           "a": "message",
+           "p": {
+            "text": "The gate is locked. The key is on the high island!",
+            "seconds": 3
+           }
+          }
+         ],
+         "enabled": true
+        },
+        {
+         "name": "All coins bonus",
+         "on": "variable",
+         "p": {
+          "var": "Coins",
+          "op": ">=",
+          "value": 18
+         },
+         "if": [],
+         "do": [
+          {
+           "a": "addVar",
+           "p": {
+            "var": "Score",
+            "value": 500
+           }
+          },
+          {
+           "a": "message",
+           "p": {
+            "text": "All coins! +500",
+            "seconds": 2.5
+           }
+          },
+          {
+           "a": "sound",
+           "p": {
+            "clip": {
+             "asset": "27f46162ce271db8771517bc8db8b4b0"
+            },
+            "volume": 1
+           }
+          }
+         ],
+         "enabled": true
+        },
+        {
+         "name": "Coins are points",
+         "on": "message",
+         "p": {
+          "message": "Collected Coin"
+         },
+         "if": [],
+         "do": [
+          {
+           "a": "addVar",
+           "p": {
+            "var": "Score",
+            "value": 10
+           }
+          }
+         ],
+         "enabled": true
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "children": []
+  }
+ ]
+}

@@ -269,7 +269,7 @@ export class PhysicsWorld {
     for (const s of e.shapes) this.colliderOwner.delete(s.collider);
     for (const [k, p] of this.pairs) if (p.a.body === e.body || p.b.body === e.body) { this.pairs.delete(k); this.dispatchPair(p, 'Exit'); }
   }
-  material(pm) { if (!pm) return null; let m = this.mats.get(pm); if (!m) { m = new CANNON.Material({ friction: pm.dynamicFriction, restitution: pm.bounciness }); this.mats.set(pm, m); } return m; }
+  material(pm) { if (!pm) return null; let m = this.mats.get(pm); if (!m) { m = new CANNON.Material({ friction: pm.dynamicFriction, restitution: pm.bounciness }); this.mats.set(pm, m); this.world.addContactMaterial(new CANNON.ContactMaterial(this.ccMat, m, { friction: 0, restitution: 0 })); } return m; }
   rebuild() {
     if (!this.dirty.size) return;
     const owners = new Set();
@@ -316,7 +316,7 @@ export class PhysicsWorld {
       const add = (shape, off = new Vector3(), rot = Quaternion.identity) => {
         const p = Vector3.op_Addition(relPos, Quaternion.Rotate(relRot, off));
         shape.collisionResponse = !c._trigger; shape.$collider = c;
-        const m = this.material(c.material); if (m) shape.material = m; if (c === cc) shape.material = this.ccMat;
+        const m = this.material(c.material); shape.material = c === cc ? this.ccMat : (m || this.world.defaultMaterial);
         body.addShape(shape, V(p), CQ(Quaternion.Mul(relRot, rot)));
         entry.shapes.push({ shape, collider: c }); this.colliderOwner.set(c, entry);
       };

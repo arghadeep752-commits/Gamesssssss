@@ -146,7 +146,7 @@ class _ViewportPanelState extends State<ViewportPanel> {
             child: Stack(children: [
               Positioned.fill(
                 child: DragTarget<DragPayload>(
-                  onWillAcceptWithDetails: (d) => d.data.isAsset && !st.playing,
+                  onWillAcceptWithDetails: (d) => (d.data.isAsset || d.data.kind == 'kit') && !st.playing,
                   onAcceptWithDetails: (d) {
                     final box = dropCtx?.findRenderObject() as RenderBox?;
                     if (box == null) return;

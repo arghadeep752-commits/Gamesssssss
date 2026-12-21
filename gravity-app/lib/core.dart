@@ -47,7 +47,7 @@ class EditorState {
 }
 
 class HNode {
-  HNode(this.id, this.name, this.active, this.activeSelf, this.prefab, this.children, {this.hidden = false, this.unpickable = false});
+  HNode(this.id, this.name, this.active, this.activeSelf, this.prefab, this.children, {this.hidden = false, this.unpickable = false, this.part = false, this.model = false});
   final String id;
   final String name;
   final bool active;
@@ -55,23 +55,27 @@ class HNode {
   final bool prefab;
   final bool hidden; // scene visibility (eye)
   final bool unpickable; // scene picking (hand)
+  final bool part; // a node (bone/mesh) inside an imported model
+  final bool model; // an imported model (its nodes are children)
   final List<HNode> children;
   static HNode from(Map<String, dynamic> j) => HNode('${j['i']}', '${j['n']}', j['a'] == true, j['s'] == true, j['p'] == true,
-      ((j['c'] as List?) ?? const []).map((c) => HNode.from(Map<String, dynamic>.from(c as Map))).toList(), hidden: j['h'] == true, unpickable: j['u'] == true);
+      ((j['c'] as List?) ?? const []).map((c) => HNode.from(Map<String, dynamic>.from(c as Map))).toList(), hidden: j['h'] == true, unpickable: j['u'] == true, part: j['g'] == true, model: j['m'] == true);
 }
 
 /// Something dragged between panels: an asset from the Project window or GameObjects from the Hierarchy.
 class DragPayload {
   DragPayload.asset(this.path, this.type, this.name) : kind = 'asset', sid = null, sids = const [];
   DragPayload.go(String id, this.name, {this.sids = const []}) : kind = 'go', sid = id, path = null, type = 'GameObject';
+  DragPayload.kit(String id, this.name) : kind = 'kit', sid = null, sids = const [], path = null, type = 'Kit', kitId = id;
   final String kind;
+  String? kitId;
   final String? path;
   final String? sid;
   final List<String> sids;
   final String type;
   final String name;
   bool get isAsset => kind == 'asset';
-  Map<String, dynamic> toJson() => {'kind': kind, if (path != null) 'path': path, if (sid != null) 'sid': sid, if (sids.isNotEmpty) 'sids': sids, 'type': type};
+  Map<String, dynamic> toJson() => {'kind': kind, if (path != null) 'path': path, if (sid != null) 'sid': sid, if (sids.isNotEmpty) 'sids': sids, 'type': type, if (kitId != null) 'id': kitId};
 }
 
 class HierData {
@@ -282,6 +286,9 @@ class Core {
       case 'compiled':
         console.setCompile(((m['entries'] as List?) ?? const []).map((e) => LogEntry.from(Map<String, dynamic>.from(e as Map))).toList());
         refreshComponentMenu();
+        break;
+      case 'busy':
+        busy.value = m['msg'] == null ? null : '${m['msg']}';
         break;
       case 'toast':
         onToast?.call('${m['msg']}', '${m['kind'] ?? ''}');

@@ -6,6 +6,7 @@ import { fs } from './fs.js';
 import { Project, listProjects, createProject, ROOT } from './project.js';
 import { templates } from './templates.js';
 import { Engine, modelGOData, DEFAULT_LIGHTING } from '../engine/engine.js';
+import { NavGrid } from '../engine/navmesh.js';
 import { Input, Time, GameObject, ComponentTypes, PlayerPrefs, Application, Debug, MonoBehaviour } from '../engine/core.js';
 import { readValue, applyValues } from '../engine/anim.js';
 import * as Assets from '../engine/assets.js';
@@ -133,7 +134,7 @@ class EditorCore {
       copy: (a) => { if (a.sid) this.select(this.engine.resolveRef(a.sid)); this.copySelected(); },
       cut: (a) => { if (a.sid) this.select(this.engine.resolveRef(a.sid)); this.copySelected(); this.deleteSelected('Cut'); },
       paste: (a) => this.paste(a.parent ? this.engine.resolveRef(a.parent) : null),
-      rename: (a) => { const go = sel(a); if (!go) return; this.recordUndo('Rename'); go.name = String(a.name); this.markDirty(); this.refreshAll(); },
+      rename: (a) => { const go = sel(a); if (!go) return; if (go.$generated) { toast("Parts of a model keep the names from the model file."); this.pushHier(); return; } this.recordUndo('Rename'); go.name = String(a.name); this.markDirty(); this.refreshAll(); },
       setActive: (a) => { const list = sels(a); if (!list.length) return; this.recordUndo('Active'); const on = a.on === undefined ? !list[0].activeSelf : !!a.on; for (const g of list) g.SetActive(on); this.markDirty(); this.refreshAll(); },
       reparent: (a) => this.reparent(a.sid, a.target, a.zone, a.sids),
       unparent: (a) => { const list = sels(a); if (!list.length) return; this.recordUndo('Clear Parent'); for (const g of list) g.transform.SetParent(null, true); this.markDirty(); this.refreshAll(); },
@@ -155,6 +156,9 @@ class EditorCore {
       addComponent: (a) => this.addComponent(a.value),
       // drag & drop
       dropOnScene: (a) => this.dropOnScene(a),
+      // Game Kit: ready-made no-code prefabs
+      kitList: () => this.kitList(),
+      kitPlace: (a) => this.kitPlace(a.id, a.x, a.y, a.target),
       dropOnHierarchy: (a) => this.dropOnHierarchy(a),
       dropOnProject: (a) => this.dropOnProject(a),
       dropOnInspector: (a) => this.dropOnInspector(a),
@@ -190,6 +194,8 @@ class EditorCore {
       readText: (a) => this.project.readText(a.path),
       writeAsset: async (a) => { await this.project.writeText(a.path, a.text); const f = this.project.files.get(a.path); if (f) { this.engine.assets.invalidate(f.guid); await this.engine.assets.load(f.guid); this.relinkAsset(f.guid); } },
       modelClips: async () => { const out = []; for (const f of this.project.ofType('Model')) { const m = await this.engine.assets.load(f.guid); if (m) for (const c of m.clips) out.push(c.name); } return [...new Set(out)]; },
+      // clips of every model with the model they come from (Animator window: states and blend trees)
+      modelClipList: async () => { const out = []; for (const f of this.project.ofType('Model')) { const m = await this.engine.assets.load(f.guid); if (m) for (const c of m.clips) out.push({ name: c.name, model: f.guid, file: f.path.split('/').pop(), length: +c.duration.toFixed(3) }); } return out; },
       animClips: () => this.project.ofType('AnimationClip').map(f => ({ guid: f.guid, name: f.path.split('/').pop().replace(/\.anim$/, ''), path: f.path })),
       clearPlayerPrefs: () => { PlayerPrefs.DeleteAll(); toast('Deleted all PlayerPrefs'); },
       // profiler
@@ -216,6 +222,16 @@ class EditorCore {
     if (e.shiftKey && k === 'd') { this.select(null); return; }
     if (e.shiftKey && k === 'c') { c.selectChildren(); return; }
   }
+  // Window > AI > Navigation: bake the NavMesh of the open scene and show it in the Scene view
+  bakeNavMesh() {
+    const eng = this.engine; if (!eng || eng.playing) { toast('Exit Play mode first.'); return; }
+    const g = new NavGrid(this.project.settings.navigation || {}); g.bake(eng);
+    this.navBaked = g; this.navInfo = g.empty ? null : { area: Math.round(g.walkable * g.cs * g.cs), cells: g.walkable, cs: g.cs, ms: Math.round(g.bakeMs) };
+    this.prefs.showNavMesh = true; this.savePrefs(); this.sceneView.updateNavMesh(); this.requestRender();
+    if (g.empty) toast('Nothing to bake: add colliders to the ground and obstacles.', 'err'); else toast(`NavMesh baked: ${this.navInfo.area} m² walkable`, 'ok');
+    if (this.forms.settings) this.forms.settings.push(true);
+  }
+  clearNavMesh() { this.navBaked = null; this.navInfo = null; this.sceneView.updateNavMesh(); this.requestRender(); if (this.forms.settings) this.forms.settings.push(true); }
   afterVisibility() { this.pushHier(); this.sceneView.rebuildSelection(); this.pushState(); this.requestRender(); }
   // after an asset is reloaded, point the scene's references (e.g. Animator controllers) at the new object
   relinkAsset(guid) {
@@ -348,7 +364,7 @@ class EditorCore {
   pushHier() {
     const eng = this.engine; if (!eng) return;
     const sv = this.sceneView;
-    const node = (go) => ({ i: go.$sid, n: go.name, a: go.activeInHierarchy, s: go.activeSelf, p: !!go.$prefabGuid, h: !!(sv && sv.hidden.has(go.$sid)), u: !!(sv && sv.unpickable.has(go.$sid)), c: go.transform._children.filter(t => !t.gameObject.$editorOnly).map(t => node(t.gameObject)) });
+    const node = (go) => ({ i: go.$sid, n: go.name, a: go.activeInHierarchy, s: go.activeSelf, p: !!go.$prefabGuid, g: !!go.$generated, m: !go.$generated && go.transform._children.some(t => t.gameObject.$generated), h: !!(sv && sv.hidden.has(go.$sid)), u: !!(sv && sv.unpickable.has(go.$sid)), c: go.transform._children.filter(t => !t.gameObject.$editorOnly).map(t => node(t.gameObject)) });
     this.post({ t: 'hier', title: this.prefabMode ? this.prefabMode.name : (eng.sceneInfo.name || 'Untitled'), prefab: !!this.prefabMode, dirty: this.dirty, nodes: eng.roots.filter(g => !g.$editorOnly).map(node) });
   }
   pushHierSoon() { this.hierDirty = true; }
@@ -470,7 +486,12 @@ class EditorCore {
     return null;
   }
   // root objects of the selection (children of other selected objects are left out)
-  selRoots() { const sel = this.selection.filter(g => !g.$destroyed); return sel.filter(g => !sel.some(o => o !== g && g.transform.IsChildOf(o.transform))); }
+  selRoots() {
+    // parts of an imported model (its bones and meshes) come from the model file: they can't be deleted, duplicated or moved
+    const all = this.selection.filter(g => !g.$destroyed); const sel = all.filter(g => !g.$generated);
+    if (all.length && !sel.length) toast('This object is part of a model. Add objects to it, or select the model itself.');
+    return sel.filter(g => !sel.some(o => o !== g && g.transform.IsChildOf(o.transform)));
+  }
   duplicate() {
     const list = this.selRoots(); if (!list.length) return; this.recordUndo('Duplicate');
     const copies = [];
@@ -500,7 +521,8 @@ class EditorCore {
   reparent(sid, targetSid, zone, sids) {
     const list = (sids && sids.length ? sids : [sid]).map(i => this.engine.resolveRef(i)).filter(Boolean); if (!list.length) return;
     const target = targetSid ? this.engine.resolveRef(targetSid) : null;
-    const movers = list.filter(go => !list.some(o => o !== go && go.transform.IsChildOf(o.transform)));
+    const movers = list.filter(go => !go.$generated && !list.some(o => o !== go && go.transform.IsChildOf(o.transform)));
+    if (!movers.length) { toast('Parts of a model stay where the model file puts them.'); this.pushHier(); return; }
     if (target) {
       if (movers.some(go => target === go || target.transform.IsChildOf(go.transform))) return;
       this.recordUndo('Reparent');
@@ -535,9 +557,12 @@ class EditorCore {
   addComponentList() {
     const cats = {};
     for (const [n, Tp] of ComponentTypes) if (Tp.$menu) { const [cat, label] = Tp.$menu.split('/'); (cats[cat] ||= []).push({ label, value: n }); }
-    const scripts = Object.values(this.engine.scriptClasses).filter(C => C.$meta && C.$meta.mono).map(C => ({ label: nicify(C.name), value: 'script:' + C.name }));
+    const scripts = Object.values(this.engine.scriptClasses).filter(C => C.$meta && C.$meta.mono && !C.$builtin).map(C => ({ label: nicify(C.name), value: 'script:' + C.name }));
+    // no-code behaviours first: "No Code/Characters", "No Code/Combat" ...
+    const nc = {}; for (const C of Object.values(this.engine.scriptClasses)) if (C.$builtin && C.$category) (nc[C.$category] ||= []).push({ label: C.$displayName, value: 'script:' + C.name, desc: C.$desc });
     const order = ['Mesh', 'Physics', 'Physics 2D', 'Rendering', 'Effects', 'Audio', 'UI', 'Layout', 'Miscellaneous', 'Navigation'];
-    const out = order.filter(o => cats[o]).map(o => ({ name: o, items: cats[o] }));
+    const out = ['Characters', 'Combat', 'Gameplay', 'Logic', 'Game', 'UI', 'Audio'].filter(k => nc[k]).map(k => ({ name: 'No Code: ' + k, items: nc[k] }));
+    out.push(...order.filter(o => cats[o]).map(o => ({ name: o, items: cats[o] })));
     for (const [k, v] of Object.entries(cats)) if (!order.includes(k)) out.push({ name: k, items: v });
     out.push({ name: 'Scripts', items: scripts });
     return out;
@@ -615,8 +640,43 @@ class EditorCore {
   }
 
   /* ================================================================ drag & drop */
+  /* ---------------------------------------------------------------- Game Kit */
+  async kitCatalog() { if (!this.$kit) this.$kit = await (await fetch('/gamekit/kit.json', { cache: 'no-store' })).json(); return this.$kit; }
+  async kitList() { const k = await this.kitCatalog(); return k.items.map(i => ({ id: i.id, name: i.name, cat: i.cat, desc: i.desc })); }
+  // copies the Game Kit package into Assets/Game Kit the first time something from it is used
+  async kitImport() {
+    if (this.project.files.has('Assets/Game Kit/kit.json') && [...this.project.files.keys()].some(p => p.startsWith('Assets/Game Kit/Prefabs/'))) return;
+    this.post({ t: 'busy', msg: 'Importing Game Kit...' });
+    try {
+      const list = await (await fetch('/gamekit/files.json', { cache: 'no-store' })).json();
+      for (const rel of list) { const r = await fetch('/gamekit/' + rel.split('/').map(encodeURIComponent).join('/'), { cache: 'no-store' }); if (r.ok) await fs.writeBinary(`${this.project.dir}/${rel}`, await r.arrayBuffer()); }
+      await fs.writeBinary(`${this.project.dir}/Assets/Game Kit/kit.json`, await (await fetch('/gamekit/kit.json', { cache: 'no-store' })).arrayBuffer());
+      const S = this.project.settings; let changed = false; for (const t of ['Player', 'Enemy', 'Coin']) if (!S.tags.includes(t)) { S.tags.push(t); changed = true; }
+      if (!S.layers[8]) { S.layers[8] = 'Player'; changed = true; } if (!S.layers[9]) { S.layers[9] = 'Enemy'; changed = true; }
+      if (changed) { await this.project.saveSettings(); Object.assign(this.engine.settings, S); }
+      await this.project.scan(); await this.afterAssetsChanged();
+    } finally { this.post({ t: 'busy', msg: null }); }
+  }
+  async kitPlace(id, x, y, target) {
+    if (this.engine.playing) { toast('Exit Play mode first.'); return; }
+    const item = (await this.kitCatalog()).items.find(i => i.id === id); if (!item) return;
+    await this.kitImport();
+    const f = this.project.files.get(item.prefab); if (!f) { toast('Game Kit prefab missing: ' + item.prefab, 'err'); return; }
+    let point = null;
+    if (x !== undefined && y !== undefined && this.mode === 'scene') { const r = this.view.getBoundingClientRect(); point = this.sceneView.dropPoint(r.left + (+x || 0), r.top + (+y || 0)).point; }
+    const parent = target ? this.engine.resolveRef(target) : null;
+    const before = new Set(this.engine.roots);
+    await this.instantiateAsset(f, parent, point);
+    const go = this.selected; if (!go) return;
+    // UI needs an EventSystem; a player replaces the camera's position; only one Game Rules
+    if (go.GetComponentInChildren(T('Canvas')) && !this.engine.findObjectsOfType(T('EventSystem'), true, true).length) { const es = new GameObject('EventSystem'); es.AddComponent(T('EventSystem')); es.AddComponent(T('StandaloneInputModule')); }
+    if (item.cat === 'Characters' && /Player|Shooter/.test(item.name) && !/Enemy/.test(item.name)) toast('Player added. Press Play: joystick to move, drag to look.', 'ok');
+    void before; this.markDirty(); this.pushHier(); this.requestRender();
+    return go.$sid;
+  }
   async dropOnScene(a) {
     const p = a.payload || {}; const r = this.view.getBoundingClientRect(); const cx = r.left + (+a.x || 0), cy = r.top + (+a.y || 0);
+    if (p.kind === 'kit') return this.kitPlace(p.id, a.x, a.y);
     if (p.kind === 'go') return; // dragging a GameObject into the view does nothing (like Unity)
     const f = this.project.files.get(p.path); if (!f) return;
     if (this.mode !== 'scene') { if (f.type === 'Prefab' || f.type === 'Model') return this.instantiateAsset(f, null); return; }
@@ -632,6 +692,7 @@ class EditorCore {
   }
   async dropOnHierarchy(a) {
     const p = a.payload || {}; const target = a.target ? this.engine.resolveRef(a.target) : null;
+    if (p.kind === 'kit') return this.kitPlace(p.id, undefined, undefined, a.target && a.zone === 'in' ? a.target : null);
     if (p.kind === 'go') return this.reparent(p.sid, a.target, a.zone || 'in', p.sids);
     const f = this.project.files.get(p.path); if (!f) return;
     switch (f.type) {
@@ -677,7 +738,7 @@ class EditorCore {
     if (!skipConfirm && !(await this.confirmSave())) return;
     const text = await this.project.readText(path); let data;
     try { data = JSON.parse(text); } catch { toast('Could not read scene ' + path, 'err'); return; }
-    this.anim.reset(); this.sceneView.hidden.clear(); this.sceneView.unpickable.clear();
+    this.anim.reset(); this.sceneView.hidden.clear(); this.sceneView.unpickable.clear(); if (this.navBaked) this.clearNavMesh();
     this.engine.$loading = true;
     try { await this.engine.loadSceneData(data, { name: Assets.baseName(path), path }); } finally { this.engine.$loading = false; }
     this.dirty = false; this.undoStack = []; this.redoStack = [];
@@ -688,7 +749,7 @@ class EditorCore {
   newScene(skip) {
     const go = () => {
       const data = templates()[this.project.settings.is2D ? 1 : 0].make('x').files['Assets/Scenes/SampleScene.unity'];
-      this.anim.reset(); this.sceneView.hidden.clear(); this.sceneView.unpickable.clear();
+      this.anim.reset(); this.sceneView.hidden.clear(); this.sceneView.unpickable.clear(); if (this.navBaked) this.clearNavMesh();
       this.engine.buildSceneNow(JSON.parse(data), { name: 'Untitled', path: null }); this.dirty = !skip; this.undoStack = []; this.redoStack = []; this.select(null); this.refreshAll();
     };
     if (skip) return go(); return this.confirmSave().then(ok => ok && go());

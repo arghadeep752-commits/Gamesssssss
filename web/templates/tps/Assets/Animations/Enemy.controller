@@ -1,0 +1,146 @@
+{
+ "parameters": [
+  {
+   "name": "Speed",
+   "type": "Float",
+   "default": 0
+  },
+  {
+   "name": "Shoot",
+   "type": "Trigger"
+  },
+  {
+   "name": "Hit",
+   "type": "Trigger"
+  },
+  {
+   "name": "Die",
+   "type": "Trigger"
+  }
+ ],
+ "defaultState": "Locomotion",
+ "entryPos": [
+  40,
+  60
+ ],
+ "anyPos": [
+  40,
+  200
+ ],
+ "states": [
+  {
+   "name": "Locomotion",
+   "pos": [
+    260,
+    60
+   ],
+   "blendTree": {
+    "type": "1D",
+    "param": "Speed",
+    "motions": [
+     {
+      "clip": "Idle",
+      "threshold": 0
+     },
+     {
+      "clip": "Run",
+      "threshold": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "Shoot",
+   "pos": [
+    480,
+    40
+   ],
+   "clip": "Shoot",
+   "loop": false
+  },
+  {
+   "name": "Hit",
+   "pos": [
+    480,
+    140
+   ],
+   "clip": "HitReact",
+   "loop": false
+  },
+  {
+   "name": "Death",
+   "pos": [
+    480,
+    240
+   ],
+   "clip": "Death",
+   "loop": false
+  }
+ ],
+ "transitions": [
+  {
+   "from": "Locomotion",
+   "to": "Shoot",
+   "conditions": [
+    {
+     "param": "Shoot",
+     "mode": "If"
+    }
+   ],
+   "duration": 0.08,
+   "hasExitTime": false
+  },
+  {
+   "from": "Shoot",
+   "to": "Locomotion",
+   "conditions": [],
+   "duration": 0.15,
+   "hasExitTime": true,
+   "exitTime": 0.85
+  },
+  {
+   "from": "Locomotion",
+   "to": "Hit",
+   "conditions": [
+    {
+     "param": "Hit",
+     "mode": "If"
+    }
+   ],
+   "duration": 0.05,
+   "hasExitTime": false
+  },
+  {
+   "from": "Shoot",
+   "to": "Hit",
+   "conditions": [
+    {
+     "param": "Hit",
+     "mode": "If"
+    }
+   ],
+   "duration": 0.05,
+   "hasExitTime": false
+  },
+  {
+   "from": "Hit",
+   "to": "Locomotion",
+   "conditions": [],
+   "duration": 0.15,
+   "hasExitTime": true,
+   "exitTime": 0.8
+  },
+  {
+   "from": "Any",
+   "to": "Death",
+   "conditions": [
+    {
+     "param": "Die",
+     "mode": "If"
+    }
+   ],
+   "duration": 0.1,
+   "hasExitTime": false
+  }
+ ]
+}

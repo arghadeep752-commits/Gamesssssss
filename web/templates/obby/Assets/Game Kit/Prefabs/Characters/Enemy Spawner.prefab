@@ -1,0 +1,114 @@
+{
+ "root": {
+  "id": "g2",
+  "name": "Enemy Spawner",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     1,
+     1,
+     1
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.Spawner",
+    "enabled": true,
+    "fields": {
+     "prefab": {
+      "asset": "3545f4285a87d80487a1ae9957dce694"
+     },
+     "spawnPoints": [],
+     "interval": 3,
+     "maxAlive": 6,
+     "totalToSpawn": 0,
+     "startDelay": 2,
+     "minPlayerDistance": 8,
+     "waves": true,
+     "firstWave": 3,
+     "morePerWave": 2,
+     "timeBetweenWaves": 5,
+     "waveVariable": "Wave",
+     "waveSound": {
+      "asset": "27f46162ce271db8771517bc8db8b4b0"
+     },
+     "spawnEffect": {
+      "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+     }
+    }
+   }
+  ],
+  "children": [
+   {
+    "id": "g1",
+    "name": "Pad",
+    "active": true,
+    "tag": "Untagged",
+    "layer": 0,
+    "components": [
+     {
+      "type": "Transform",
+      "p": [
+       0,
+       0.05,
+       0
+      ],
+      "r": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       2,
+       0.05,
+       2
+      ],
+      "e": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "type": "MeshFilter",
+      "sharedMesh": {
+       "builtin": "Cylinder"
+      }
+     },
+     {
+      "type": "MeshRenderer",
+      "sharedMaterials": [
+       {
+        "asset": "239261d8478f1bc61ba45cc6adfc5527"
+       }
+      ],
+      "castShadows": "Off",
+      "receiveShadows": true
+     }
+    ],
+    "children": []
+   }
+  ]
+ }
+}

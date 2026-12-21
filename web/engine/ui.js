@@ -11,11 +11,31 @@ export function pointerOverUI() { return overUI > 0; }
 export class PointerEventData {
   constructor(e, go) { this.position = new Vector2(); this.delta = new Vector2(); this.pressPosition = new Vector2(); this.button = 0; this.pointerId = e ? e.pointerId : 0; this.clickCount = 1; this.pointerPress = go || null; this.pointerEnter = go || null; this.pointerDrag = null; this.dragging = false; this.useDragThreshold = true; this.used = false; }
   Use() { this.used = true; }
+  get pressEventCamera() { return null; } get enterEventCamera() { return null; } get scrollDelta() { return new Vector2(); } get eligibleForClick() { return true; }
   get pointerCurrentRaycast() { return { gameObject: this.pointerEnter }; }
   get pointerPressRaycast() { return { gameObject: this.pointerPress }; }
 }
 export const PointerEventData_InputButton = { Left: 0, Right: 1, Middle: 2 };
 export class BaseEventData {}
+
+/* ------------------------------------------------------------------ RectTransformUtility */
+// Screen points are in pixels from the bottom left (like Unity); canvas units are screen pixels / canvas scale.
+const rtScale = (rt) => { const c = rt && rt.canvas ? rt.canvas() : null; return c ? (c.scale || 1) : 1; };
+export const RectTransformUtility = {
+  ScreenPointToLocalPointInRectangle(rect, screenPoint, cam, localRef) {
+    const out = new Vector2(); let ok = false;
+    if (rect) { const r = rect.computeAbs(); const s = rtScale(rect); out.x = screenPoint.x / s - (r.pcx ?? r.px); out.y = screenPoint.y / s - (r.pcy ?? r.py); ok = true; }
+    if (localRef) localRef.v = out; return ok;
+  },
+  ScreenPointToWorldPointInRectangle(rect, screenPoint, cam, worldRef) { if (worldRef) worldRef.v = new Vector3(screenPoint.x, screenPoint.y, 0); return !!rect; },
+  RectangleContainsScreenPoint(rect, screenPoint, cam) {
+    if (!rect) return false; const r = rect.computeAbs(); const s = rtScale(rect); const x = screenPoint.x / s, y = screenPoint.y / s;
+    return x >= r.cx && x <= r.cx + r.w && y >= r.cy && y <= r.cy + r.h;
+  },
+  WorldToScreenPoint(cam, p) { const c = cam || (ctx.engine && ctx.engine.mainCamera); return c ? c.WorldToScreenPoint(p) : new Vector3(); },
+  PixelAdjustPoint(p) { return Vector2.$conv(p); },
+  FlipLayoutOnAxis() {}, FlipLayoutAxes() {},
+};
 
 /* ------------------------------------------------------------------ Canvas */
 export const RenderMode = { ScreenSpaceOverlay: 'ScreenSpaceOverlay', ScreenSpaceCamera: 'ScreenSpaceCamera', WorldSpace: 'WorldSpace' };
@@ -201,7 +221,7 @@ export class Graphic extends Behaviour {
   get rt() { return this.gameObject.GetComponent(RectTransform); }
   get el() { const r = this.rt; return r ? r.el : null; }
   get rectTransform() { return this.rt; }
-  get color() { return this._color.clone(); } set color(c) { this._color = c.clone(); this.dirty = true; }
+  get color() { return this._color.clone(); } set color(c) { this._color = Color.$conv(c); this.dirty = true; }
   get raycastTarget() { return this._raycast; } set raycastTarget(v) { this._raycast = !!v; this.dirty = true; }
   get canvas() { return this.rt ? this.rt.canvas() : null; }
   interactableChain() { for (let t = this.transform; t; t = t._parent) { const g = t.gameObject.GetComponent(CanvasGroup); if (g && (!g.interactable || !g.blocksRaycasts)) return false; } return true; }
@@ -223,34 +243,60 @@ export class Image extends MaskableGraphic {
   get sprite() { return this._sprite; } set sprite(s) { this._sprite = s && s.sprite ? s.sprite : s; this.dirty = true; }
   get overrideSprite() { return this._sprite; } set overrideSprite(s) { this.sprite = s; }
   get fillAmount() { return this._fill; } set fillAmount(v) { this._fill = Mathf.Clamp01(v); this.dirty = true; }
+  // saved as imageType: 'type' is the component's own key in scene files
+  get imageType() { return this.type; } set imageType(v) { this.type = v; this.dirty = true; }
   get mainTexture() { return this._sprite ? this._sprite.texture : null; }
+  // the picture is drawn on its own layer under the children, so its alpha, mask and fill never fade or cut
+  // the child objects (in Unity a parent Image's color doesn't change its children; a CanvasGroup does)
+  paintEl() {
+    const el = this.el; if (!el) return null; let p = el.$paint;
+    if (!p) { p = el.$paint = document.createElement('div'); p.className = 'uni-paint'; Object.assign(p.style, { position: 'absolute', left: '0', top: '0', right: '0', bottom: '0', pointerEvents: 'none' }); }
+    if (el.firstChild !== p) el.insertBefore(p, el.firstChild);
+    return p;
+  }
+  onDetach() { const el = this.el; if (el && el.$paint) { el.$paint.remove(); el.$paint = null; } }
   uiUpdate() {
     const el = this.el; if (!el) return; this.bind();
     const c = this.effectiveColor(); const src = this._sprite && this._sprite.texture && this._sprite.texture.tex && this._sprite.texture.tex.image ? this._sprite.texture.tex.image.src || (this._sprite.texture.tex.image.toDataURL ? this._sprite.texture.tex.image.toDataURL() : '') : '';
-    const key = [c.toCss(), src, this.type, this.fillMethod, this._fill.toFixed(3), this.fillOrigin, this.preserveAspect, this._raycast, this._enabled].join('|');
+    const key = [c.toCss(), src, this.type, this.fillMethod, this._fill.toFixed(3), this.fillOrigin, this.fillClockwise, this.preserveAspect, this._raycast, this._enabled].join('|');
     if (key === this.cache) return; this.cache = key;
-    const st = el.style; this.applyCommon(el);
-    if (!this._enabled) { st.background = 'none'; st.webkitMaskImage = st.maskImage = ''; return; }
+    this.applyCommon(el); const st = this.paintEl().style;
+    st.webkitMaskImage = st.maskImage = ''; st.clipPath = ''; st.webkitMaskComposite = st.maskComposite = '';
+    if (!this._enabled) { st.background = 'none'; return; }
+    const size = this.preserveAspect ? 'contain' : '100% 100%';
+    const masks = [], sizes = [];
     if (src) {
-      const size = this.preserveAspect ? 'contain' : '100% 100%';
       const white = c.r > 0.99 && c.g > 0.99 && c.b > 0.99;
       st.backgroundImage = `url("${src}")`; st.backgroundSize = size; st.backgroundRepeat = 'no-repeat'; st.backgroundPosition = 'center';
-      if (white) { st.backgroundColor = 'transparent'; st.backgroundBlendMode = ''; st.webkitMaskImage = st.maskImage = ''; }
-      else { st.backgroundColor = `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)})`; st.backgroundBlendMode = 'multiply'; st.webkitMaskImage = st.maskImage = `url("${src}")`; st.webkitMaskSize = st.maskSize = size; st.webkitMaskRepeat = st.maskRepeat = 'no-repeat'; st.webkitMaskPosition = st.maskPosition = 'center'; }
+      // a tinted sprite: the color multiplied with the picture, cut to the picture's shape
+      if (white) { st.backgroundColor = 'transparent'; st.backgroundBlendMode = ''; }
+      else { st.backgroundColor = `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)})`; st.backgroundBlendMode = 'multiply'; masks.push(`url("${src}")`); sizes.push(size); }
       st.opacity = String(c.a);
-    } else { st.backgroundImage = 'none'; st.backgroundColor = c.toCss(); st.opacity = ''; st.webkitMaskImage = st.maskImage = ''; }
-    // filled images
+    } else { st.backgroundImage = 'none'; st.backgroundColor = c.toCss(); st.opacity = ''; }
+    // Filled images (Image.Type.Filled): Horizontal and Vertical cut the rectangle, Radial360 masks a pie
     if (this.type === 'Filled' && this._fill < 1) {
       const f = this._fill * 100;
       if (this.fillMethod === 'Horizontal') st.clipPath = this.fillOrigin === 1 ? `inset(0 0 0 ${100 - f}%)` : `inset(0 ${100 - f}% 0 0)`;
       else if (this.fillMethod === 'Vertical') st.clipPath = this.fillOrigin === 1 ? `inset(0 0 ${100 - f}% 0)` : `inset(${100 - f}% 0 0 0)`;
-      else { st.clipPath = ''; const deg = this._fill * 360; const m = `conic-gradient(from ${this.fillOrigin * 90}deg, #000 ${this.fillClockwise ? deg : 0}deg, transparent ${this.fillClockwise ? deg : 0}deg)`; if (!src) { st.webkitMaskImage = st.maskImage = m; st.webkitMaskSize = st.maskSize = '100% 100%'; } }
-    } else st.clipPath = '';
+      else {
+        const from = [180, 90, 0, 270][this.fillOrigin & 3]; const deg = this._fill * 360; // Origin360: Bottom, Right, Top, Left
+        masks.push(this.fillClockwise ? `conic-gradient(from ${from}deg, #000 ${deg}deg, transparent ${deg}deg)` : `conic-gradient(from ${from}deg, transparent ${360 - deg}deg, #000 ${360 - deg}deg)`); sizes.push('100% 100%');
+      }
+    }
+    if (masks.length) {
+      st.webkitMaskImage = st.maskImage = masks.join(', '); st.webkitMaskSize = st.maskSize = sizes.join(', ');
+      st.webkitMaskRepeat = st.maskRepeat = 'no-repeat'; st.webkitMaskPosition = st.maskPosition = 'center';
+      if (masks.length > 1) { st.webkitMaskComposite = 'source-in'; st.maskComposite = 'intersect'; }
+    }
   }
   SetNativeSize() { const t = this._sprite && this._sprite.texture; if (t && this.rt) this.rt.sizeDelta = new Vector2(t.width, t.height); }
 }
-Image.schema = [{ n: 'sprite', t: 'Sprite', label: 'Source Image' }, { n: 'color', t: 'Color', label: 'Color' }, { n: 'raycastTarget', t: 'bool', label: 'Raycast Target' }, { n: 'type', t: 'enum', o: ['Simple', 'Sliced', 'Tiled', 'Filled'], label: 'Image Type' }, { n: 'fillMethod', t: 'enum', o: ['Horizontal', 'Vertical', 'Radial360'], label: 'Fill Method', show: c => c.type === 'Filled' }, { n: 'fillOrigin', t: 'int', label: 'Fill Origin', show: c => c.type === 'Filled' }, { n: 'fillAmount', t: 'float', range: [0, 1], label: 'Fill Amount', show: c => c.type === 'Filled' }, { n: 'preserveAspect', t: 'bool', label: 'Preserve Aspect' }];
+Image.schema = [{ n: 'sprite', t: 'Sprite', label: 'Source Image' }, { n: 'color', t: 'Color', label: 'Color' }, { n: 'raycastTarget', t: 'bool', label: 'Raycast Target' }, { n: 'imageType', t: 'enum', o: ['Simple', 'Sliced', 'Tiled', 'Filled'], label: 'Image Type' }, { n: 'fillMethod', t: 'enum', o: ['Horizontal', 'Vertical', 'Radial360'], label: 'Fill Method', show: c => c.type === 'Filled' }, { n: 'fillOrigin', t: 'int', label: 'Fill Origin', show: c => c.type === 'Filled' }, { n: 'fillAmount', t: 'float', range: [0, 1], label: 'Fill Amount', show: c => c.type === 'Filled' }, { n: 'fillClockwise', t: 'bool', label: 'Clockwise', show: c => c.type === 'Filled' && c.fillMethod === 'Radial360' }, { n: 'preserveAspect', t: 'bool', label: 'Preserve Aspect' }];
 registerComponent(Image, { name: 'Image', menu: 'UI/Image', single: true });
+// Image.Type.Filled, Image.FillMethod.Radial360, Image.Origin360.Top ... as in UnityEngine.UI
+Image.Type = ImageType; Image.FillMethod = FillMethod;
+Image.OriginHorizontal = { Left: 0, Right: 1 }; Image.OriginVertical = { Bottom: 0, Top: 1 };
+Image.Origin90 = { BottomLeft: 0, TopLeft: 1, TopRight: 2, BottomRight: 3 }; Image.Origin180 = { Bottom: 0, Left: 1, Top: 2, Right: 3 }; Image.Origin360 = { Bottom: 0, Right: 1, Top: 2, Left: 3 };
 export class RawImage extends Image { get texture() { return this._sprite ? this._sprite.texture : null; } set texture(t) { this.sprite = t && t.sprite ? t.sprite : t; } }
 RawImage.schema = Image.schema;
 registerComponent(RawImage, { name: 'RawImage', menu: 'UI/Raw Image', single: true });
@@ -410,7 +456,7 @@ registerComponent(TMP_InputField, { name: 'TMP_InputField', menu: 'UI/Input Fiel
 export class CanvasGroup extends Behaviour {
   constructor() { super(); this._alpha = 1; this.interactable = true; this.blocksRaycasts = true; this.ignoreParentGroups = false; }
   get alpha() { return this._alpha; } set alpha(v) { this._alpha = Mathf.Clamp01(v); }
-  uiUpdate() { const rt = this.gameObject.GetComponent(RectTransform); if (rt && rt.el) { rt.el.style.opacity = String(this._alpha); } for (const g of this.gameObject.GetComponentsInChildren(Graphic, true)) g.cache = ''; }
+  uiUpdate() { if (this.$lastAlpha === this._alpha) return; this.$lastAlpha = this._alpha; for (const g of this.gameObject.GetComponentsInChildren(Graphic, true)) g.cache = ''; }
 }
 CanvasGroup.schema = [{ n: 'alpha', t: 'float', range: [0, 1], label: 'Alpha' }, { n: 'interactable', t: 'bool', label: 'Interactable' }, { n: 'blocksRaycasts', t: 'bool', label: 'Blocks Raycasts' }];
 registerComponent(CanvasGroup, { name: 'CanvasGroup', menu: 'Layout/Canvas Group', single: true });

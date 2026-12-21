@@ -1,0 +1,104 @@
+{
+ "root": {
+  "id": "g1",
+  "name": "Jump Pad",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0.06,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     1.6,
+     0.12,
+     1.6
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "MeshFilter",
+    "sharedMesh": {
+     "builtin": "Cylinder"
+    }
+   },
+   {
+    "type": "MeshRenderer",
+    "sharedMaterials": [
+     {
+      "asset": "8780931bf074c5828bdefd1f5d6a2237"
+     }
+    ],
+    "castShadows": "On",
+    "receiveShadows": true
+   },
+   {
+    "type": "BoxCollider",
+    "isTrigger": true,
+    "material": null,
+    "center": [
+     0,
+     1.5,
+     0
+    ],
+    "size": [
+     1,
+     4,
+     1
+    ]
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.TriggerZone",
+    "enabled": true,
+    "fields": {
+     "triggeredBy": "Player",
+     "action": "JumpPad",
+     "target": null,
+     "scene": "",
+     "message": "",
+     "launchSpeed": 17,
+     "once": false,
+     "sound": {
+      "asset": "27f46162ce271db8771517bc8db8b4b0"
+     },
+     "activeColor": [
+      1,
+      1,
+      1,
+      1
+     ]
+    }
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.SpinAndFloat",
+    "enabled": true,
+    "fields": {
+     "spin": [
+      0,
+      60,
+      0
+     ],
+     "floatHeight": 0,
+     "floatSpeed": 2
+    }
+   }
+  ],
+  "children": []
+ }
+}

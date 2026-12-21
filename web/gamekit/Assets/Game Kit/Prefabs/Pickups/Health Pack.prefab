@@ -1,0 +1,86 @@
+{
+ "root": {
+  "id": "g1",
+  "name": "Health Pack",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0.9,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     0.5,
+     0.5,
+     0.5
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "MeshFilter",
+    "sharedMesh": {
+     "builtin": "Cube"
+    }
+   },
+   {
+    "type": "MeshRenderer",
+    "sharedMaterials": [
+     {
+      "asset": "d0f07bbed605add60c5fd5f5e7a88d30"
+     }
+    ],
+    "castShadows": "On",
+    "receiveShadows": true
+   },
+   {
+    "type": "SphereCollider",
+    "isTrigger": true,
+    "material": null,
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "radius": 0.9
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.Collectible",
+    "enabled": true,
+    "fields": {
+     "collectedBy": "Player",
+     "variable": "",
+     "amount": 0,
+     "heal": 35,
+     "ammo": 0,
+     "message": "+35 Health",
+     "sound": {
+      "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+     },
+     "effect": {
+      "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+     },
+     "spin": true,
+     "bob": true,
+     "magnetRange": 0,
+     "respawnAfter": 0
+    }
+   }
+  ],
+  "children": []
+ }
+}

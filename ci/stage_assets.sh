@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 test -f web/engine/lib/three/three.module.js || { echo "web/engine/lib missing - run ci/fetch_libs.sh web/engine/lib"; exit 1; }
 rm -f gravity-app/assets/web.zip
-(cd web && zip -qr -9 ../gravity-app/assets/web.zip engine core player -x '*.DS_Store')
+(cd web && zip -qr -9 ../gravity-app/assets/web.zip engine core player templates gamekit -x '*.DS_Store')
 ls -la gravity-app/assets/web.zip
 A=gravity-app/android_overlay/assets; rm -rf "$A"; mkdir -p "$A"
 cp "$1" "$A/player_template.apk"

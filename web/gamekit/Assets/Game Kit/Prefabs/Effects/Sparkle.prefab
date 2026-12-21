@@ -1,0 +1,81 @@
+{
+ "root": {
+  "id": "g1",
+  "name": "Sparkle",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     1,
+     1,
+     1
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "ParticleSystem",
+    "enabled": true,
+    "duration": 0.1,
+    "looping": false,
+    "startLifetime": 0.5,
+    "startSpeed": 3,
+    "startSize": 0.18,
+    "startColor": [
+     1,
+     0.95,
+     0.5,
+     1
+    ],
+    "gravityModifier": 0,
+    "simulationSpace": "World",
+    "playOnAwake": true,
+    "maxParticles": 60,
+    "rateOverTime": 0,
+    "burstCount": 16,
+    "shape": "Sphere",
+    "shapeAngle": 25,
+    "shapeRadius": 0.2,
+    "colorOverLifetime": true,
+    "endColor": [
+     1,
+     0.8,
+     0.2,
+     0
+    ],
+    "sizeOverLifetime": 0.3,
+    "texture": {
+     "asset": "b2a9f2fe7cd960abd714274dad8437b7"
+    },
+    "blending": "Additive"
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.DestroyAfter",
+    "enabled": true,
+    "fields": {
+     "seconds": 1.5,
+     "effect": null
+    }
+   }
+  ],
+  "children": []
+ }
+}

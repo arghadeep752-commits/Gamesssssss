@@ -6,13 +6,15 @@ import { List } from '../engine/bcl.js';
 import { nicify } from '../engine/csharp.js';
 import * as Assets from '../engine/assets.js';
 import { pickList, prompt, toast, debounce, host } from './host.js';
+import { nocodeValue, rulesEditor } from './nocodeedit.js';
 
 const ASSET_REF = { AnimationClip: 'AnimationClip', Material: 'Material', AudioClip: 'AudioClip', Texture2D: 'Texture2D', Texture: 'Texture2D', Sprite: 'Texture2D', Mesh: 'Model', Font: 'Font', TextAsset: 'TextAsset', AnimatorController: 'AnimatorController', RuntimeAnimatorController: 'AnimatorController', PhysicMaterial: 'PhysicMaterial', PhysicsMaterial: 'PhysicMaterial' };
 const PRIMS = new Set(['float', 'double', 'int', 'long', 'short', 'byte', 'uint', 'bool', 'string', 'char']);
 const typeLabel = (T) => T.$typeName ? nicify(T.$typeName).replace('2 D', '2D').replace('Text Mesh Pro U G U I', 'TextMeshPro - Text (UI)').replace('T M P_ Input Field', 'TextMeshPro - Input Field') : T.name + ' (Script)';
-export function compTitle(c) { const T = c.constructor; if (T.$typeName === 'MissingScript') return (c.data && c.data.script ? nicify(c.data.script) : 'Missing') + ' (Script)'; if (c instanceof MonoBehaviour) return nicify(T.name) + ' (Script)'; return typeLabel(T); }
+export function compTitle(c) { const T = c.constructor; if (T.$typeName === 'MissingScript') return (c.data && c.data.script ? nicify(c.data.script) : 'Missing') + ' (Script)'; if (T.$builtin) return T.$displayName; if (c instanceof MonoBehaviour) return nicify(T.name) + ' (Script)'; return typeLabel(T); }
 export function compIcon(c) {
   const n = c.constructor.$typeName || '';
+  if (c.constructor.$builtin) return 'nocode';
   if (c instanceof MonoBehaviour || n === 'MissingScript') return 'script'; if (n === 'Transform') return 'transform'; if (n === 'RectTransform') return 'rect'; if (n === 'Camera') return 'camera'; if (n === 'Light') return 'light';
   if (/Audio/.test(n)) return 'audio'; if (/Rigidbody|Character/.test(n)) return 'rigidbody'; if (/Collider/.test(n)) return 'collider'; if (/MeshRenderer|SkinnedMesh/.test(n)) return 'meshrenderer'; if (n === 'MeshFilter') return 'meshfilter'; if (n === 'SpriteRenderer') return 'sprite';
   if (n === 'ParticleSystem') return 'particles'; if (/Anim/.test(n)) return 'anim'; if (/Line|Trail/.test(n)) return 'line'; if (/NavMesh/.test(n)) return 'nav';
@@ -52,6 +54,7 @@ export class Form {
     const key = o.key || label;
     const commit = (v, noUndo) => { if (!noUndo) this.undo(label); set(v); };
     if (!type) return { k: 'note', l: label + ': ?' };
+    const nc = nocodeValue(this, this.core, label, type, get, set, o); if (nc) return nc;
     const elemT = type.endsWith('[]') ? type.slice(0, -2) : (/^List<(.*)>$/.exec(type) || [])[1];
     if (elemT) return this.list(label, type, elemT, get, set, o);
     if (o.enumValues && type !== 'enum' && !PRIMS.has(type)) type = 'enum';
@@ -319,6 +322,11 @@ function componentBody(core, f, go, c) {
     animTint(core, go, f.vec('Scale', 3, () => c.localScale, v => { c.localScale = v; }), 'Transform', 'localScale')];
   if (tn === 'MissingScript') return [f.note(`The associated script can not be loaded. Please fix any compile errors and assign a valid script. (${c.data && c.data.script})`, true)];
   if (tn === 'RectTransform') return rectTransformBody(core, f, go, c);
+  if (T.$builtin) {
+    out.push({ k: 'note', l: T.$desc });
+    for (const s of T.$meta.fields) { if (s.type === 'NoCodeRules') { out.push(...rulesEditor(f, core, c)); continue; } if (s.hidden) continue; out.push(f.value(s.label, s.type, () => c[s.name], (v) => { c[s.name] = v; }, { ...s, key: s.name })); }
+    return out;
+  }
   if (c instanceof MonoBehaviour) {
     const file = core.project.ofType('MonoScript').find(x => x.path.endsWith('/' + T.name + '.cs'));
     out.push({ k: 'obj', id: f.reg('script', { click: () => file && core.openScript(file.path) }), l: 'Script', v: T.name, icon: 'script', none: false, type: 'MonoScript', locked: true });
@@ -462,7 +470,7 @@ function materialBlock(core, f, m, expanded) {
 }
 
 /* ================================================================== settings windows */
-const SETTINGS_PAGES = ['Audio', 'Editor', 'Input Manager', 'Physics', 'Player', 'Quality', 'Tags and Layers', 'Time'];
+const SETTINGS_PAGES = ['Audio', 'Editor', 'Input Manager', 'Navigation', 'Physics', 'Player', 'Quality', 'Tags and Layers', 'Time', 'Variables'];
 export function settingsForm(core) {
   const save = debounce(() => { core.project.saveSettings(); Object.assign(core.engine.settings, core.project.settings); core.savePrefs(); core.applyViewPrefs(); core.pushState(); }, 150);
   const form = new Form(core, 'settings', (f) => buildSettings(core, f), { undo: false, changed: save });
@@ -513,6 +521,28 @@ function buildSettings(core, f) {
         k: 'matrix', id: f.reg('lcm', { set: ([a, b, on]) => { const st = new Set(S.layerCollisionIgnore); if (on) st.delete(key(+a, +b)); else st.add(key(+a, +b)); S.layerCollisionIgnore = [...st]; } }),
         labels: named.map(x => x.l), idx: named.map(x => x.i), v: named.map(a => named.map(b => !ign.has(key(a.i, b.i)))),
       }, f.note('Unticked pairs of layers never collide (Physics.IgnoreLayerCollision).'));
+      break;
+    }
+    case 'Variables': {
+      // game variables for no-code games: Score, Coins ... shown with {Name} in texts, used by Visual Events
+      S.variables ||= [];
+      items.push(f.note('Game variables keep numbers for the whole game: score, coins, keys, kills ... Show one in a UI text with {Name}. Score, Coins and Keys always exist. "Save" keeps the value after the game is closed (high scores, unlocked levels).'));
+      S.variables.forEach((v, i) => f.scope('v' + i, () => {
+        items.push(f.header(v.name || 'Variable'), f.value('Name', 'string', () => v.name, (x) => { v.name = String(x).replace(/[{}]/g, '').trim() || v.name; }, { key: 'n' }), f.value('Start Value', 'float', () => +v.value || 0, (x) => { v.value = x; }, { key: 'v' }), f.value('Save', 'bool', () => !!v.save, (x) => { v.save = x; }, { key: 's' }), f.buttons([{ l: 'Remove', click: () => S.variables.splice(i, 1) }]));
+      }));
+      items.push(f.buttons([{ l: '+ Add Variable', primary: true, click: () => { let n = 1; while (S.variables.some(v => v.name === 'Var' + n)) n++; S.variables.push({ name: 'Var' + n, value: 0, save: false }); } }]));
+      break;
+    }
+    case 'Navigation': {
+      S.navigation ||= { agentRadius: 0.5, agentHeight: 2, maxSlope: 45, stepHeight: 0.4, cellSize: 0 };
+      const N = S.navigation; const g = core.navInfo;
+      items.push(f.header('Agent Type: Humanoid'), num('Agent Radius', 'agentRadius', N, { min: 0.05 }), num('Agent Height', 'agentHeight', N, { min: 0.1 }), num('Max Slope', 'maxSlope', N, { range: [0, 60] }), num('Step Height', 'stepHeight', N, { min: 0 }),
+        f.header('Advanced'), num('Voxel Size (0 = automatic)', 'cellSize', N, { min: 0 }),
+        f.header('Bake'),
+        f.note('The NavMesh is made from the colliders of objects that stay still (no Rigidbody, CharacterController or NavMeshAgent). Play mode and builds bake it automatically when the scene loads; Bake shows it in the Scene view.'),
+        f.buttons([{ l: 'Bake', click: () => core.bakeNavMesh() }, { l: 'Clear', click: () => core.clearNavMesh() }]),
+        f.value('Show NavMesh', 'bool', () => !!core.prefs.showNavMesh, (v) => { core.prefs.showNavMesh = v; core.sceneView && core.sceneView.updateNavMesh(); }, { key: 'showNav' }));
+      if (g) items.push(f.note(`Baked: ${g.area} m² walkable, ${g.cells} cells of ${g.cs.toFixed(2)} m, ${g.ms} ms.`));
       break;
     }
     case 'Time': S.fixedTimestep ??= 0.02; S.maxDeltaTime ??= 0.3333333; S.timeScale ??= 1;

@@ -1,0 +1,86 @@
+{
+ "root": {
+  "id": "g1",
+  "name": "Ammo Box",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 0,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0.9,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     0.6,
+     0.4,
+     0.4
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "MeshFilter",
+    "sharedMesh": {
+     "builtin": "Cube"
+    }
+   },
+   {
+    "type": "MeshRenderer",
+    "sharedMaterials": [
+     {
+      "asset": "ac739cd9e30fac54523b3c5a4decbaaf"
+     }
+    ],
+    "castShadows": "On",
+    "receiveShadows": true
+   },
+   {
+    "type": "SphereCollider",
+    "isTrigger": true,
+    "material": null,
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "radius": 0.9
+   },
+   {
+    "type": "Script",
+    "script": "Gravity.Collectible",
+    "enabled": true,
+    "fields": {
+     "collectedBy": "Player",
+     "variable": "",
+     "amount": 0,
+     "heal": 0,
+     "ammo": 45,
+     "message": "+45 Ammo",
+     "sound": {
+      "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+     },
+     "effect": {
+      "asset": "aa16f5813e1f89073c7fee354eb5ec98"
+     },
+     "spin": true,
+     "bob": true,
+     "magnetRange": 0,
+     "respawnAfter": 0
+    }
+   }
+  ],
+  "children": []
+ }
+}

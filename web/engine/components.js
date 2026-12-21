@@ -1,6 +1,6 @@
 // Built-in Unity components: rendering, camera, light, audio, sprites, particles, animation, navigation.
 import * as THREE from './lib/three/three.module.js';
-import { ctx, Component, Behaviour, registerComponent, Time, Debug, Screen, ComponentTypes } from './core.js';
+import { ctx, Component, Behaviour, registerComponent, Time, Debug, Screen, ComponentTypes, findHumanBone } from './core.js';
 import { Vector3, Vector2, Quaternion, Color, Rect, Bounds, Ray, Mathf, Random } from './math.js';
 import { Material, defaultMaterial, defaultSpriteMaterial, builtinMesh, Mesh, ModelAsset, Sprite, Texture2D } from './assets.js';
 import { List } from './bcl.js';
@@ -43,7 +43,7 @@ export class MeshRenderer extends Renderer {
   onAttach() { this.rebuild(); }
   onDetach() { this.clear(); }
   onLoaded() { this.applyShadows(); }
-  clear() { if (this.holder && this.holder.parent) this.holder.parent.remove(this.holder); this.holder = null; this.meshes = []; this.modelRoot = null; }
+  clear() { if (this.modelRoot && this.gameObject && this.gameObject.$engine) this.gameObject.$engine.clearModelNodes(this.gameObject); if (this.holder && this.holder.parent) this.holder.parent.remove(this.holder); this.holder = null; this.meshes = []; this.modelRoot = null; }
   rebuild() {
     if (!this.gameObject) return;
     this.clear();
@@ -61,6 +61,7 @@ export class MeshRenderer extends Renderer {
     }
     for (const m of this.meshes) m.userData.go = this.gameObject;
     this.gameObject.obj3d.add(holder);
+    if (this.modelRoot && !this.gameObject.$generated) this.gameObject.$engine.buildModelNodes(this.gameObject, this.modelRoot);
     this.applyMaterials(); this.applyShadows(); this.applyVisible();
     for (const c of this.gameObject.components) c.onRendererRebuilt && c.onRendererRebuilt(this);
   }
@@ -107,7 +108,7 @@ export class Camera extends Behaviour {
   get three() { return this._ortho ? this.orthoCam : this.persp; }
   onAttach() { this.gameObject.obj3d.add(this.persp); this.gameObject.obj3d.add(this.orthoCam); this.applyProj(); }
   onDetach() { this.persp.removeFromParent(); this.orthoCam.removeFromParent(); }
-  get backgroundColor() { return this._bg.clone(); } set backgroundColor(c) { this._bg = c.clone(); }
+  get backgroundColor() { return this._bg.clone(); } set backgroundColor(c) { this._bg = Color.$conv(c); }
   get orthographic() { return this._ortho; } set orthographic(v) { this._ortho = !!v; this.applyProj(); }
   get projection() { return this._ortho ? 'Orthographic' : 'Perspective'; } set projection(v) { this.orthographic = v === 'Orthographic'; }
   get fieldOfView() { return this._fov; } set fieldOfView(v) { this._fov = Mathf.Clamp(v, 0.00001, 179); this.applyProj(); }
@@ -173,7 +174,7 @@ export class Light extends Behaviour {
   constructor() { super(); this._type = 'Point'; this._color = new Color(1, 0.957, 0.839, 1); this._intensity = 1; this._range = 10; this._spot = 30; this._shadows = 'None'; this.light = null; this.shadowStrength = 1; this.bounceIntensity = 1; this.cullingMask = -1; }
   get type() { return this._type; } set type(v) { this._type = v; this.rebuild(); }
   get lightType() { return this._type; } set lightType(v) { this.type = v; }
-  get color() { return this._color.clone(); } set color(c) { this._color = c.clone(); this.apply(); }
+  get color() { return this._color.clone(); } set color(c) { this._color = Color.$conv(c); this.apply(); }
   get intensity() { return this._intensity; } set intensity(v) { this._intensity = v; this.apply(); }
   get range() { return this._range; } set range(v) { this._range = v; this.apply(); }
   get spotAngle() { return this._spot; } set spotAngle(v) { this._spot = v; this.apply(); }
@@ -309,7 +310,7 @@ export const SpriteDrawMode = { Simple: 0, Sliced: 1, Tiled: 2 };
 export class SpriteRenderer extends Renderer {
   constructor() { super(); this._sprite = null; this._color = Color.white; this._flipX = false; this._flipY = false; this._order = 0; this.mesh = null; this.mat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.01, side: THREE.DoubleSide, depthWrite: false }); this.sortingLayerName = 'Default'; this._size = new Vector2(1, 1); }
   get sprite() { return this._sprite; } set sprite(s) { this._sprite = s && s.sprite ? s.sprite : s; this.rebuild(); }
-  get color() { return this._color.clone(); } set color(c) { this._color = c.clone(); this.applyColor(); }
+  get color() { return this._color.clone(); } set color(c) { this._color = Color.$conv(c); this.applyColor(); }
   get flipX() { return this._flipX; } set flipX(v) { this._flipX = !!v; this.applyFlip(); }
   get flipY() { return this._flipY; } set flipY(v) { this._flipY = !!v; this.applyFlip(); }
   get sortingOrder() { return this._order; } set sortingOrder(v) { this._order = v | 0; if (this.mesh) this.mesh.renderOrder = 1000 + this._order; }
@@ -341,7 +342,7 @@ registerComponent(SpriteRenderer, { name: 'SpriteRenderer', menu: 'Rendering/Spr
 export class LineRenderer extends Renderer {
   constructor() { super(); this._positions = [new Vector3(0, 0, 0), new Vector3(0, 0, 1)]; this.startWidth = 0.1; this.endWidth = 0.1; this._sc = Color.white; this._ec = Color.white; this.useWorldSpace = true; this.loop = false; this.mesh = null; this.mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true }); this.material = null; }
   get positionCount() { return this._positions.length; } set positionCount(n) { while (this._positions.length < n) this._positions.push(new Vector3()); this._positions.length = n; this.dirty = true; }
-  get startColor() { return this._sc.clone(); } set startColor(c) { this._sc = c.clone(); this.dirty = true; } get endColor() { return this._ec.clone(); } set endColor(c) { this._ec = c.clone(); this.dirty = true; }
+  get startColor() { return this._sc.clone(); } set startColor(c) { this._sc = Color.$conv(c); this.dirty = true; } get endColor() { return this._ec.clone(); } set endColor(c) { this._ec = Color.$conv(c); this.dirty = true; }
   get widthMultiplier() { return this.startWidth; } set widthMultiplier(v) { this.startWidth = this.endWidth = v; }
   get positions() { return this._positions.map(p => p.clone()); } set positions(a) { this._positions = (a || []).map(Vector3.$conv); this.dirty = true; }
   SetPosition(i, p) { this._positions[i] = Vector3.$conv(p); this.dirty = true; } GetPosition(i) { return this._positions[i].clone(); }
@@ -398,8 +399,8 @@ export class ParticleSystem extends Component {
       set: (t, k, v) => { const map = { loop: 'looping' }; const key = map[k] || k; if (key === 'startColor') self.startColor = v && v.color ? v.color : v; else self[key] = typeof v === 'object' && v && 'constant' in v ? v.constant : v; return true; } });
     this.emission = new Proxy({}, { get: (t, k) => k === 'rateOverTime' ? self.rateOverTime : k === 'enabled' ? self.emitEnabled !== false : undefined, set: (t, k, v) => { if (k === 'rateOverTime') self.rateOverTime = typeof v === 'object' && v ? v.constant : v; if (k === 'enabled') self.emitEnabled = v; return true; } });
   }
-  get startColor() { return this._startColor.clone(); } set startColor(c) { this._startColor = c.clone(); }
-  get endColor() { return this._endColor.clone(); } set endColor(c) { this._endColor = c.clone(); }
+  get startColor() { return this._startColor.clone(); } set startColor(c) { this._startColor = c && c.color ? Color.$conv(c.color) : Color.$conv(c); }
+  get endColor() { return this._endColor.clone(); } set endColor(c) { this._endColor = Color.$conv(c); }
   get isPlaying() { return this._playing && !this._paused; } get isStopped() { return !this._playing && !this.parts.length; } get isPaused() { return this._paused; } get isEmitting() { return this._playing; }
   get particleCount() { return this.parts.length; }
   onAttach() {
@@ -490,7 +491,7 @@ class AnimBase extends Behaviour {
   renderer() { return this.gameObject.GetComponent(MeshRenderer) || this.gameObject.GetComponentInChildren(MeshRenderer, true); }
   model() { const r = this.renderer(); const mf = r && r.gameObject.GetComponent(MeshFilter); return mf && mf.sharedMesh && mf.sharedMesh.model; }
   setup() {
-    const r = this.renderer(); this.mixer = null; this.actions.clear(); this.current = null;
+    const r = this.renderer(); this.mixer = null; this.actions.clear(); this.current = null; if (this.mplays) { this.mplays = []; this.mcur = null; }
     if (!r || !r.modelRoot) return;
     this.mixer = new THREE.AnimationMixer(r.modelRoot);
   }
@@ -511,7 +512,12 @@ class AnimBase extends Behaviour {
   onAttach() { this.gameObject.$engine.updatables.add(this); }
   onDetach() { this.gameObject.$engine.updatables.delete(this); if (this.mixer) this.mixer.stopAllAction(); }
   onLoaded() { this.setup(); this.onSetup && this.onSetup(); }
-  tick(dt) { if (this.mixer && this._enabled && this.gameObject.activeInHierarchy) this.mixer.update(dt * this.speed); }
+  tick(dt) {
+    if (this.mixer && this._enabled && this.gameObject.activeInHierarchy) {
+      this.mixer.update(dt * this.speed);
+      const r = this.renderer(); if (r && r.modelRoot) r.modelRoot.updateWorldMatrix(true, true); // posed bones for LateUpdate (weapons in hands)
+    }
+  }
 }
 export class AnimatorStateInfo {
   constructor(name, a, play) { this.name = name; this.a = a; this.play = play || null; }
@@ -520,34 +526,144 @@ export class AnimatorStateInfo {
   get length() { if (this.play) return this.play.clip.length; return this.a ? this.a.getClip().duration : 0; } get loop() { if (this.play) return this.play.loop; return this.a ? this.a.loop === THREE.LoopRepeat : false; }
   get shortNameHash() { return this.name; } get fullPathHash() { return this.name; } get speed() { return 1; }
 }
+/* Blend tree weights (Unity's 1D, 2D Simple Directional, 2D Freeform Directional, 2D Freeform Cartesian) */
+export function blendWeights1D(thresholds, x) {
+  const n = thresholds.length, w = new Array(n).fill(0); if (!n) return w;
+  const order = thresholds.map((t, i) => i).sort((a, b) => thresholds[a] - thresholds[b]);
+  if (x <= thresholds[order[0]]) { w[order[0]] = 1; return w; }
+  if (x >= thresholds[order[n - 1]]) { w[order[n - 1]] = 1; return w; }
+  for (let k = 0; k < n - 1; k++) {
+    const i = order[k], j = order[k + 1], a = thresholds[i], b = thresholds[j];
+    if (x >= a && x <= b) { const t = b > a ? (x - a) / (b - a) : 0; w[i] = 1 - t; w[j] += t; return w; }
+  }
+  return w;
+}
+// Gradient band interpolation (Johansen 2009), the method Unity uses for freeform 2D blend trees.
+export function blendWeights2D(points, px, py, directional) {
+  const n = points.length, w = new Array(n).fill(0); if (!n) return w;
+  if (n === 1) { w[0] = 1; return w; }
+  const len = (x, y) => Math.hypot(x, y);
+  const ang = (ax, ay, bx, by) => Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const [ix, iy] = points[i]; let wi = Infinity;
+    for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      const [jx, jy] = points[j]; let h;
+      if (!directional) {
+        const ex = jx - ix, ey = jy - iy, ee = ex * ex + ey * ey; if (ee < 1e-9) continue;
+        h = 1 - ((px - ix) * ex + (py - iy) * ey) / ee;
+      } else {
+        const li = len(ix, iy), lj = len(jx, jy), lp = len(px, py), mid = (li + lj) / 2 || 1;
+        // angular term: the center point (0,0) takes the direction of the other point
+        const dirI = li > 1e-6 ? [ix, iy] : (lj > 1e-6 ? [jx, jy] : [1, 0]);
+        const dirJ = lj > 1e-6 ? [jx, jy] : dirI;
+        const dirP = lp > 1e-6 ? [px, py] : dirI;
+        const k = 2;
+        const ijx = (lj - li) / mid, ijy = ang(dirI[0], dirI[1], dirJ[0], dirJ[1]) * k;
+        const ipx = (lp - li) / mid, ipy = ang(dirI[0], dirI[1], dirP[0], dirP[1]) * k;
+        const ee = ijx * ijx + ijy * ijy; if (ee < 1e-9) continue;
+        h = 1 - (ipx * ijx + ipy * ijy) / ee;
+      }
+      wi = Math.min(wi, h);
+    }
+    w[i] = Math.max(0, wi === Infinity ? 0 : wi); sum += w[i];
+  }
+  if (sum > 1e-9) for (let i = 0; i < n; i++) w[i] /= sum;
+  else { let best = 0, bd = Infinity; for (let i = 0; i < n; i++) { const d = Math.hypot(points[i][0] - px, points[i][1] - py); if (d < bd) { bd = d; best = i; } } w[best] = 1; }
+  return w;
+}
+// One playing Animator state that uses model (glTF/FBX) clips: a single clip or a blend tree.
+class ModelStatePlay {
+  constructor(anim, def, name) {
+    this.anim = anim; this.def = def; this.name = name; this.weight = 0; this.target = 1; this.fadeSpeed = 0; this.norm = 0;
+    this.loop = def ? def.loop !== false : true; this.speed = def && def.speed != null ? +def.speed : 1;
+    const bt = def && def.blendTree;
+    const items = bt ? (bt.motions || []) : [{ clip: def ? def.clip : name, model: def && def.model }];
+    this.tree = bt || null;
+    this.children = items.map(m => ({ m, clip: anim.resolveClip(m.clip, m.model) })).filter(c => c.clip);
+    for (const c of this.children) c.action = anim.mixer.clipAction(c.clip);
+  }
+  get valid() { return this.children.length > 0; }
+  childWeights() {
+    const t = this.tree, n = this.children.length; if (!t || n === 1) return n ? [1] : [];
+    const P = (k) => +(this.anim.params.get(k) || 0);
+    if (t.type === '1D' || !t.type) return blendWeights1D(this.children.map(c => +(c.m.threshold || 0)), P(t.param));
+    return blendWeights2D(this.children.map(c => [+((c.m.pos || [0, 0])[0]), +((c.m.pos || [0, 0])[1])]), P(t.param), P(t.paramY), t.type !== 'FreeformCartesian2D');
+  }
+  start(fade) {
+    this.weight = fade > 0 ? 0 : 1; this.fadeSpeed = fade > 0 ? 1 / fade : 0; this.target = 1; this.norm = 0;
+    for (const c of this.children) {
+      const a = c.action; a.enabled = true; a.setLoop(this.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = !this.loop;
+      if (!this.anim.actionInUse(a)) { a.reset(); a.time = 0; }
+      if (!a.isRunning()) a.play();
+    }
+  }
+  fadeOut(d) { this.target = 0; this.fadeSpeed = d > 0 ? 1 / d : Infinity; }
+  step(dt, sp) {
+    if (this.weight !== this.target) { const s = this.fadeSpeed === Infinity ? 1 : this.fadeSpeed * dt; this.weight = this.target > this.weight ? Math.min(this.target, this.weight + s) : Math.max(this.target, this.weight - s); }
+    const ws = this.childWeights(); this.ws = ws;
+    let D = 0; this.children.forEach((c, i) => { D += (ws[i] || 0) * (c.clip.duration || 1); }); if (D <= 1e-4) D = this.children[0] ? (this.children[0].clip.duration || 1) : 1;
+    this.length = D;
+    const rate = this.speed * sp;
+    this.children.forEach((c) => { c.action.timeScale = rate * ((c.clip.duration || 1) / D); });
+    this.norm += dt * rate / D; if (!this.loop) this.norm = Math.min(this.norm, 1);
+  }
+}
+
 export class Animator extends AnimBase {
-  constructor() { super(); this.controller = null; this.applyRootMotion = false; this.params = new Map(); this.triggers = new Set(); this.state = null; this.defaultClip = ''; this.stateTime = 0; this.updateMode = 0; this.cullingMode = 0; }
+  constructor() { super(); this.controller = null; this.applyRootMotion = false; this.params = new Map(); this.triggers = new Set(); this.state = null; this.defaultClip = ''; this.stateTime = 0; this.updateMode = 0; this.cullingMode = 0; this.mplays = []; this.mcur = null; this.layerWeights = [1]; }
   get runtimeAnimatorController() { return this.controller; } set runtimeAnimatorController(c) { this.controller = c; this.onSetup(); }
   get ctrl() { return this.controller && this.controller.$controller; }
   onSetup() {
-    const c = this.ctrl; this.params = new Map();
+    const c = this.ctrl; this.params = new Map(); this.mplays = []; this.mcur = null;
     if (c) for (const p of c.parameters || []) this.params.set(p.name, p.type === 'Bool' ? !!p.default : p.type === 'Trigger' ? false : Number(p.default || 0));
     if (!this.gameObject.$engine.playing && !this.$preview) return;
     if (c && c.defaultState) this.enterState(c.defaultState, 0);
-    else if (this.defaultClip) this.playAction(this.defaultClip, 0, true);
+    else if (this.defaultClip) this.enterState(this.defaultClip, 0);
   }
+  // clip by name from this model, a given model asset ({asset: guid}), or any loaded model with that clip
+  resolveClip(name, modelRef) {
+    if (!name) return null;
+    const db = this.gameObject.$engine.assets;
+    if (modelRef && modelRef.asset && db) { const m = db.getLoaded(modelRef.asset); const c = m && m.clips ? findClip(m, name) : null; if (c) return c; }
+    const own = findClip(this.model(), name); if (own) return own;
+    if (db) for (const e of db.ofType('Model')) { if (e.obj && e.obj.clips) { const c = findClip(e.obj, name); if (c) return c; } }
+    return null;
+  }
+  actionInUse(a) { return this.mplays.some(p => p.weight > 0 && p.children.some(c => c.action === a)); }
   stateDef(name) { const c = this.ctrl; return c ? (c.states || []).find(s => s.name === name) : null; }
   motionOf(s) { const g = s && s.motion && s.motion.asset; const clip = g ? this.gameObject.$engine.assets.getLoaded(g) : null; return clip && clip.isClipAsset ? clip : null; }
   enterState(name, fade) {
     const s = this.stateDef(name);
-    if (!s) { if (this.playAction(name, fade, true)) { this.state = name; this.stateTime = 0; this.play = null; } return; }
     this.state = name; this.stateTime = 0;
-    const clip = this.motionOf(s);
-    if (clip) {
-      if (this.mixer) this.mixer.stopAllAction(); this.current = null;
+    const clip = s ? this.motionOf(s) : null;
+    if (clip) { // an .anim clip made in the Animation window
+      this.fadeModelStates(0);
       this.prevPlay = this.play && fade > 0 ? { p: this.play, t: 0, d: fade } : null;
       this.play = new ClipPlayback(clip, s.speed ?? 1, s.loop === false ? false : clip.loop);
       this.applyClips(0);
       return;
     }
     this.play = null; this.prevPlay = null;
-    if (s.clip) this.playAction(s.clip, fade, s.loop !== false);
-    if (this.current) this.current.timeScale = s.speed ?? 1;
+    if (!this.mixer) this.setup(); if (!this.mixer) return;
+    const mp = new ModelStatePlay(this, s, name);
+    if (!mp.valid) { this.fadeModelStates(fade); this.mcur = null; return; }
+    this.fadeModelStates(fade);
+    mp.start(fade); this.mplays.push(mp); this.mcur = mp;
+    this.stepModelStates(0);
+  }
+  fadeModelStates(fade) { for (const p of this.mplays) p.fadeOut(fade); }
+  stepModelStates(dt) {
+    if (!this.mplays.length) return;
+    const sp = this.speed ?? 1;
+    for (const p of this.mplays) p.step(dt, sp);
+    this.mplays = this.mplays.filter(p => p === this.mcur || p.weight > 0 || p.target > 0);
+    // several states can share one clip: an action's weight is the sum of what each state asks for
+    const acc = new Map();
+    for (const p of this.mplays) p.children.forEach((c, i) => { acc.set(c.action, (acc.get(c.action) || 0) + p.weight * (p.ws ? (p.ws[i] || 0) : 1)); });
+    for (const [a, w] of acc) { a.enabled = true; a.setEffectiveWeight(w); }
+    if (this.mixer) for (const a of this.mixer._actions) if (!acc.has(a) && a.isRunning()) a.stop();
   }
   applyClips(dt) {
     const p = this.play; if (!p) return; const sp = this.speed ?? 1; const go = this.gameObject;
@@ -567,7 +683,7 @@ export class Animator extends AnimBase {
     const info = this.GetCurrentAnimatorStateInfo(0);
     for (const t of c.transitions || []) {
       if (t.from !== this.state && t.from !== 'Any') continue;
-      if (t.from === 'Any' && t.to === this.state) continue;
+      if (t.from === 'Any' && t.to === this.state && !t.canTransitionToSelf) continue;
       if (t.hasExitTime && info.normalizedTime < (t.exitTime ?? 0.9)) continue;
       const conds = t.conditions || [];
       if (!conds.length && !t.hasExitTime) continue;
@@ -577,21 +693,37 @@ export class Animator extends AnimBase {
       return;
     }
   }
-  update(dt) { this.stateTime += dt; this.evaluate(); if (this.play) this.applyClips(dt); this.tick(dt); }
-  editorUpdate(dt) { if (this.$preview) this.tick(dt); }
-  Play(name, layer, t = 0) { if (typeof name === 'number') return; this.enterState(name, 0); if (t) this.Update(0); }
+  update(dt) {
+    this.stateTime += dt; this.evaluate();
+    if (this.play) this.applyClips(dt);
+    this.stepModelStates(dt);
+    this.tick(dt);
+    // triggers that no transition used this frame stay set, like Unity (until consumed or ResetTrigger)
+  }
+  editorUpdate(dt) { if (this.$preview) { this.stepModelStates(dt); this.tick(dt); } }
+  Play(name, layer, t = 0) { if (typeof name === 'number') return; this.enterState(name, 0); if (t && this.mcur) { for (const c of this.mcur.children) c.action.time = t * (c.clip.duration || 0); this.mcur.norm = t; } }
   PlayInFixedTime(name) { this.Play(name); }
   CrossFade(name, dur = 0.25) { this.enterState(name, dur); } CrossFadeInFixedTime(name, dur = 0.25) { this.enterState(name, dur); }
   SetBool(n, v) { this.params.set(n, !!v); } GetBool(n) { return !!this.params.get(n); }
-  SetFloat(n, v) { this.params.set(n, +v); } GetFloat(n) { return +(this.params.get(n) || 0); }
+  SetFloat(n, v, damp, dt) { v = +v; if (damp != null && dt != null) { const cur = +(this.params.get(n) || 0); const k = damp > 0 ? Math.min(1, dt / damp) : 1; v = cur + (v - cur) * k; } this.params.set(n, v); } GetFloat(n) { return +(this.params.get(n) || 0); }
   SetInteger(n, v) { this.params.set(n, v | 0); } GetInteger(n) { return (this.params.get(n) || 0) | 0; }
   SetTrigger(n) { this.params.set(n, true); } ResetTrigger(n) { this.params.set(n, false); }
-  GetCurrentAnimatorStateInfo() { return new AnimatorStateInfo(this.state, this.current, this.play); }
+  HasParameter(n) { return this.params.has(n); }
+  get parameterCount() { return this.params.size; }
+  GetCurrentAnimatorStateInfo() {
+    if (this.play) return new AnimatorStateInfo(this.state, null, this.play);
+    const m = this.mcur; if (m) return new AnimatorStateInfo(this.state, null, { normalizedTime: m.norm, clip: { length: m.length || 0 }, loop: m.loop });
+    return new AnimatorStateInfo(this.state, this.current, null);
+  }
   GetNextAnimatorStateInfo() { return new AnimatorStateInfo(null, null); }
-  IsInTransition() { return !!this.prevPlay; }
+  IsInTransition() { return !!this.prevPlay || this.mplays.some(p => p !== this.mcur && p.weight > 0); }
+  GetLayerWeight(i) { return this.layerWeights[i] ?? 0; } SetLayerWeight(i, w) { this.layerWeights[i] = w; } get layerCount() { return 1; } GetLayerName(i) { return i === 0 ? 'Base Layer' : ''; } GetLayerIndex(n) { return n === 'Base Layer' ? 0 : -1; }
   Rebind() { this.setup(); this.onSetup(); }
   Update(dt) { this.update(dt); }
   get isInitialized() { return !!this.mixer; } get hasBoundPlayables() { return !!this.mixer; }
+  // humanoid bone of the model (found by name: Mixamo, Blender, Quaternius and 3ds Max naming)
+  GetBoneTransform(bone) { const r = this.renderer(); return findHumanBone(r ? r.gameObject.transform : this.transform, bone); }
+  get isHuman() { return !!this.GetBoneTransform(0); } get avatar() { return this.isHuman ? { isHuman: true, isValid: true } : null; }
   static StringToHash(s) { return s; }
 }
 Animator.schema = [{ n: 'controller', t: 'AnimatorController', label: 'Controller' }, { n: 'defaultClip', t: 'clip', label: 'Default Clip' }, { n: 'applyRootMotion', t: 'bool', label: 'Apply Root Motion' }, { n: 'speed', t: 'float', label: 'Speed' }];
@@ -620,34 +752,4 @@ export class Animation extends AnimBase {
 Animation.schema = [{ n: 'animClip', t: 'AnimationClip', label: 'Animation' }, { n: 'clips', t: 'AnimationClip[]', label: 'Animations' }, { n: 'clip', t: 'clip', label: 'Model Clip' }, { n: 'playAutomatically', t: 'bool', label: 'Play Automatically' }, { n: 'wrapMode', t: 'enum', o: ['Default', 'Loop', 'Once'], label: 'Wrap Mode' }];
 registerComponent(Animation, { name: 'Animation', menu: 'Miscellaneous/Animation', single: true });
 
-/* ------------------------------------------------------------------ NavMeshAgent (simplified steering) */
-export class NavMeshAgent extends Behaviour {
-  constructor() { super(); this.speed = 3.5; this.angularSpeed = 120; this.acceleration = 8; this.stoppingDistance = 0; this.autoBraking = true; this.radius = 0.5; this.height = 2; this.baseOffset = 0; this._dest = null; this.isStopped = false; this._vel = new Vector3(); this.updateRotation = true; this.updatePosition = true; }
-  get destination() { return this._dest ? this._dest.clone() : this.transform.position; } set destination(v) { this.SetDestination(v); }
-  SetDestination(v) { this._dest = Vector3.$conv(v); return true; }
-  get remainingDistance() { if (!this._dest) return 0; const p = this.transform.position; return Math.hypot(this._dest.x - p.x, this._dest.z - p.z); }
-  get hasPath() { return !!this._dest; } get pathPending() { return false; } get isOnNavMesh() { return true; } get velocity() { return this._vel.clone(); } set velocity(v) { this._vel = v.clone(); }
-  get desiredVelocity() { return this._vel.clone(); } get pathStatus() { return 0; }
-  ResetPath() { this._dest = null; this._vel = new Vector3(); } Warp(p) { this.transform.position = p; return true; } Move(off) { this.transform.position = Vector3.op_Addition(this.transform.position, off); }
-  CalculatePath() { return true; }
-  onAttach() { this.gameObject.$engine.updatables.add(this); } onDetach() { this.gameObject.$engine.updatables.delete(this); }
-  update(dt) {
-    if (!this._enabled || !this.gameObject.activeInHierarchy || !this._dest || this.isStopped) { this._vel = new Vector3(); return; }
-    const t = this.transform; const p = t.position; const to = new Vector3(this._dest.x - p.x, 0, this._dest.z - p.z); const dist = to.magnitude;
-    if (dist <= Math.max(this.stoppingDistance, 0.05)) { this._vel = new Vector3(); return; }
-    const want = Math.min(this.speed, this.autoBraking ? dist / Math.max(dt, 1e-3) : this.speed);
-    const dir = Vector3.op_Division(to, dist);
-    const step = Math.min(want * dt, dist);
-    let np = new Vector3(p.x + dir.x * step, p.y, p.z + dir.z * step);
-    const phys = this.gameObject.$engine.physics;
-    if (phys) { const hit = phys.raycast(new Vector3(np.x, np.y + 1.5, np.z), Vector3.down, 6, -1, this.gameObject); if (hit) np.y = hit.point.y + this.baseOffset; }
-    if (this.updatePosition) t.position = np;
-    this._vel = Vector3.op_Multiply(dir, want);
-    if (this.updateRotation) t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(dir), this.angularSpeed * dt);
-  }
-}
-NavMeshAgent.schema = [{ n: 'baseOffset', t: 'float', label: 'Base Offset' }, { n: 'speed', t: 'float', label: 'Speed' }, { n: 'angularSpeed', t: 'float', label: 'Angular Speed' }, { n: 'acceleration', t: 'float', label: 'Acceleration' }, { n: 'stoppingDistance', t: 'float', label: 'Stopping Distance' }, { n: 'autoBraking', t: 'bool', label: 'Auto Braking' }, { n: 'radius', t: 'float', label: 'Radius' }, { n: 'height', t: 'float', label: 'Height' }];
-registerComponent(NavMeshAgent, { name: 'NavMeshAgent', menu: 'Navigation/Nav Mesh Agent', single: true });
-export const NavMesh = { SamplePosition(p, hitRef) { hitRef.v = { position: Vector3.$conv(p), hit: true }; return true; }, AllAreas: -1 };
-export class NavMeshHit {}
-export class NavMeshPath { constructor() { this.corners = []; this.status = 0; } }
+/* NavMeshAgent, NavMeshObstacle and NavMesh live in navmesh.js */

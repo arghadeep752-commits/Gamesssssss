@@ -1,0 +1,321 @@
+{
+ "root": {
+  "id": "g2003",
+  "name": "Enemy",
+  "active": true,
+  "tag": "Enemy",
+  "layer": 9,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     1,
+     1,
+     1
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "CapsuleCollider",
+    "isTrigger": false,
+    "material": null,
+    "center": [
+     0,
+     0.9,
+     0
+    ],
+    "radius": 0.38,
+    "height": 1.8,
+    "direction": 1
+   },
+   {
+    "type": "NavMeshAgent",
+    "enabled": true,
+    "speed": 3.4,
+    "angularSpeed": 360,
+    "acceleration": 12,
+    "stoppingDistance": 0.5,
+    "autoBraking": true,
+    "radius": 0.4,
+    "height": 1.8,
+    "baseOffset": 0,
+    "obstacleAvoidanceType": 3,
+    "avoidancePriority": 50,
+    "autoRepath": true
+   },
+   {
+    "type": "Script",
+    "script": "Health",
+    "enabled": true,
+    "fields": {
+     "maxHealth": 60,
+     "invulnerableTime": 0,
+     "onDied": {
+      "persistent": []
+     }
+    }
+   },
+   {
+    "type": "Script",
+    "script": "EnemyAI",
+    "enabled": true,
+    "fields": {
+     "attackRange": 15,
+     "eyeHeight": 1.5,
+     "sightBlockers": 1,
+     "damage": 7,
+     "fireInterval": 1.1,
+     "accuracy": 0.42,
+     "muzzle": {
+      "go": "g2000",
+      "comp": "Transform"
+     },
+     "tracerPrefab": {
+      "asset": "248808ee4582e0a84ffb6fe0072c844d"
+     },
+     "shotSound": {
+      "asset": "a0e595022238e50367dde5c56c03f846"
+     },
+     "animator": {
+      "go": "g2002",
+      "comp": "Animator"
+     },
+     "hurtSound": {
+      "asset": "cf805cac33ab3e2ae7a756d77b8cbd58"
+     },
+     "deathSound": {
+      "asset": "b54058a9a35a7c1b93f5e658f2894ff8"
+     },
+     "scoreValue": 100,
+     "dropChance": 0.35,
+     "dropPrefabs": [
+      {
+       "asset": "f892e61aa12deccb1f9d1e6eb29322bd"
+      },
+      {
+       "asset": "2d80409c471c8bd60b0f827d3a8447b7"
+      }
+     ],
+     "state": 0
+    }
+   },
+   {
+    "type": "AudioSource",
+    "enabled": true,
+    "clip": null,
+    "playOnAwake": false,
+    "loop": false,
+    "volume": 1,
+    "pitch": 1,
+    "spatialBlend": 1,
+    "minDistance": 2,
+    "maxDistance": 40,
+    "mute": false
+   }
+  ],
+  "children": [
+   {
+    "id": "g2002",
+    "name": "Model",
+    "active": true,
+    "tag": "Untagged",
+    "layer": 9,
+    "components": [
+     {
+      "type": "Transform",
+      "p": [
+       0,
+       0,
+       0
+      ],
+      "r": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ],
+      "e": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "type": "MeshFilter",
+      "sharedMesh": {
+       "asset": "fc3d26af69d65fad5558ff5d744922bc"
+      }
+     },
+     {
+      "type": "MeshRenderer",
+      "castShadows": "On",
+      "receiveShadows": true
+     },
+     {
+      "type": "Animator",
+      "enabled": true,
+      "controller": {
+       "asset": "94992944f204f49e99f4bb072b5a8148"
+      },
+      "applyRootMotion": false,
+      "speed": 1
+     }
+    ],
+    "children": [
+     {
+      "id": "g2001",
+      "name": "Gun",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "components": [
+       {
+        "type": "Transform",
+        "p": [
+         0,
+         -0.04,
+         -0.1
+        ],
+        "r": [
+         0,
+         -0.707107,
+         0.707107,
+         0
+        ],
+        "s": [
+         1,
+         1,
+         1
+        ],
+        "e": [
+         90,
+         0,
+         180
+        ]
+       },
+       {
+        "type": "MeshFilter",
+        "sharedMesh": {
+         "asset": "490378ab542f3d344e92fdcba8a22049"
+        }
+       },
+       {
+        "type": "MeshRenderer",
+        "castShadows": "On",
+        "receiveShadows": true
+       }
+      ],
+      "children": [
+       {
+        "id": "g2000",
+        "name": "Muzzle",
+        "active": true,
+        "tag": "Untagged",
+        "layer": 0,
+        "components": [
+         {
+          "type": "Transform",
+          "p": [
+           0,
+           0.02,
+           0.4
+          ],
+          "r": [
+           0,
+           0,
+           0,
+           1
+          ],
+          "s": [
+           1,
+           1,
+           1
+          ],
+          "e": [
+           0,
+           0,
+           0
+          ]
+         },
+         {
+          "type": "ParticleSystem",
+          "enabled": true,
+          "duration": 0.05,
+          "looping": false,
+          "startLifetime": 0.06,
+          "startSpeed": 1.2,
+          "startSize": 0.32,
+          "startColor": [
+           1,
+           0.85,
+           0.5,
+           1
+          ],
+          "gravityModifier": 0,
+          "simulationSpace": "World",
+          "playOnAwake": false,
+          "maxParticles": 30,
+          "rateOverTime": 0,
+          "burstCount": 3,
+          "shape": "Cone",
+          "shapeAngle": 8,
+          "shapeRadius": 0.02,
+          "colorOverLifetime": true,
+          "endColor": [
+           1,
+           0.5,
+           0.1,
+           0
+          ],
+          "sizeOverLifetime": 0.6,
+          "texture": {
+           "asset": "2785301a528ad6780ccd42867277a98a"
+          },
+          "blending": "Additive"
+         },
+         {
+          "type": "Light",
+          "enabled": false,
+          "lightType": "Point",
+          "intensity": 2.2,
+          "color": [
+           1,
+           0.78,
+           0.45,
+           1
+          ],
+          "range": 6,
+          "spotAngle": 30,
+          "shadows": "None"
+         }
+        ],
+        "children": []
+       }
+      ],
+      "bone": "Root/Armature/Hips/Spine/Chest/UpperArm.R/LowerArm.R/Hand.R"
+     }
+    ]
+   }
+  ]
+ }
+}

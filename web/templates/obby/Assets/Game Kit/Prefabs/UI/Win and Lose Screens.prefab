@@ -1,0 +1,1690 @@
+{
+ "root": {
+  "id": "g20",
+  "name": "Win and Lose Screens",
+  "active": true,
+  "tag": "Untagged",
+  "layer": 5,
+  "components": [
+   {
+    "type": "Transform",
+    "p": [
+     0,
+     0,
+     0
+    ],
+    "r": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "s": [
+     1,
+     1,
+     1
+    ],
+    "e": [
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "RectTransform",
+    "anchoredPosition": [
+     0,
+     0
+    ],
+    "sizeDelta": [
+     0,
+     0
+    ],
+    "anchorMin": [
+     0,
+     0
+    ],
+    "anchorMax": [
+     0,
+     0
+    ],
+    "pivot": [
+     0,
+     0
+    ]
+   },
+   {
+    "type": "Canvas",
+    "enabled": true,
+    "renderMode": "ScreenSpaceOverlay",
+    "sortingOrder": 50,
+    "uiScaleMode": "ScaleWithScreenSize",
+    "scaleFactor": 1,
+    "referenceResolution": [
+     1920,
+     1080
+    ],
+    "matchWidthOrHeight": 0.6
+   }
+  ],
+  "children": [
+   {
+    "id": "g7",
+    "name": "Win Screen",
+    "active": false,
+    "tag": "Untagged",
+    "layer": 5,
+    "components": [
+     {
+      "type": "Transform",
+      "p": [
+       0,
+       0,
+       0
+      ],
+      "r": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ],
+      "e": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "type": "RectTransform",
+      "anchoredPosition": [
+       0,
+       0
+      ],
+      "sizeDelta": [
+       0,
+       0
+      ],
+      "anchorMin": [
+       0,
+       0
+      ],
+      "anchorMax": [
+       1,
+       1
+      ],
+      "pivot": [
+       0.5,
+       0.5
+      ]
+     },
+     {
+      "type": "Image",
+      "enabled": true,
+      "sprite": null,
+      "color": [
+       0.02,
+       0.05,
+       0.03,
+       0.72
+      ],
+      "raycastTarget": true,
+      "imageType": "Simple",
+      "fillMethod": "Horizontal",
+      "fillOrigin": 0,
+      "fillAmount": 1,
+      "preserveAspect": false
+     },
+     {
+      "type": "Script",
+      "script": "Gravity.UIScreen",
+      "enabled": true,
+      "fields": {
+       "kind": "Win"
+      }
+     }
+    ],
+    "children": [
+     {
+      "id": "g1",
+      "name": "Title",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 5,
+      "components": [
+       {
+        "type": "Transform",
+        "p": [
+         0,
+         0,
+         0
+        ],
+        "r": [
+         0,
+         0,
+         0,
+         1
+        ],
+        "s": [
+         1,
+         1,
+         1
+        ],
+        "e": [
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "RectTransform",
+        "anchoredPosition": [
+         0,
+         160
+        ],
+        "sizeDelta": [
+         1200,
+         160
+        ],
+        "anchorMin": [
+         0.5,
+         0.5
+        ],
+        "anchorMax": [
+         0.5,
+         0.5
+        ],
+        "pivot": [
+         0.5,
+         0.5
+        ]
+       },
+       {
+        "type": "Text",
+        "enabled": true,
+        "text": "YOU WIN!",
+        "font": null,
+        "fontStyle": "Bold",
+        "fontSize": 120,
+        "lineSpacing": 1,
+        "richText": true,
+        "alignment": "MiddleCenter",
+        "horizontalOverflow": "Overflow",
+        "color": [
+         1,
+         0.84,
+         0.3,
+         1
+        ],
+        "raycastTarget": false
+       }
+      ],
+      "children": []
+     },
+     {
+      "id": "g2",
+      "name": "Score",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 5,
+      "components": [
+       {
+        "type": "Transform",
+        "p": [
+         0,
+         0,
+         0
+        ],
+        "r": [
+         0,
+         0,
+         0,
+         1
+        ],
+        "s": [
+         1,
+         1,
+         1
+        ],
+        "e": [
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "RectTransform",
+        "anchoredPosition": [
+         0,
+         20
+        ],
+        "sizeDelta": [
+         1200,
+         90
+        ],
+        "anchorMin": [
+         0.5,
+         0.5
+        ],
+        "anchorMax": [
+         0.5,
+         0.5
+        ],
+        "pivot": [
+         0.5,
+         0.5
+        ]
+       },
+       {
+        "type": "Text",
+        "enabled": true,
+        "text": "",
+        "font": null,
+        "fontStyle": "Bold",
+        "fontSize": 46,
+        "lineSpacing": 1,
+        "richText": true,
+        "alignment": "MiddleCenter",
+        "horizontalOverflow": "Overflow",
+        "color": [
+         1,
+         1,
+         1,
+         1
+        ],
+        "raycastTarget": false
+       },
+       {
+        "type": "Script",
+        "script": "Gravity.ShowText",
+        "enabled": true,
+        "fields": {
+         "text": "Coins {Coins}   Score {Score}"
+        }
+       }
+      ],
+      "children": []
+     },
+     {
+      "id": "g4",
+      "name": "Play Again",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 5,
+      "components": [
+       {
+        "type": "Transform",
+        "p": [
+         0,
+         0,
+         0
+        ],
+        "r": [
+         0,
+         0,
+         0,
+         1
+        ],
+        "s": [
+         1,
+         1,
+         1
+        ],
+        "e": [
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "RectTransform",
+        "anchoredPosition": [
+         -220,
+         -140
+        ],
+        "sizeDelta": [
+         400,
+         110
+        ],
+        "anchorMin": [
+         0.5,
+         0.5
+        ],
+        "anchorMax": [
+         0.5,
+         0.5
+        ],
+        "pivot": [
+         0.5,
+         0.5
+        ]
+       },
+       {
+        "type": "Image",
+        "enabled": true,
+        "sprite": {
+         "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+        },
+        "color": [
+         0.96,
+         0.62,
+         0.16,
+         1
+        ],
+        "raycastTarget": true,
+        "imageType": "Simple",
+        "fillMethod": "Horizontal",
+        "fillOrigin": 0,
+        "fillAmount": 1,
+        "preserveAspect": false
+       },
+       {
+        "type": "Button",
+        "enabled": true,
+        "interactable": true,
+        "transition": "ColorTint",
+        "onClick": {
+         "persistent": []
+        }
+       },
+       {
+        "type": "Script",
+        "script": "Gravity.ButtonAction",
+        "enabled": true,
+        "fields": {
+         "action": "Restart",
+         "scene": "",
+         "message": "",
+         "variable": "Score",
+         "value": 1,
+         "target": null,
+         "sound": {
+          "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+         }
+        }
+       }
+      ],
+      "children": [
+       {
+        "id": "g3",
+        "name": "Label",
+        "active": true,
+        "tag": "Untagged",
+        "layer": 5,
+        "components": [
+         {
+          "type": "Transform",
+          "p": [
+           0,
+           0,
+           0
+          ],
+          "r": [
+           0,
+           0,
+           0,
+           1
+          ],
+          "s": [
+           1,
+           1,
+           1
+          ],
+          "e": [
+           0,
+           0,
+           0
+          ]
+         },
+         {
+          "type": "RectTransform",
+          "anchoredPosition": [
+           0,
+           0
+          ],
+          "sizeDelta": [
+           0,
+           0
+          ],
+          "anchorMin": [
+           0,
+           0
+          ],
+          "anchorMax": [
+           1,
+           1
+          ],
+          "pivot": [
+           0.5,
+           0.5
+          ]
+         },
+         {
+          "type": "Text",
+          "enabled": true,
+          "text": "PLAY AGAIN",
+          "font": null,
+          "fontStyle": "Bold",
+          "fontSize": 40,
+          "lineSpacing": 1,
+          "richText": true,
+          "alignment": "MiddleCenter",
+          "horizontalOverflow": "Overflow",
+          "color": [
+           0.1,
+           0.08,
+           0.05,
+           1
+          ],
+          "raycastTarget": false
+         }
+        ],
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "g6",
+      "name": "Next Level",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 5,
+      "components": [
+       {
+        "type": "Transform",
+        "p": [
+         0,
+         0,
+         0
+        ],
+        "r": [
+         0,
+         0,
+         0,
+         1
+        ],
+        "s": [
+         1,
+         1,
+         1
+        ],
+        "e": [
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "RectTransform",
+        "anchoredPosition": [
+         220,
+         -140
+        ],
+        "sizeDelta": [
+         400,
+         110
+        ],
+        "anchorMin": [
+         0.5,
+         0.5
+        ],
+        "anchorMax": [
+         0.5,
+         0.5
+        ],
+        "pivot": [
+         0.5,
+         0.5
+        ]
+       },
+       {
+        "type": "Image",
+        "enabled": true,
+        "sprite": {
+         "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+        },
+        "color": [
+         0.35,
+         0.8,
+         0.45,
+         1
+        ],
+        "raycastTarget": true,
+        "imageType": "Simple",
+        "fillMethod": "Horizontal",
+        "fillOrigin": 0,
+        "fillAmount": 1,
+        "preserveAspect": false
+       },
+       {
+        "type": "Button",
+        "enabled": true,
+        "interactable": true,
+        "transition": "ColorTint",
+        "onClick": {
+         "persistent": []
+        }
+       },
+       {
+        "type": "Script",
+        "script": "Gravity.ButtonAction",
+        "enabled": true,
+        "fields": {
+         "action": "NextLevel",
+         "scene": "",
+         "message": "",
+         "variable": "Score",
+         "value": 1,
+         "target": null,
+         "sound": {
+          "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+         }
+        }
+       }
+      ],
+      "children": [
+       {
+        "id": "g5",
+        "name": "Label",
+        "active": true,
+        "tag": "Untagged",
+        "layer": 5,
+        "components": [
+         {
+          "type": "Transform",
+          "p": [
+           0,
+           0,
+           0
+          ],
+          "r": [
+           0,
+           0,
+           0,
+           1
+          ],
+          "s": [
+           1,
+           1,
+           1
+          ],
+          "e": [
+           0,
+           0,
+           0
+          ]
+         },
+         {
+          "type": "RectTransform",
+          "anchoredPosition": [
+           0,
+           0
+          ],
+          "sizeDelta": [
+           0,
+           0
+          ],
+          "anchorMin": [
+           0,
+           0
+          ],
+          "anchorMax": [
+           1,
+           1
+          ],
+          "pivot": [
+           0.5,
+           0.5
+          ]
+         },
+         {
+          "type": "Text",
+          "enabled": true,
+          "text": "NEXT LEVEL",
+          "font": null,
+          "fontStyle": "Bold",
+          "fontSize": 40,
+          "lineSpacing": 1,
+          "richText": true,
+          "alignment": "MiddleCenter",
+          "horizontalOverflow": "Overflow",
+          "color": [
+           0.1,
+           0.08,
+           0.05,
+           1
+          ],
+          "raycastTarget": false
+         }
+        ],
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "g12",
+    "name": "Lose Screen",
+    "active": false,
+    "tag": "Untagged",
+    "layer": 5,
+    "components": [
+     {
+      "type": "Transform",
+      "p": [
+       0,
+       0,
+       0
+      ],
+      "r": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ],
+      "e": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "type": "RectTransform",
+      "anchoredPosition": [
+       0,
+       0
+      ],
+      "sizeDelta": [
+       0,
+       0
+      ],
+      "anchorMin": [
+       0,
+       0
+      ],
+      "anchorMax": [
+       1,
+       1
+      ],
+      "pivot": [
+       0.5,
+       0.5
+      ]
+     },
+     {
+      "type": "Image",
+      "enabled": true,
+      "sprite": null,
+      "color": [
+       0.06,
+       0.02,
+       0.02,
+       0.75
+      ],
+      "raycastTarget": true,
+      "imageType": "Simple",
+      "fillMethod": "Horizontal",
+      "fillOrigin": 0,
+      "fillAmount": 1,
+      "preserveAspect": false
+     },
+     {
+      "type": "Script",
+      "script": "Gravity.UIScreen",
+      "enabled": true,
+      "fields": {
+       "kind": "Lose"
+      }
+     }
+    ],
+    "children": [
+     {
+      "id": "g8",
+      "name": "Title",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 5,
+      "components": [
+       {
+        "type": "Transform",
+        "p": [
+         0,
+         0,
+         0
+        ],
+        "r": [
+         0,
+         0,
+         0,
+         1
+        ],
+        "s": [
+         1,
+         1,
+         1
+        ],
+        "e": [
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "RectTransform",
+        "anchoredPosition": [
+         0,
+         160
+        ],
+        "sizeDelta": [
+         1200,
+         160
+        ],
+        "anchorMin": [
+         0.5,
+         0.5
+        ],
+        "anchorMax": [
+         0.5,
+         0.5
+        ],
+        "pivot": [
+         0.5,
+         0.5
+        ]
+       },
+       {
+        "type": "Text",
+        "enabled": true,
+        "text": "GAME OVER",
+        "font": null,
+        "fontStyle": "Bold",
+        "fontSize": 120,
+        "lineSpacing": 1,
+        "richText": true,
+        "alignment": "MiddleCenter",
+        "horizontalOverflow": "Overflow",
+        "color": [
+         1,
+         0.35,
+         0.3,
+         1
+        ],
+        "raycastTarget": false
+       }
+      ],
+      "children": []
+     },
+     {
+      "id": "g9",
+      "name": "Score",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 5,
+      "components": [
+       {
+        "type": "Transform",
+        "p": [
+         0,
+         0,
+         0
+        ],
+        "r": [
+         0,
+         0,
+         0,
+         1
+        ],
+        "s": [
+         1,
+         1,
+         1
+        ],
+        "e": [
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "RectTransform",
+        "anchoredPosition": [
+         0,
+         20
+        ],
+        "sizeDelta": [
+         1200,
+         90
+        ],
+        "anchorMin": [
+         0.5,
+         0.5
+        ],
+        "anchorMax": [
+         0.5,
+         0.5
+        ],
+        "pivot": [
+         0.5,
+         0.5
+        ]
+       },
+       {
+        "type": "Text",
+        "enabled": true,
+        "text": "",
+        "font": null,
+        "fontStyle": "Bold",
+        "fontSize": 46,
+        "lineSpacing": 1,
+        "richText": true,
+        "alignment": "MiddleCenter",
+        "horizontalOverflow": "Overflow",
+        "color": [
+         1,
+         1,
+         1,
+         1
+        ],
+        "raycastTarget": false
+       },
+       {
+        "type": "Script",
+        "script": "Gravity.ShowText",
+        "enabled": true,
+        "fields": {
+         "text": "Score {Score}   Best {HighScore}"
+        }
+       }
+      ],
+      "children": []
+     },
+     {
+      "id": "g11",
+      "name": "Try Again",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 5,
+      "components": [
+       {
+        "type": "Transform",
+        "p": [
+         0,
+         0,
+         0
+        ],
+        "r": [
+         0,
+         0,
+         0,
+         1
+        ],
+        "s": [
+         1,
+         1,
+         1
+        ],
+        "e": [
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "RectTransform",
+        "anchoredPosition": [
+         0,
+         -140
+        ],
+        "sizeDelta": [
+         420,
+         110
+        ],
+        "anchorMin": [
+         0.5,
+         0.5
+        ],
+        "anchorMax": [
+         0.5,
+         0.5
+        ],
+        "pivot": [
+         0.5,
+         0.5
+        ]
+       },
+       {
+        "type": "Image",
+        "enabled": true,
+        "sprite": {
+         "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+        },
+        "color": [
+         0.96,
+         0.62,
+         0.16,
+         1
+        ],
+        "raycastTarget": true,
+        "imageType": "Simple",
+        "fillMethod": "Horizontal",
+        "fillOrigin": 0,
+        "fillAmount": 1,
+        "preserveAspect": false
+       },
+       {
+        "type": "Button",
+        "enabled": true,
+        "interactable": true,
+        "transition": "ColorTint",
+        "onClick": {
+         "persistent": []
+        }
+       },
+       {
+        "type": "Script",
+        "script": "Gravity.ButtonAction",
+        "enabled": true,
+        "fields": {
+         "action": "Restart",
+         "scene": "",
+         "message": "",
+         "variable": "Score",
+         "value": 1,
+         "target": null,
+         "sound": {
+          "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+         }
+        }
+       }
+      ],
+      "children": [
+       {
+        "id": "g10",
+        "name": "Label",
+        "active": true,
+        "tag": "Untagged",
+        "layer": 5,
+        "components": [
+         {
+          "type": "Transform",
+          "p": [
+           0,
+           0,
+           0
+          ],
+          "r": [
+           0,
+           0,
+           0,
+           1
+          ],
+          "s": [
+           1,
+           1,
+           1
+          ],
+          "e": [
+           0,
+           0,
+           0
+          ]
+         },
+         {
+          "type": "RectTransform",
+          "anchoredPosition": [
+           0,
+           0
+          ],
+          "sizeDelta": [
+           0,
+           0
+          ],
+          "anchorMin": [
+           0,
+           0
+          ],
+          "anchorMax": [
+           1,
+           1
+          ],
+          "pivot": [
+           0.5,
+           0.5
+          ]
+         },
+         {
+          "type": "Text",
+          "enabled": true,
+          "text": "TRY AGAIN",
+          "font": null,
+          "fontStyle": "Bold",
+          "fontSize": 40,
+          "lineSpacing": 1,
+          "richText": true,
+          "alignment": "MiddleCenter",
+          "horizontalOverflow": "Overflow",
+          "color": [
+           0.1,
+           0.08,
+           0.05,
+           1
+          ],
+          "raycastTarget": false
+         }
+        ],
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "g18",
+    "name": "Pause Screen",
+    "active": false,
+    "tag": "Untagged",
+    "layer": 5,
+    "components": [
+     {
+      "type": "Transform",
+      "p": [
+       0,
+       0,
+       0
+      ],
+      "r": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ],
+      "e": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "type": "RectTransform",
+      "anchoredPosition": [
+       0,
+       0
+      ],
+      "sizeDelta": [
+       0,
+       0
+      ],
+      "anchorMin": [
+       0,
+       0
+      ],
+      "anchorMax": [
+       1,
+       1
+      ],
+      "pivot": [
+       0.5,
+       0.5
+      ]
+     },
+     {
+      "type": "Image",
+      "enabled": true,
+      "sprite": null,
+      "color": [
+       0,
+       0,
+       0,
+       0.6
+      ],
+      "raycastTarget": true,
+      "imageType": "Simple",
+      "fillMethod": "Horizontal",
+      "fillOrigin": 0,
+      "fillAmount": 1,
+      "preserveAspect": false
+     },
+     {
+      "type": "Script",
+      "script": "Gravity.UIScreen",
+      "enabled": true,
+      "fields": {
+       "kind": "Pause"
+      }
+     }
+    ],
+    "children": [
+     {
+      "id": "g13",
+      "name": "Title",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 5,
+      "components": [
+       {
+        "type": "Transform",
+        "p": [
+         0,
+         0,
+         0
+        ],
+        "r": [
+         0,
+         0,
+         0,
+         1
+        ],
+        "s": [
+         1,
+         1,
+         1
+        ],
+        "e": [
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "RectTransform",
+        "anchoredPosition": [
+         0,
+         120
+        ],
+        "sizeDelta": [
+         1200,
+         160
+        ],
+        "anchorMin": [
+         0.5,
+         0.5
+        ],
+        "anchorMax": [
+         0.5,
+         0.5
+        ],
+        "pivot": [
+         0.5,
+         0.5
+        ]
+       },
+       {
+        "type": "Text",
+        "enabled": true,
+        "text": "PAUSED",
+        "font": null,
+        "fontStyle": "Bold",
+        "fontSize": 110,
+        "lineSpacing": 1,
+        "richText": true,
+        "alignment": "MiddleCenter",
+        "horizontalOverflow": "Overflow",
+        "color": [
+         1,
+         1,
+         1,
+         1
+        ],
+        "raycastTarget": false
+       }
+      ],
+      "children": []
+     },
+     {
+      "id": "g15",
+      "name": "Resume",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 5,
+      "components": [
+       {
+        "type": "Transform",
+        "p": [
+         0,
+         0,
+         0
+        ],
+        "r": [
+         0,
+         0,
+         0,
+         1
+        ],
+        "s": [
+         1,
+         1,
+         1
+        ],
+        "e": [
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "RectTransform",
+        "anchoredPosition": [
+         0,
+         -60
+        ],
+        "sizeDelta": [
+         400,
+         110
+        ],
+        "anchorMin": [
+         0.5,
+         0.5
+        ],
+        "anchorMax": [
+         0.5,
+         0.5
+        ],
+        "pivot": [
+         0.5,
+         0.5
+        ]
+       },
+       {
+        "type": "Image",
+        "enabled": true,
+        "sprite": {
+         "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+        },
+        "color": [
+         0.96,
+         0.62,
+         0.16,
+         1
+        ],
+        "raycastTarget": true,
+        "imageType": "Simple",
+        "fillMethod": "Horizontal",
+        "fillOrigin": 0,
+        "fillAmount": 1,
+        "preserveAspect": false
+       },
+       {
+        "type": "Button",
+        "enabled": true,
+        "interactable": true,
+        "transition": "ColorTint",
+        "onClick": {
+         "persistent": []
+        }
+       },
+       {
+        "type": "Script",
+        "script": "Gravity.ButtonAction",
+        "enabled": true,
+        "fields": {
+         "action": "Resume",
+         "scene": "",
+         "message": "",
+         "variable": "Score",
+         "value": 1,
+         "target": null,
+         "sound": {
+          "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+         }
+        }
+       }
+      ],
+      "children": [
+       {
+        "id": "g14",
+        "name": "Label",
+        "active": true,
+        "tag": "Untagged",
+        "layer": 5,
+        "components": [
+         {
+          "type": "Transform",
+          "p": [
+           0,
+           0,
+           0
+          ],
+          "r": [
+           0,
+           0,
+           0,
+           1
+          ],
+          "s": [
+           1,
+           1,
+           1
+          ],
+          "e": [
+           0,
+           0,
+           0
+          ]
+         },
+         {
+          "type": "RectTransform",
+          "anchoredPosition": [
+           0,
+           0
+          ],
+          "sizeDelta": [
+           0,
+           0
+          ],
+          "anchorMin": [
+           0,
+           0
+          ],
+          "anchorMax": [
+           1,
+           1
+          ],
+          "pivot": [
+           0.5,
+           0.5
+          ]
+         },
+         {
+          "type": "Text",
+          "enabled": true,
+          "text": "RESUME",
+          "font": null,
+          "fontStyle": "Bold",
+          "fontSize": 40,
+          "lineSpacing": 1,
+          "richText": true,
+          "alignment": "MiddleCenter",
+          "horizontalOverflow": "Overflow",
+          "color": [
+           0.1,
+           0.08,
+           0.05,
+           1
+          ],
+          "raycastTarget": false
+         }
+        ],
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "g17",
+      "name": "Restart",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 5,
+      "components": [
+       {
+        "type": "Transform",
+        "p": [
+         0,
+         0,
+         0
+        ],
+        "r": [
+         0,
+         0,
+         0,
+         1
+        ],
+        "s": [
+         1,
+         1,
+         1
+        ],
+        "e": [
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "RectTransform",
+        "anchoredPosition": [
+         0,
+         -200
+        ],
+        "sizeDelta": [
+         400,
+         110
+        ],
+        "anchorMin": [
+         0.5,
+         0.5
+        ],
+        "anchorMax": [
+         0.5,
+         0.5
+        ],
+        "pivot": [
+         0.5,
+         0.5
+        ]
+       },
+       {
+        "type": "Image",
+        "enabled": true,
+        "sprite": {
+         "asset": "d5cbf338729eb6d4e41b68ee043762ff"
+        },
+        "color": [
+         0.8,
+         0.8,
+         0.85,
+         1
+        ],
+        "raycastTarget": true,
+        "imageType": "Simple",
+        "fillMethod": "Horizontal",
+        "fillOrigin": 0,
+        "fillAmount": 1,
+        "preserveAspect": false
+       },
+       {
+        "type": "Button",
+        "enabled": true,
+        "interactable": true,
+        "transition": "ColorTint",
+        "onClick": {
+         "persistent": []
+        }
+       },
+       {
+        "type": "Script",
+        "script": "Gravity.ButtonAction",
+        "enabled": true,
+        "fields": {
+         "action": "Restart",
+         "scene": "",
+         "message": "",
+         "variable": "Score",
+         "value": 1,
+         "target": null,
+         "sound": {
+          "asset": "5cb31f8394e1a6ea3b8ad19dff38ee06"
+         }
+        }
+       }
+      ],
+      "children": [
+       {
+        "id": "g16",
+        "name": "Label",
+        "active": true,
+        "tag": "Untagged",
+        "layer": 5,
+        "components": [
+         {
+          "type": "Transform",
+          "p": [
+           0,
+           0,
+           0
+          ],
+          "r": [
+           0,
+           0,
+           0,
+           1
+          ],
+          "s": [
+           1,
+           1,
+           1
+          ],
+          "e": [
+           0,
+           0,
+           0
+          ]
+         },
+         {
+          "type": "RectTransform",
+          "anchoredPosition": [
+           0,
+           0
+          ],
+          "sizeDelta": [
+           0,
+           0
+          ],
+          "anchorMin": [
+           0,
+           0
+          ],
+          "anchorMax": [
+           1,
+           1
+          ],
+          "pivot": [
+           0.5,
+           0.5
+          ]
+         },
+         {
+          "type": "Text",
+          "enabled": true,
+          "text": "RESTART",
+          "font": null,
+          "fontStyle": "Bold",
+          "fontSize": 40,
+          "lineSpacing": 1,
+          "richText": true,
+          "alignment": "MiddleCenter",
+          "horizontalOverflow": "Overflow",
+          "color": [
+           0.1,
+           0.08,
+           0.05,
+           1
+          ],
+          "raycastTarget": false
+         }
+        ],
+        "children": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "g19",
+    "name": "Message",
+    "active": true,
+    "tag": "Untagged",
+    "layer": 5,
+    "components": [
+     {
+      "type": "Transform",
+      "p": [
+       0,
+       0,
+       0
+      ],
+      "r": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ],
+      "e": [
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "type": "RectTransform",
+      "anchoredPosition": [
+       0,
+       230
+      ],
+      "sizeDelta": [
+       1400,
+       140
+      ],
+      "anchorMin": [
+       0.5,
+       0.5
+      ],
+      "anchorMax": [
+       0.5,
+       0.5
+      ],
+      "pivot": [
+       0.5,
+       0.5
+      ]
+     },
+     {
+      "type": "Text",
+      "enabled": true,
+      "text": "",
+      "font": null,
+      "fontStyle": "Bold",
+      "fontSize": 70,
+      "lineSpacing": 1,
+      "richText": true,
+      "alignment": "MiddleCenter",
+      "horizontalOverflow": "Overflow",
+      "color": [
+       1,
+       0.88,
+       0.35,
+       1
+      ],
+      "raycastTarget": false
+     },
+     {
+      "type": "Script",
+      "script": "Gravity.MessageText",
+      "enabled": true,
+      "fields": {}
+     }
+    ],
+    "children": []
+   }
+  ]
+ }
+}
