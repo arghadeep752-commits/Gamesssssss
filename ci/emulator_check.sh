@@ -32,6 +32,9 @@ if [ -n "$APK" ] && [ -n "$PKG" ]; then
   adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
   sleep 15; shot 8_game
   adb logcat -d -s GravityGame:D | tail -n 20
+  # the launcher: app icons of the editor and the exported game
+  adb shell input keyevent 3; sleep 3
+  adb shell input swipe 360 1450 360 250 350; sleep 3; shot 9_launcher
 else
   echo "FAIL no APK was built on the device"; RESULT=1
 fi
