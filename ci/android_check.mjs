@@ -54,20 +54,23 @@ shot('3b_touch');
 await call('undo'); await wait(500);
 await check('hierarchy drag & drop (long-press, move, release)', async () => {
   await call('deselectAll'); await wait(600); // nothing selected: no particle preview running while we drag
-  const h = await last('hier'); const iCam = h.nodes.findIndex(n => n.n === 'Main Camera'); const iP = h.nodes.findIndex(n => n.n === 'Player');
   const rowY = (i) => Math.round((104 + 22 * i + 11) * 2);
-  // a busy emulator can be slow to notice the long press, so hold longer on the second try
-  let kids = null, tries = 0;
-  for (const hold of [900, 1600]) {
-    tries++;
-    adb(`input motionevent DOWN 200 ${rowY(iCam)}`); await wait(hold);
-    for (let k = 1; k <= 8; k++) { adb(`input motionevent MOVE 200 ${Math.round(rowY(iCam) + (rowY(iP) - rowY(iCam)) * k / 8)}`); await wait(60); }
-    await wait(300); adb(`input motionevent UP 200 ${rowY(iP)}`); await wait(1200);
-    const h2 = await last('hier'); const pl = h2.nodes.find(n => n.n === 'Player'); kids = pl ? pl.c.map(x => x.n) : null;
-    if (kids && kids.includes('Main Camera')) break;
-  }
-  return { iCam, iP, kids, tries };
-}, r => r.kids && r.kids.includes('Main Camera'));
+  const parentOf = (h, name) => { let par = null; const walk = (ns, p) => { for (const n of ns) { if (n.n === name) par = p; walk(n.c || [], n.n); } }; walk(h.nodes, '(root)'); return par; };
+  const drag = async (from, to, hold) => {
+    adb(`input motionevent DOWN 200 ${rowY(from)}`); await wait(hold);
+    for (let k = 1; k <= 8; k++) { adb(`input motionevent MOVE 200 ${Math.round(rowY(from) + (rowY(to) - rowY(from)) * k / 8)}`); await wait(60); }
+    await wait(300); adb(`input motionevent UP 200 ${rowY(to)}`); await wait(1200);
+  };
+  const h = await last('hier'); const iCam = h.nodes.findIndex(n => n.n === 'Main Camera'); const iP = h.nodes.findIndex(n => n.n === 'Player');
+  await drag(iCam, iP, 900);
+  const camParent = parentOf(await last('hier'), 'Main Camera');
+  if (camParent === 'Player') return { iCam, iP, camParent };
+  // rows below an open object move, so try again with the top two rows (nothing above them can open or close)
+  if (camParent !== '(root)') { await call('undo'); await wait(800); }
+  const h3 = await last('hier'); const iL = h3.nodes.findIndex(n => n.n === 'Directional Light'), iC = h3.nodes.findIndex(n => n.n === 'Main Camera');
+  await drag(iL, iC, 1200);
+  return { iCam, iP, camParent, top: h3.nodes.slice(0, 5).map(n => n.n + (n.c && n.c.length ? '(' + n.c.length + ')' : '')), lightParent: parentOf(await last('hier'), 'Directional Light') };
+}, r => r.camParent === 'Player' || r.lightParent === 'Main Camera');
 shot('3c_dragdrop');
 await call('undo'); await wait(500);
 const playerZ = () => c.eval(`window.gravity.core.engine.findByName('Player').transform.position.z`);
