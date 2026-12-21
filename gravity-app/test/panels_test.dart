@@ -7,6 +7,7 @@ import 'package:gamemaker/hierarchy.dart';
 import 'package:gamemaker/profiler.dart';
 import 'package:gamemaker/project_panel.dart';
 import 'package:gamemaker/theme.dart';
+import 'package:gamemaker/widgets.dart';
 
 /// Renders each editor panel at phone size (no WebView needed) so a panel that throws while
 /// building fails CI instead of showing up as a grey box on the phone. Layout overflows are
@@ -109,6 +110,13 @@ void main() {
     };
     await guarded(() => t.pump(const Duration(milliseconds: 50)));
     expect(find.text('Rotation'), findsWidgets);
+  });
+
+  testWidgets('Panel tabs fit a narrow strip', (t) async {
+    const tabs = [('Project', Icons.folder_outlined), ('Console', Icons.terminal), ('Animation', Icons.animation), ('Profiler', Icons.speed)];
+    await pumpPanel(t, PanelTabs(tabs: tabs, active: 3, onTab: (_) {}, trailing: const [SizedBox(width: 24), SizedBox(width: 24)]), w: 170, h: 24);
+    expect(find.text('Profiler'), findsOneWidget);
+    expect(find.text('Console'), findsNothing); // icon only
   });
 
   testWidgets('Profiler draws samples', (t) async {

@@ -61,9 +61,11 @@ class _ProfilerPanelState extends State<ProfilerPanel> {
           Expanded(child: Text(cur == null ? 'Waiting for samples… press Play to profile your game.' : '${cur['playing'] == true ? 'Play mode' : 'Editor'}   ${n(cur, 'fps').toStringAsFixed(0)} FPS   CPU ${n(cur, 'cpu').toStringAsFixed(2)} ms', style: G.t(size: 11.5, color: G.textDim), overflow: TextOverflow.ellipsis)),
         ]),
         Expanded(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          child: LayoutBuilder(builder: (lctx, bc) {
+            final listW = bc.maxWidth < 360 ? 86.0 : 120.0; // narrow panel (Tall layout): smaller module list
+            return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Container(
-              width: 120,
+              width: listW,
               color: G.list,
               child: ListView(children: [
                 for (var i = 0; i < modules.length; i++)
@@ -81,7 +83,7 @@ class _ProfilerPanelState extends State<ProfilerPanel> {
                     onTapDown: (d) {
                       final box = context.findRenderObject() as RenderBox?;
                       if (box == null || samples.isEmpty) return;
-                      final w = box.size.width - 121;
+                      final w = box.size.width - listW - 1;
                       final i = ((d.localPosition.dx / math.max(1, w)) * 180).floor() - (180 - samples.length);
                       setState(() => picked = i < 0 || i >= samples.length ? null : i);
                     },
@@ -92,7 +94,8 @@ class _ProfilerPanelState extends State<ProfilerPanel> {
                 SizedBox(height: 58, child: cur == null ? const SizedBox() : _details(cur)),
               ]),
             ),
-          ]),
+          ]);
+          }),
         ),
       ]),
     );

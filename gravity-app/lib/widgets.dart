@@ -249,11 +249,13 @@ class GCheck extends StatelessWidget {
 /// Single-line text field that commits on Enter or when it loses focus, and follows outside
 /// changes while it is not being edited.
 class GTextField extends StatefulWidget {
-  const GTextField({super.key, required this.value, required this.onCommit, this.numeric = false, this.hint, this.mono = false, this.height = 22, this.autofocus = false, this.onChanged, this.maxLines = 1, this.align = TextAlign.left, this.enabled = true, this.selectAllOnFocus = false, this.display, this.fontSize});
+  const GTextField({super.key, required this.value, required this.onCommit, this.numeric = false, this.hint, this.mono = false, this.height = 22, this.autofocus = false, this.onChanged, this.maxLines = 1, this.align = TextAlign.left, this.enabled = true, this.selectAllOnFocus = false, this.display, this.fontSize, this.fill});
   final String value;
   /// Shown instead of [value] while the field is not being edited (e.g. a shortened number).
   final String? display;
   final double? fontSize;
+  /// Background override (Unity tints animated fields red while recording, blue in preview).
+  final Color? fill;
   final ValueChanged<String> onCommit;
   final ValueChanged<String>? onChanged;
   final bool numeric;
@@ -315,7 +317,7 @@ class _GTextFieldState extends State<GTextField> {
     return Container(
       height: multi ? null : widget.height,
       constraints: multi ? BoxConstraints(minHeight: widget.height) : null,
-      decoration: BoxDecoration(color: G.field, border: Border.all(color: focused ? G.accent : G.fieldBorder), borderRadius: BorderRadius.circular(2)),
+      decoration: BoxDecoration(color: widget.fill ?? G.field, border: Border.all(color: focused ? G.accent : G.fieldBorder), borderRadius: BorderRadius.circular(2)),
       alignment: multi ? Alignment.topLeft : Alignment.centerLeft,
       child: TextField(
         controller: c,
@@ -429,7 +431,7 @@ class Splitter extends StatelessWidget {
 }
 
 /// Tab strip on top of a panel.
-class PanelTabs extends StatelessWidget {
+class PanelTabs extends StatefulWidget {
   const PanelTabs({super.key, required this.tabs, required this.active, required this.onTab, this.trailing = const [], this.onDoubleTap});
   final List<(String, IconData)> tabs;
   final int active;
@@ -437,32 +439,74 @@ class PanelTabs extends StatelessWidget {
   final List<Widget> trailing;
   final ValueChanged<int>? onDoubleTap;
   @override
+  State<PanelTabs> createState() => _PanelTabsState();
+}
+
+Widget _maybeTip(String? tip, Widget child) => tip == null ? child : Tooltip(message: tip, child: child);
+
+class _PanelTabsState extends State<PanelTabs> {
+  final activeKey = GlobalKey();
+  int shown = -1;
+
+  @override
   Widget build(BuildContext context) {
+    final tabs = widget.tabs, active = widget.active;
+    if (shown != active) {
+      shown = active;
+      // keep the active tab in view when the strip is narrower than its tabs
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = activeKey.currentContext;
+        if (c == null || !mounted) return;
+        Scrollable.ensureVisible(c, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+        Scrollable.ensureVisible(c, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+      });
+    }
     return Container(
       height: 24,
       color: G.tabStrip,
-      child: Row(children: [
-        for (var i = 0; i < tabs.length; i++)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onTab(i),
-            onDoubleTap: onDoubleTap == null ? null : () => onDoubleTap!(i),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                color: i == active ? G.panel : G.tabOff,
-                border: Border(top: BorderSide(color: i == active ? const Color(0xFF5A5A5A) : Colors.transparent, width: 1), right: const BorderSide(color: G.border)),
-              ),
+      child: LayoutBuilder(builder: (ctx, bc) {
+        // On a narrow strip the inactive tabs show only their icons (the active one keeps its name).
+        var need = 0.0;
+        for (final t in tabs) {
+          need += 38 + t.$1.length * 6.9;
+        }
+        final compact = need > bc.maxWidth - widget.trailing.length * 24;
+        return Row(children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
               child: Row(children: [
-                Icon(tabs[i].$2, size: 13, color: i == active ? G.text : G.textDim),
-                const SizedBox(width: 5),
-                Text(tabs[i].$1, style: G.t(size: 12, color: i == active ? G.textHi : G.textDim, weight: i == active ? FontWeight.w500 : FontWeight.w400)),
+                for (var i = 0; i < tabs.length; i++)
+                  GestureDetector(
+                    key: i == active ? activeKey : null,
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => widget.onTab(i),
+                    onDoubleTap: widget.onDoubleTap == null ? null : () => widget.onDoubleTap!(i),
+                    child: _maybeTip(
+                      compact && i != active ? tabs[i].$1 : null,
+                      Container(
+                        height: 24,
+                        padding: EdgeInsets.symmetric(horizontal: compact && i != active ? 8 : 10),
+                        decoration: BoxDecoration(
+                          color: i == active ? G.panel : G.tabOff,
+                          border: Border(top: BorderSide(color: i == active ? const Color(0xFF5A5A5A) : Colors.transparent, width: 1), right: const BorderSide(color: G.border)),
+                        ),
+                        child: Row(children: [
+                          Icon(tabs[i].$2, size: 13, color: i == active ? G.text : G.textDim),
+                          if (!compact || i == active) ...[
+                            const SizedBox(width: 5),
+                            Text(tabs[i].$1, style: G.t(size: 12, color: i == active ? G.textHi : G.textDim, weight: i == active ? FontWeight.w500 : FontWeight.w400)),
+                          ],
+                        ]),
+                      ),
+                    ),
+                  ),
               ]),
             ),
           ),
-        const Spacer(),
-        ...trailing,
-      ]),
+          ...widget.trailing,
+        ]);
+      }),
     );
   }
 }

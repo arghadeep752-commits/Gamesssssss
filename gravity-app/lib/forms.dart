@@ -434,6 +434,8 @@ class _VecFieldState extends State<_VecField> {
   Widget build(BuildContext context) {
     final names = _l(widget.d['names']).map((x) => '$x').toList();
     final v = scrub ?? vals;
+    final anim = widget.d['anim'];
+    final fill = anim == 'rec' ? const Color(0xFF6A3535) : anim == 'prev' ? const Color(0xFF2F4B6E) : null;
     return Padding(
       padding: EdgeInsets.only(left: 6.0 + widget.depth * 12, right: 6, top: 1.5, bottom: 1.5),
       child: Row(children: [
@@ -466,6 +468,7 @@ class _VecFieldState extends State<_VecField> {
                 value: fmtNum(v[i], isInt: isInt),
                 display: fitNum(v[i], cap, isInt: isInt),
                 fontSize: fs,
+                fill: fill,
                 numeric: true,
                 onCommit: (s) {
                   final arr = vals.map((x) => fmtNum(x) as Object).toList();

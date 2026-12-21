@@ -84,9 +84,12 @@ try {
     await call('anim', { op: 'record', on: true }); await call('anim', { op: 'time', t: 0.25 });
     const f = await last('form', "m.name === 'inspector'"); const tr = f.items.find(i => i.k === 'comp' && i.l === 'Transform');
     await call('formAction', { form: 'inspector', id: tr.items[1].id, op: 'set', value: ['0', '45', '0'] });
-    const info = await last('anim'); await call('anim', { op: 'record', on: false }); await call('anim', { op: 'preview', on: false });
-    return info.props.map(p => p.prop + ':' + p.keys.length).join(',');
-  }, r => /localEulerAngles\.y:1/.test(r) && /localPosition\.y:3/.test(r));
+    const info = await last('anim'); await wait(250);
+    const f2 = await last('form', "m.name === 'inspector'"); const tr2 = f2.items.find(i => i.k === 'comp' && i.l === 'Transform');
+    const tint = tr2.items.map(i => i.anim || '-').join(',');
+    await call('anim', { op: 'record', on: false }); await call('anim', { op: 'preview', on: false });
+    return info.props.map(p => p.prop + ':' + p.keys.length).join(',') + ' tint=' + tint;
+  }, r => /localEulerAngles\.y:1/.test(r) && /localPosition\.y:3/.test(r) && /tint=rec,rec,-/.test(r));
   await check('animated clip plays in Play mode', async () => {
     await call('play'); await wait(700); const y = await c.eval(`(() => { const g = [...window.gravity.core.engine.gos].filter(o => o.name === 'Cube').pop(); return g ? g.transform.localPosition.y : null; })()`); await call('stop'); await wait(300); return y;
   }, y => y !== null && y > 0.3);

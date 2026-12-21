@@ -392,7 +392,12 @@ class EditorCore {
   selectAsset(f) { this.selected = null; this.selection = []; this.selectedAsset = f; if (this.sceneView) this.sceneView.rebuildSelection(); this.inspector.push(); this.postSel(); this.pushState(); }
   selectAssetByGuid(g) { const f = this.project.byGuid(g); if (!f) return; this.selectAsset(f); this.post({ t: 'reveal', path: f.path }); }
   refreshInspector() { this.inspector.push(); }
-  liveInspector() { const now = performance.now(); if (now - (this.lastLive || 0) > 80) { this.lastLive = now; this.inspector.push(); } }
+  liveInspector() {
+    // throttled, but the last change always shows (trailing push)
+    const now = performance.now();
+    if (now - (this.lastLive || 0) > 80) { this.lastLive = now; this.inspector.push(); return; }
+    if (!this.liveTimer) this.liveTimer = setTimeout(() => { this.liveTimer = null; this.lastLive = performance.now(); this.inspector.push(); }, 90);
+  }
   refreshAll() { this.pushHier(); this.inspector.push(); if (this.sceneView) { this.sceneView.rebuildSelection(); this.sceneView.rebuildIcons(); } this.pushState(); this.requestRender(); }
   markDirty() { if (this.engine.playing) { this.requestRender(); return; } if (!this.dirty) { this.dirty = true; this.hierDirty = true; } this.pushState(); this.requestRender(); }
 

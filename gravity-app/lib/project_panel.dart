@@ -325,7 +325,7 @@ class _ProjectPanelState extends State<ProjectPanel> {
                       )
                     : GridView.builder(
                         padding: const EdgeInsets.all(6),
-                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: tile + 18, mainAxisExtent: tile + 30, crossAxisSpacing: 2, mainAxisSpacing: 2),
+                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: tile + 18, mainAxisExtent: tile + 34, crossAxisSpacing: 2, mainAxisSpacing: 2),
                         itemCount: items.length,
                         itemBuilder: (ctx, i) {
                           final f = items[i];
@@ -398,7 +398,7 @@ class _AssetItemState extends State<_AssetItem> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
               decoration: BoxDecoration(color: on ? G.sel : null, borderRadius: BorderRadius.circular(2)),
-              child: Text(f.baseName, style: G.t(size: 11, color: on ? G.textHi : G.text), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+              child: Text(f.baseName, style: G.t(size: 11, color: on ? G.textHi : G.text), maxLines: f.baseName.contains(' ') ? 2 : 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
             ),
           ]);
     body = Listener(

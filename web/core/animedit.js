@@ -89,6 +89,14 @@ export class AnimEditor {
     if (!this.saved || !this.root) return;
     for (const c of this.clipList()) { const clip = this.eng.assets.getLoaded(c.guid); if (!clip) continue; for (const cv of clip.curves) { const k = bindingKey(cv); if (this.saved.has(k)) continue; const v = readValue(this.root, cv); if (v !== null) this.saved.set(k, { c: cv, v }); } }
   }
+  // 'rec' / 'prev' when this property of go is driven by the open clip (the Inspector tints it like Unity)
+  animState(go, type, base) {
+    const clip = this.clip; if (!this.open || !this.preview || !clip || !this.root || !go) return null;
+    if (go !== this.root && !go.transform.IsChildOf(this.root.transform)) return null;
+    const path = pathOf(this.root, go);
+    const hit = clip.curves.some(c => (c.path || '') === path && (c.type === type || (type === 'Transform' && c.type === 'RectTransform')) && (c.prop === base || c.prop.startsWith(base + '.')));
+    return hit ? (this.record ? 'rec' : 'prev') : null;
+  }
   sample() {
     const clip = this.clip; if (!this.preview || !clip || !this.root) return;
     this.snapshotCurves();
@@ -170,13 +178,13 @@ export class AnimEditor {
     const clip = this.clip;
     switch (a.op) {
       case 'open': this.open = true; await this.onSelection(); return this.info();
-      case 'close': this.stopPreview(); this.open = false; this.core.requestRender(); return null;
+      case 'close': this.stopPreview(); this.open = false; this.core.refreshInspector(); this.core.requestRender(); return null;
       case 'refresh': await this.onSelection(); return this.info();
       case 'setClip': this.stopPreviewKeep(); this.clipGuid = a.guid; await this.eng.assets.load(a.guid); this.undo = []; this.redo = []; if (this.preview) { this.snapshotCurves(); this.sample(); } this.push(); return null;
       case 'createClip': return this.createClip(a.name);
       case 'time': this.time = this.snapT(a.t); if (this.root && this.clip && !this.preview) this.startPreview(); else this.sample(); this.push(); return null;
       case 'preview': if (a.on) this.startPreview(); else this.stopPreview(); this.core.refreshInspector(); this.core.requestRender(); this.push(); return null;
-      case 'record': if (a.on) { if (!this.clip) { toast('Create an Animation Clip first'); return null; } this.startPreview(); this.record = true; } else this.record = false; this.push(); return null;
+      case 'record': if (a.on) { if (!this.clip) { toast('Create an Animation Clip first'); return null; } this.startPreview(); this.record = true; } else this.record = false; this.core.refreshInspector(); this.push(); return null;
       case 'play': if (a.on && this.clip) { this.startPreview(); this.playing = true; } else this.playing = false; this.push(); return null;
       case 'step': { const fr = this.fr; const len = clip ? clip.length : 0; let t = this.time;
         if (a.to === 'start') t = 0; else if (a.to === 'end') t = len; else if (a.to === 'next') t += 1 / fr; else if (a.to === 'prev') t = Math.max(0, t - 1 / fr);

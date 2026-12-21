@@ -306,12 +306,17 @@ function componentBlock(core, f, go, c, ci) {
   if (c instanceof MonoBehaviour) { const file = core.project.ofType('MonoScript').find(x => x.path.endsWith('/' + T.name + '.cs')); script = file ? file.path : null; }
   return { k: 'comp', id, l: compTitle(c), icon: compIcon(c), en: enabledProp ? !!c.enabled : null, open, menu: menu.map(m => ({ l: m.l, disabled: m.disabled })), items: body, script };
 }
+function animTint(core, go, item, type, base) {
+  const st = core.anim && core.anim.animState(go, type, base);
+  if (st) item.anim = st;
+  return item;
+}
 function componentBody(core, f, go, c) {
   const T = c.constructor; const tn = T.$typeName; const out = [];
   if (c instanceof Transform) return [
-    f.vec('Position', 3, () => c.localPosition, v => { c.localPosition = v; }),
-    f.vec('Rotation', 3, () => c.localEulerAngles, v => { c.localEulerAngles = v; }),
-    f.vec('Scale', 3, () => c.localScale, v => { c.localScale = v; })];
+    animTint(core, go, f.vec('Position', 3, () => c.localPosition, v => { c.localPosition = v; }), 'Transform', 'localPosition'),
+    animTint(core, go, f.vec('Rotation', 3, () => c.localEulerAngles, v => { c.localEulerAngles = v; }), 'Transform', 'localEulerAngles'),
+    animTint(core, go, f.vec('Scale', 3, () => c.localScale, v => { c.localScale = v; }), 'Transform', 'localScale')];
   if (tn === 'MissingScript') return [f.note(`The associated script can not be loaded. Please fix any compile errors and assign a valid script. (${c.data && c.data.script})`, true)];
   if (tn === 'RectTransform') return rectTransformBody(core, f, go, c);
   if (c instanceof MonoBehaviour) {
@@ -354,8 +359,8 @@ function rectTransformBody(core, f, go, c) {
       if (hx === 'stretch' || vy === 'stretch') { const sd = c.sizeDelta; c.sizeDelta = new Vector2(hx === 'stretch' ? 0 : sd.x, vy === 'stretch' ? 0 : sd.y); }
       c.anchoredPosition = Vector2.zero;
     } }), min: [c.anchorMin.x, c.anchorMin.y], max: [c.anchorMax.x, c.anchorMax.y] },
-    f.vec('Pos', 2, () => c.anchoredPosition, v => { c.anchoredPosition = v; }),
-    f.vec('Width / Height', 2, () => c.sizeDelta, v => { c.sizeDelta = v; }, false, ['W', 'H']),
+    animTint(core, go, f.vec('Pos', 2, () => c.anchoredPosition, v => { c.anchoredPosition = v; }), 'RectTransform', 'anchoredPosition'),
+    animTint(core, go, f.vec('Width / Height', 2, () => c.sizeDelta, v => { c.sizeDelta = v; }, false, ['W', 'H']), 'RectTransform', 'sizeDelta'),
     f.vec('Anchors Min', 2, () => c.anchorMin, v => { c.anchorMin = v; }),
     f.vec('Anchors Max', 2, () => c.anchorMax, v => { c.anchorMax = v; }),
     f.vec('Pivot', 2, () => c.pivot, v => { c.pivot = v; }),
