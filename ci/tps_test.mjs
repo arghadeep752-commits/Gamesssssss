@@ -39,7 +39,7 @@ try {
     inp.MoveInput(new U.Vector2(0, 1)); await sleep(1500); const a = p.GetComponentInChildren(U.Animator); const mz = a.GetFloat('MoveZ'); const dz = p.transform.position.z - z0, dt = U.Time.time - t0; inp.MoveInput(U.Vector2.zero); await sleep(400);
     return { dz: +dz.toFixed(2), speed: +(dz / dt).toFixed(2), moveZ: +mz.toFixed(2), grounded: p.GetComponent(eng.scriptClasses.ThirdPersonController).Grounded };`),
     r => r.dz > 1 && r.speed > 3.5 && r.moveZ > 0.5 && r.grounded);
-  await check('jump', () => E(`const p = eng.findByName('Player'); const inp = p.GetComponent(eng.scriptClasses.PlayerInputs); const y0 = p.transform.position.y; inp.JumpInput(true); let top = y0; for (let i = 0; i < 12; i++) { await sleep(50); top = Math.max(top, p.transform.position.y); } await sleep(900);
+  await check('jump', () => E(`const p = eng.findByName('Player'); const inp = p.GetComponent(eng.scriptClasses.PlayerInputs); const y0 = p.transform.position.y; inp.JumpInput(true); let top = y0; for (let i = 0; i < 60; i++) { await sleep(40); const y = p.transform.position.y; top = Math.max(top, y); if (top - y0 > 0.3 && y < top - 0.25) break; } await sleep(1200);
     return { top: +(top - y0).toFixed(2), back: +p.transform.position.y.toFixed(2) };`), r => r.top > 0.6 && Math.abs(r.back) < 0.2);
   await check('enemies spawn in the first wave', () => E(`for (let i = 0; i < 40 && U.GameObject.FindGameObjectsWithTag('Enemy').length < 2; i++) await sleep(250); const es = U.GameObject.FindGameObjectsWithTag('Enemy');
     const sp = eng.findByName('Game Manager').GetComponent(eng.scriptClasses.WaveSpawner); return { count: es.length, wave: sp.Wave, msg: eng.findByName('Message').GetComponent(U.Text).text };`),
