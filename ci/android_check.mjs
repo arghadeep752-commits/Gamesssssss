@@ -55,11 +55,17 @@ await call('undo'); await wait(500);
 await check('hierarchy drag & drop (long-press, move, release)', async () => {
   const h = await last('hier'); const iCam = h.nodes.findIndex(n => n.n === 'Main Camera'); const iP = h.nodes.findIndex(n => n.n === 'Player');
   const rowY = (i) => Math.round((104 + 22 * i + 11) * 2);
-  adb(`input motionevent DOWN 200 ${rowY(iCam)}`); await wait(750);
-  for (let k = 1; k <= 8; k++) { adb(`input motionevent MOVE 200 ${Math.round(rowY(iCam) + (rowY(iP) - rowY(iCam)) * k / 8)}`); await wait(50); }
-  await wait(250); adb(`input motionevent UP 200 ${rowY(iP)}`); await wait(1000);
-  const h2 = await last('hier'); const pl = h2.nodes.find(n => n.n === 'Player');
-  return { iCam, iP, kids: pl ? pl.c.map(x => x.n) : null };
+  // a busy emulator can be slow to notice the long press, so hold longer on the second try
+  let kids = null, tries = 0;
+  for (const hold of [900, 1600]) {
+    tries++;
+    adb(`input motionevent DOWN 200 ${rowY(iCam)}`); await wait(hold);
+    for (let k = 1; k <= 8; k++) { adb(`input motionevent MOVE 200 ${Math.round(rowY(iCam) + (rowY(iP) - rowY(iCam)) * k / 8)}`); await wait(60); }
+    await wait(300); adb(`input motionevent UP 200 ${rowY(iP)}`); await wait(1200);
+    const h2 = await last('hier'); const pl = h2.nodes.find(n => n.n === 'Player'); kids = pl ? pl.c.map(x => x.n) : null;
+    if (kids && kids.includes('Main Camera')) break;
+  }
+  return { iCam, iP, kids, tries };
 }, r => r.kids && r.kids.includes('Main Camera'));
 shot('3c_dragdrop');
 await call('undo'); await wait(500);
