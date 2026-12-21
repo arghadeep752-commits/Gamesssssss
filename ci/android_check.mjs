@@ -53,6 +53,7 @@ await check('drag the Move gizmo', async () => {
 shot('3b_touch');
 await call('undo'); await wait(500);
 await check('hierarchy drag & drop (long-press, move, release)', async () => {
+  await call('deselectAll'); await wait(600); // nothing selected: no particle preview running while we drag
   const h = await last('hier'); const iCam = h.nodes.findIndex(n => n.n === 'Main Camera'); const iP = h.nodes.findIndex(n => n.n === 'Player');
   const rowY = (i) => Math.round((104 + 22 * i + 11) * 2);
   // a busy emulator can be slow to notice the long press, so hold longer on the second try
