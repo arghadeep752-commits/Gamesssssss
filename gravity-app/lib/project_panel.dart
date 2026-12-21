@@ -86,7 +86,7 @@ class _ProjectPanelState extends State<ProjectPanel> {
   String folder = 'Assets';
   String? fav; // asset type of the selected favorite
   String filter = '';
-  double tile = 64;
+  double tile = 54; // slider all the way left (40) shows a one-column list, like Unity
   final openFolders = <String>{'Assets', '#fav'};
   final matColors = <String, Color>{};
   final search = TextEditingController();
@@ -303,24 +303,44 @@ class _ProjectPanelState extends State<ProjectPanel> {
             decoration: BoxDecoration(color: G.list, border: Border.all(color: gridDrop && cand.isNotEmpty ? G.accentHi : Colors.transparent)),
             child: items.isEmpty
                 ? Center(child: Text(searching ? 'No matching assets' : 'This folder is empty', style: G.t(color: G.textDim)))
-                : GridView.builder(
-                    padding: const EdgeInsets.all(6),
-                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: tile + 18, mainAxisExtent: tile + 30, crossAxisSpacing: 2, mainAxisSpacing: 2),
-                    itemCount: items.length,
-                    itemBuilder: (ctx, i) {
-                      final f = items[i];
-                      return _AssetItem(
-                        key: ValueKey(f.path),
-                        file: f,
-                        selected: sel == f.path,
-                        tile: tile,
-                        thumb: thumb(f, tile),
-                        menu: () { Core.I.send('selectAsset', {'path': f.path}); return itemMenu(f); },
-                        onOpen: () => open(f),
-                        onDrop: f.dir ? (p) => dropInto(f.path, p) : null,
-                      );
-                    },
-                  ),
+                : tile <= 41
+                    ? ListView.builder(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        itemExtent: 20,
+                        itemCount: items.length,
+                        itemBuilder: (ctx, i) {
+                          final f = items[i];
+                          return _AssetItem(
+                            key: ValueKey('L${f.path}'),
+                            file: f,
+                            selected: sel == f.path,
+                            tile: 16,
+                            list: true,
+                            thumb: thumb(f, 16),
+                            menu: () { Core.I.send('selectAsset', {'path': f.path}); return itemMenu(f); },
+                            onOpen: () => open(f),
+                            onDrop: f.dir ? (p) => dropInto(f.path, p) : null,
+                          );
+                        },
+                      )
+                    : GridView.builder(
+                        padding: const EdgeInsets.all(6),
+                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: tile + 18, mainAxisExtent: tile + 30, crossAxisSpacing: 2, mainAxisSpacing: 2),
+                        itemCount: items.length,
+                        itemBuilder: (ctx, i) {
+                          final f = items[i];
+                          return _AssetItem(
+                            key: ValueKey(f.path),
+                            file: f,
+                            selected: sel == f.path,
+                            tile: tile,
+                            thumb: thumb(f, tile),
+                            menu: () { Core.I.send('selectAsset', {'path': f.path}); return itemMenu(f); },
+                            onOpen: () => open(f),
+                            onDrop: f.dir ? (p) => dropInto(f.path, p) : null,
+                          );
+                        },
+                      ),
           ),
         ),
       ),
@@ -331,10 +351,11 @@ class _ProjectPanelState extends State<ProjectPanel> {
 /// One asset in the grid: tap selects, double tap opens, long-press opens the menu, long-press and
 /// move drags it (into the Scene, the Hierarchy, an object field or another folder).
 class _AssetItem extends StatefulWidget {
-  const _AssetItem({super.key, required this.file, required this.selected, required this.tile, required this.thumb, required this.menu, required this.onOpen, this.onDrop});
+  const _AssetItem({super.key, required this.file, required this.selected, required this.tile, required this.thumb, required this.menu, required this.onOpen, this.onDrop, this.list = false});
   final FileEntry file;
   final bool selected;
   final double tile;
+  final bool list;
   final Widget thumb;
   final List<MI> Function() menu;
   final VoidCallback onOpen;
@@ -361,15 +382,25 @@ class _AssetItemState extends State<_AssetItem> {
   Widget build(BuildContext context) {
     final f = widget.file;
     final on = widget.selected || hover;
-    Widget body = Column(children: [
-      SizedBox(height: widget.tile, width: widget.tile, child: Center(child: widget.thumb)),
-      const SizedBox(height: 2),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-        decoration: BoxDecoration(color: on ? G.sel : null, borderRadius: BorderRadius.circular(2)),
-        child: Text(f.baseName, style: G.t(size: 11, color: on ? G.textHi : G.text), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
-      ),
-    ]);
+    Widget body = widget.list
+        ? Container(
+            color: on ? G.sel : null,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(children: [
+              SizedBox(width: 18, height: 18, child: Center(child: widget.thumb)),
+              const SizedBox(width: 5),
+              Expanded(child: Text(f.dir ? f.baseName : f.name, style: G.t(size: 11.5, color: on ? G.textHi : G.text), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ]),
+          )
+        : Column(children: [
+            SizedBox(height: widget.tile, width: widget.tile, child: Center(child: widget.thumb)),
+            const SizedBox(height: 2),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+              decoration: BoxDecoration(color: on ? G.sel : null, borderRadius: BorderRadius.circular(2)),
+              child: Text(f.baseName, style: G.t(size: 11, color: on ? G.textHi : G.text), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+            ),
+          ]);
     body = Listener(
       onPointerDown: (e) { down = e.localPosition; moved = 0; },
       onPointerMove: (e) { moved += e.delta.distance; },
@@ -396,12 +427,14 @@ class _AssetItemState extends State<_AssetItem> {
     );
     final drop = widget.onDrop;
     if (drop != null) {
+      // The builder must return the tile itself, not `body` (which becomes this DragTarget).
+      final tile = body;
       body = DragTarget<DragPayload>(
         onWillAcceptWithDetails: (d) => d.data.path != f.path,
         onMove: (_) { if (!hover) setState(() => hover = true); },
         onLeave: (_) => setState(() => hover = false),
         onAcceptWithDetails: (d) { setState(() => hover = false); drop(d.data); },
-        builder: (ctx, cand, rej) => body,
+        builder: (ctx, cand, rej) => tile,
       );
     }
     return MenuAnchor(controller: ctl, menuChildren: buildMenu(items), child: body);

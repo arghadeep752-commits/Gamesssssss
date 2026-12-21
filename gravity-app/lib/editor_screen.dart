@@ -172,6 +172,7 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
           case 'animator': openAnimatorWindow(); break;
           case 'animation': showTab('animation'); break;
           case 'profiler': showTab('profiler'); break;
+          case 'showTab': showTab('${m['tab'] ?? 'project'}'); break;
           case 'undoHistory': openUndoHistory(); break;
           case 'layout': setState(() { lay.preset = '${m['preset'] ?? 'default'}'; lay.save(); }); break;
           case 'close': _closeProject(); break;
@@ -458,7 +459,10 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
 
   /* ------------------------------------------------------------------ top bar */
   Widget topBar(EditorState st, double width) {
-    final compact = width < 760;
+    // Below ~700 dp the menus fold into one button; below ~1100 dp the Layers and Layout
+    // drop-downs show icons only, so the full Unity menu bar still fits on a phone.
+    final compact = width < 700;
+    final iconDrops = width < 1100;
     Widget playBtn(IconData ic, bool on, VoidCallback onTap, String tip) => Tooltip(
           message: tip,
           child: InkWell(
@@ -478,10 +482,10 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
           child: Container(
             height: 24,
             margin: const EdgeInsets.symmetric(horizontal: 1),
-            padding: EdgeInsets.only(left: compact ? 5 : 7, right: 2),
+            padding: EdgeInsets.only(left: iconDrops ? 5 : 7, right: 2),
             decoration: BoxDecoration(color: const Color(0xFF3A3A3A), borderRadius: BorderRadius.circular(3)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (compact) Icon(icon, size: 15, color: G.text) else Text(label, style: G.t(size: 11.5)),
+              if (iconDrops) Icon(icon, size: 15, color: G.text) else Text(label, style: G.t(size: 11.5)),
               const Icon(Icons.arrow_drop_down, size: 15, color: G.textDim),
             ]),
           ),
@@ -496,13 +500,21 @@ class EditorScreenState extends State<EditorScreen> with WidgetsBindingObserver 
         if (compact)
           MenuButton(items: () => allMenus(st), child: const SizedBox(width: 34, height: 32, child: Icon(Icons.menu, size: 18, color: G.text)))
         else
-          ConstrainedBox(constraints: BoxConstraints(maxWidth: width * 0.5), child: MenuBar(children: buildMenuBar(allMenus(st)))),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: math.max<double>(120, width - (iconDrops ? 360 : 470))),
+            child: ClipRect(child: MenuBar(children: buildMenuBar(allMenus(st), compact: width < 900))),
+          ),
         Expanded(
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            playBtn(st.playing ? Icons.stop : Icons.play_arrow, st.playing, () => Core.I.send(st.playing ? 'stop' : 'play'), st.playing ? 'Stop' : 'Play'),
-            playBtn(Icons.pause, st.paused, () => Core.I.send('pause', {}), 'Pause'),
-            playBtn(Icons.skip_next, false, () => Core.I.send('step'), 'Step'),
-          ]),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                playBtn(st.playing ? Icons.stop : Icons.play_arrow, st.playing, () => Core.I.send(st.playing ? 'stop' : 'play'), st.playing ? 'Stop' : 'Play'),
+                playBtn(Icons.pause, st.paused, () => Core.I.send('pause', {}), 'Pause'),
+                playBtn(Icons.skip_next, false, () => Core.I.send('step'), 'Step'),
+              ]),
+            ),
+          ),
         ),
         GIconButton(Icons.undo, tooltip: st.undo == null ? 'Undo' : 'Undo ${st.undo}', width: 26, onTap: st.undo == null || st.playing ? null : () => Core.I.send('undo')),
         GIconButton(Icons.redo, tooltip: st.redo == null ? 'Redo' : 'Redo ${st.redo}', width: 26, onTap: st.redo == null || st.playing ? null : () => Core.I.send('redo')),

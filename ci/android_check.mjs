@@ -75,6 +75,8 @@ await check('APK built on the phone', () => built, b => b && /Build completed/.t
 fs.writeFileSync('/tmp/built_pkg.txt', 'com.defaultcompany.rollaball');
 
 // ---- Animation window, Profiler, layouts ----
+execSync('adb shell input keyevent 4'); await wait(1200); // close the Build window
+shot('7b_after_build');
 await call('create', { kind: 'Cube' }); await wait(600);
 await toDart({ t: 'cmd', cmd: 'animation' }); await wait(1500);
 await check('Animation window: create a clip and key it', async () => {
@@ -94,6 +96,8 @@ await call('setTool', { tool: 'move' }); await call('setPref', { key: 'drawMode'
 await toDart({ t: 'cmd', cmd: 'layout', preset: 'default' }); await wait(800);
 await toDart({ t: 'cmd', cmd: 'settings', page: 'Physics' }); await wait(1500); shot('d_physics');
 execSync('adb shell input keyevent 4'); await wait(800);
+await toDart({ t: 'cmd', cmd: 'showTab', tab: 'project' }); await wait(600);
+await call('selectAsset', { path: 'Assets/Scripts/PlayerController.cs' }); await wait(1200); shot('e_project');
 const errs = c.logs.filter(l => l.type === 'error' || l.type === 'exception');
 console.log((errs.length ? 'WARN ' : 'ok   ') + 'web console errors: ' + errs.length, errs.slice(0, 5).map(l => l.text.slice(0, 300)));
 c.close();

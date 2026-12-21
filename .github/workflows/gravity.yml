@@ -110,9 +110,15 @@ jobs:
           tail -n 5 ../logs/analyze.txt
           exit $code
 
-      - name: Unit tests
+      - name: Unit and panel tests
         working-directory: gravity-app
-        run: flutter test 2>&1 | tail -n 30
+        run: |
+          set +e
+          flutter test > ../logs/flutter-test.txt 2>&1
+          code=$?
+          grep -E "LAYOUT WARNING" ../logs/flutter-test.txt | sort | uniq -c | head -n 40
+          tail -n 80 ../logs/flutter-test.txt
+          exit $code
 
       - name: Build the APK
         working-directory: gravity-app

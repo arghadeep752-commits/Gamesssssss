@@ -49,7 +49,7 @@ class _ViewportPanelState extends State<ViewportPanel> {
         ),
       );
 
-  List<Widget> sceneChips(EditorState st) {
+  List<Widget> sceneChips(EditorState st, bool narrow) {
     final s = Core.I.send;
     void pref(String k, Object v) => s('setPref', {'key': k, 'value': v});
     final dm = st.prefStr('drawMode', 'shaded');
@@ -79,7 +79,7 @@ class _ViewportPanelState extends State<ViewportPanel> {
             const MI.sep(),
             MI('Lighting Settings...', onTap: widget.onLighting),
           ]),
-      _MenuChip(icon: Icons.category_outlined, label: 'Gizmos', on: st.pref('gizmos', true), tip: 'Gizmos', items: () => [
+      _MenuChip(icon: Icons.category_outlined, label: narrow ? null : 'Gizmos', on: st.pref('gizmos', true), tip: 'Gizmos', items: () => [
             MI('Show Gizmos', checked: st.pref('gizmos', true), onTap: () => pref('gizmos', !st.pref('gizmos', true))),
             MI('Show Grid', checked: st.pref('grid', true), onTap: () => pref('grid', !st.pref('grid', true))),
             MI('Grid Plane', children: [for (final a in ['X', 'Y', 'Z']) MI(a, checked: st.prefStr('gridAxis', 'Y') == a, onTap: () => pref('gridAxis', a))]),
@@ -93,14 +93,14 @@ class _ViewportPanelState extends State<ViewportPanel> {
     ];
   }
 
-  List<Widget> gameChips(EditorState st) {
+  List<Widget> gameChips(EditorState st, bool narrow) {
     final s = Core.I.send;
     void pref(String k, Object v) => s('setPref', {'key': k, 'value': v});
     final aspect = '${st.prefs['aspect'] ?? 'free'}';
     final ai = aspects.indexWhere((a) => a.$1 == aspect);
     final mute = st.pref('muteAudio');
     return [
-      SizedBox(width: 104, height: 20, child: GDropdown(height: 20, options: aspects.map((a) => a.$2).toList(), index: ai < 0 ? 0 : ai, label: ai <= 0 ? 'Free Aspect' : aspects[ai].$1, onSelect: (i) => pref('aspect', aspects[i].$1))),
+      SizedBox(width: narrow ? 84 : 104, height: 20, child: GDropdown(height: 20, options: aspects.map((a) => a.$2).toList(), index: ai < 0 ? 0 : ai, label: ai <= 0 ? (narrow ? 'Free' : 'Free Aspect') : aspects[ai].$1, onSelect: (i) => pref('aspect', aspects[i].$1))),
       const SizedBox(width: 2),
       _ChipIcon(Icons.fullscreen, on: st.pref('maximizeOnPlay'), tip: 'Maximize On Play', onTap: () => pref('maximizeOnPlay', !st.pref('maximizeOnPlay'))),
       _ChipIcon(mute ? Icons.volume_off : Icons.volume_up_outlined, on: mute, tip: 'Mute Audio', onTap: () => pref('muteAudio', !mute)),
@@ -125,14 +125,20 @@ class _ViewportPanelState extends State<ViewportPanel> {
               tab('Scene', Icons.grid_4x4, scene, () => s('setMode', {'mode': 'scene'})),
               tab('Game', Icons.sports_esports_outlined, !scene, () => s('setMode', {'mode': 'game'})),
               Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    reverse: true,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: scene ? sceneChips(st) : gameChips(st)),
-                  ),
-                ),
+                child: LayoutBuilder(builder: (lctx, box) {
+                  // Like Unity, the view options sit on the right. When the view is narrow the
+                  // labels collapse to icons; anything that still doesn't fit scrolls, with a fade.
+                  final narrow = box.maxWidth < (scene ? 300 : 230);
+                  final chips = Row(mainAxisSize: MainAxisSize.min, children: scene ? sceneChips(st, narrow) : gameChips(st, narrow));
+                  return ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (r) => const LinearGradient(colors: [Color(0x00000000), Color(0xFF000000)], stops: [0, 1]).createShader(Rect.fromLTWH(0, 0, 14, r.height)),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: SingleChildScrollView(scrollDirection: Axis.horizontal, reverse: true, padding: const EdgeInsets.only(left: 10), child: chips),
+                    ),
+                  );
+                }),
               ),
             ]),
           ),

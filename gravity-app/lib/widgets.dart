@@ -23,6 +23,22 @@ void showToast(String msg, [String kind = '']) {
   ));
 }
 
+/// A number shortened to fit [maxChars] characters (fewer decimals), for narrow fields.
+String fitNum(num v, int maxChars, {bool isInt = false}) {
+  final full = fmtNum(v, isInt: isInt);
+  if (full.length <= maxChars || isInt) return full;
+  for (var d = 4; d >= 0; d--) {
+    var s = v.toStringAsFixed(d);
+    if (s.contains('.')) {
+      s = s.replaceFirst(RegExp(r'0+$'), '');
+      if (s.endsWith('.')) s = s.substring(0, s.length - 1);
+    }
+    if (s == '-0') s = '0';
+    if (s.length <= maxChars) return s;
+  }
+  return v.toStringAsExponential(0);
+}
+
 String fmtNum(num? v, {bool isInt = false}) {
   if (v == null) return '0';
   if (isInt || v == v.roundToDouble() && v.abs() < 1e12) return v.round().toString();
@@ -49,12 +65,12 @@ class MI {
 }
 
 /// Top-level items of the editor's menu bar (File, Edit...): compact like a desktop menu bar.
-List<Widget> buildMenuBar(List<MI> items) => [
+List<Widget> buildMenuBar(List<MI> items, {bool compact = false}) => [
       for (final m in items)
         SubmenuButton(
-          style: const ButtonStyle(padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)), minimumSize: WidgetStatePropertyAll(Size(0, 32))),
+          style: ButtonStyle(padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: compact ? 6 : 8)), minimumSize: const WidgetStatePropertyAll(Size(0, 32))),
           menuChildren: buildMenu(m.children ?? const []),
-          child: Text(m.label, style: G.t(size: 12.5)),
+          child: Text(m.label, style: G.t(size: compact ? 12 : 12.5)),
         ),
     ];
 
@@ -233,8 +249,11 @@ class GCheck extends StatelessWidget {
 /// Single-line text field that commits on Enter or when it loses focus, and follows outside
 /// changes while it is not being edited.
 class GTextField extends StatefulWidget {
-  const GTextField({super.key, required this.value, required this.onCommit, this.numeric = false, this.hint, this.mono = false, this.height = 22, this.autofocus = false, this.onChanged, this.maxLines = 1, this.align = TextAlign.left, this.enabled = true, this.selectAllOnFocus = false});
+  const GTextField({super.key, required this.value, required this.onCommit, this.numeric = false, this.hint, this.mono = false, this.height = 22, this.autofocus = false, this.onChanged, this.maxLines = 1, this.align = TextAlign.left, this.enabled = true, this.selectAllOnFocus = false, this.display, this.fontSize});
   final String value;
+  /// Shown instead of [value] while the field is not being edited (e.g. a shortened number).
+  final String? display;
+  final double? fontSize;
   final ValueChanged<String> onCommit;
   final ValueChanged<String>? onChanged;
   final bool numeric;
@@ -251,16 +270,24 @@ class GTextField extends StatefulWidget {
 }
 
 class _GTextFieldState extends State<GTextField> {
-  late final TextEditingController c = TextEditingController(text: widget.value);
+  late final TextEditingController c = TextEditingController(text: widget.display ?? widget.value);
   final f = FocusNode();
   bool focused = false;
+  String get shown => widget.display ?? widget.value;
   @override
   void initState() {
     super.initState();
     f.addListener(() {
       if (!mounted) return;
+      if (f.hasFocus && !focused && widget.display != null && c.text != widget.value) {
+        c.text = widget.value; // edit the full value, not the shortened one
+        c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length);
+      }
       if (f.hasFocus && widget.selectAllOnFocus) c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length);
-      if (!f.hasFocus && focused) _commit();
+      if (!f.hasFocus && focused) {
+        _commit();
+        if (c.text == widget.value) c.text = shown;
+      }
       setState(() => focused = f.hasFocus);
     });
   }
@@ -268,7 +295,7 @@ class _GTextFieldState extends State<GTextField> {
   @override
   void didUpdateWidget(GTextField old) {
     super.didUpdateWidget(old);
-    if (!f.hasFocus && c.text != widget.value) c.text = widget.value;
+    if (!f.hasFocus && c.text != shown) c.text = shown;
   }
 
   void _commit() {
@@ -298,12 +325,12 @@ class _GTextFieldState extends State<GTextField> {
         maxLines: widget.maxLines,
         minLines: 1,
         textAlign: widget.align,
-        style: widget.mono ? G.m(size: 12) : G.t(color: widget.enabled ? G.text : G.textOff),
+        style: widget.mono ? G.m(size: widget.fontSize ?? 12) : G.t(size: widget.fontSize ?? G.fs, color: widget.enabled ? G.text : G.textOff),
         cursorWidth: 1.2,
         cursorColor: G.textHi,
         keyboardType: widget.numeric ? const TextInputType.numberWithOptions(signed: true, decimal: true) : (multi ? TextInputType.multiline : TextInputType.text),
         textInputAction: multi ? TextInputAction.newline : TextInputAction.done,
-        decoration: InputDecoration(isCollapsed: true, border: InputBorder.none, hintText: widget.hint, hintStyle: G.t(color: G.textOff), contentPadding: const EdgeInsets.fromLTRB(5, 4, 5, 4)),
+        decoration: InputDecoration(isCollapsed: true, border: InputBorder.none, hintText: widget.hint, hintStyle: G.t(color: G.textOff), contentPadding: EdgeInsets.fromLTRB(widget.fontSize != null && widget.fontSize! < G.fs ? 3 : 5, 4, 3, 4)),
         onChanged: widget.onChanged,
         onSubmitted: (_) => _commit(),
         onTapOutside: (_) => f.unfocus(),

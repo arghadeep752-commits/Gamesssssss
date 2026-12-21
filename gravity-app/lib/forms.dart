@@ -457,16 +457,23 @@ class _VecFieldState extends State<_VecField> {
             ),
           ),
           Expanded(
-            child: GTextField(
-              key: ValueKey('$id/$i'),
-              value: fmtNum(v[i], isInt: isInt),
-              numeric: true,
-              onCommit: (s) {
-                final arr = vals.map((x) => fmtNum(x) as Object).toList();
-                arr[i] = s;
-                act(widget.form, id, 'set', arr);
-              },
-            ),
+            child: LayoutBuilder(builder: (ctx, bc) {
+              // Narrow inspector (phone): smaller text and fewer decimals so the number fits.
+              final fs = bc.maxWidth < 52 ? 11.5 : G.fs;
+              final cap = math.max(3, ((bc.maxWidth - 7) / (fs * 0.6)).floor());
+              return GTextField(
+                key: ValueKey('$id/$i'),
+                value: fmtNum(v[i], isInt: isInt),
+                display: fitNum(v[i], cap, isInt: isInt),
+                fontSize: fs,
+                numeric: true,
+                onCommit: (s) {
+                  final arr = vals.map((x) => fmtNum(x) as Object).toList();
+                  arr[i] = s;
+                  act(widget.form, id, 'set', arr);
+                },
+              );
+            }),
           ),
           if (i < v.length - 1) const SizedBox(width: 3),
         ],

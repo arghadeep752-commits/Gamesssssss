@@ -228,7 +228,7 @@ Future<void> exportApk(BuildContext context, {required bool run}) async {
     final b = Map<String, dynamic>.from(await Core.I.call('bundle') as Map);
     if (b['ok'] != true) {
       error = 'Fix the script errors first:\n${((b['errors'] as List?) ?? const []).join('\n')}';
-      say(error ?? '', 100);
+      say(error, 100);
       done.value = true;
       return;
     }

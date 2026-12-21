@@ -150,7 +150,7 @@ class _AnimationPanelState extends State<AnimationPanel> {
           return Container(
             color: a['record'] == true ? const Color(0xFF3A2A2A) : G.panel,
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(width: leftW, child: _left(a, clips)),
+              SizedBox(width: leftW, child: _left(a, clips, leftW < 250)),
               const VerticalDivider(width: 1, color: G.border),
               Expanded(child: _right(a)),
             ]),
@@ -171,13 +171,13 @@ class _AnimationPanelState extends State<AnimationPanel> {
       );
 
   /* ------------------------------------------------------------------ left: toolbar + properties */
-  Widget _left(Map<String, dynamic> a, List<Map<String, dynamic>> clips) {
+  Widget _left(Map<String, dynamic> a, List<Map<String, dynamic>> clips, bool narrow) {
     final fr = (a['frameRate'] as num?)?.toInt() ?? 60;
     final preview = a['preview'] == true, record = a['record'] == true, playing = a['playing'] == true;
     final clipIdx = clips.indexWhere((c) => c['guid'] == a['clip']);
     final props = ((a['props'] as List?) ?? const []).map((x) => Map<String, dynamic>.from(x as Map)).toList();
     final gs = groups(props);
-    Widget btn(IconData ic, String tip, VoidCallback onTap, {bool on = false, Color? color}) => GIconButton(ic, tooltip: tip, on: on, color: color, width: 24, height: 22, size: 15, onTap: onTap);
+    Widget btn(IconData ic, String tip, VoidCallback onTap, {bool on = false, Color? color}) => GIconButton(ic, tooltip: tip, on: on, color: color, width: narrow ? 22 : 24, height: 22, size: 15, onTap: onTap);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         height: 24,
@@ -186,18 +186,19 @@ class _AnimationPanelState extends State<AnimationPanel> {
         child: Row(children: [
           InkWell(
             onTap: () => op('preview', {'on': !preview}),
-            child: Container(height: 20, padding: const EdgeInsets.symmetric(horizontal: 6), alignment: Alignment.center, decoration: BoxDecoration(color: preview ? const Color(0xFF4F6E8E) : const Color(0xFF3F3F3F), borderRadius: BorderRadius.circular(3)), child: Text('Preview', style: G.t(size: 11.5, color: preview ? G.textHi : G.text))),
+            child: Container(height: 20, padding: EdgeInsets.symmetric(horizontal: narrow ? 4 : 6), alignment: Alignment.center, decoration: BoxDecoration(color: preview ? const Color(0xFF4F6E8E) : const Color(0xFF3F3F3F), borderRadius: BorderRadius.circular(3)), child: Text('Preview', style: G.t(size: 11.5, color: preview ? G.textHi : G.text))),
           ),
           btn(Icons.fiber_manual_record, record ? 'Recording: changes become keys' : 'Record mode', () => op('record', {'on': !record}), on: record, color: _keyRed),
-          btn(Icons.skip_previous, 'First frame', () => op('step', {'to': 'start'})),
+          if (!narrow) btn(Icons.skip_previous, 'First frame', () => op('step', {'to': 'start'})),
           btn(Icons.keyboard_double_arrow_left, 'Previous keyframe', () => op('step', {'to': 'prevKey'})),
           btn(playing ? Icons.pause : Icons.play_arrow, playing ? 'Pause' : 'Play', () => op('play', {'on': !playing}), on: playing),
           btn(Icons.keyboard_double_arrow_right, 'Next keyframe', () => op('step', {'to': 'nextKey'})),
-          btn(Icons.skip_next, 'Last frame', () => op('step', {'to': 'end'})),
+          if (!narrow) btn(Icons.skip_next, 'Last frame', () => op('step', {'to': 'end'})),
+          const SizedBox(width: 2),
           Expanded(
             child: ValueListenableBuilder<double>(
               valueListenable: Core.I.animTime,
-              builder: (ctx, t, _) => GTextField(value: '${(t * fr).round()}', numeric: true, height: 20, onCommit: (v) { final f = int.tryParse(v.trim()); if (f != null) op('time', {'t': f / fr}); }),
+              builder: (ctx, t, _) => GTextField(value: '${(t * fr).round()}', numeric: true, height: 20, fontSize: 11.5, onCommit: (v) { final f = int.tryParse(v.trim()); if (f != null) op('time', {'t': f / fr}); }),
             ),
           ),
         ]),
