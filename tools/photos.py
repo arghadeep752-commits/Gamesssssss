@@ -14,7 +14,7 @@ WANT = {  # kind: Poly Haven ids in order of preference, words to search for if 
     "wallpaint": (["painted_plaster_wall", "white_plaster_02", "beige_wall_001"], ["plaster", "wall"], .055), "plaster": (["plaster_grey_04", "white_plaster_rough_01"], ["plaster"], .13),
     "oxide": (["concrete_floor_02", "polished_concrete_01", "smooth_concrete_floor", "concrete_floor_worn_001"], ["concrete", "floor"], .075), "terrazzo": (["terrazzo_tiles", "granite_tile"], ["terrazzo"], .13),
     "cement": (["concrete_floor_worn_001", "concrete_wall_008"], ["concrete"], .11), "tiles": (["long_white_tiles", "white_tiles"], ["tiles"], .16),
-    "wood": (["dark_wood", "oak_veneer_01", "wood_table", "wood_table_001"], ["wood", "table"], .13), "metal": (["blue_metal_plate", "metal_plate_02", "green_metal_rust", "rusty_metal_02"], ["metal", "plate"], .06),
+    "wood": (["dark_wood", "oak_veneer_01", "wood_table", "wood_table_001"], ["wood", "table"], .13), "metal": (["green_metal_rust", "metal_plate_02", "rusty_metal_02"], ["metal", "plate"], .06),
     "cloth": (["cotton_jersey", "fabric_pattern_07", "rough_linen"], ["fabric"], .1), "leather": (["fabric_leather_02", "brown_leather"], ["leather"], .08)}
 API = "https://api.polyhaven.com/"
 
@@ -42,7 +42,7 @@ for kind, (ids, words, k) in WANT.items():
         big = np.asarray(Image.fromarray(np.tile((np.clip(a.mean(2), 0, 1) ** (1 / 2.2) * 255).astype(np.uint8), (3, 3))).filter(ImageFilter.GaussianBlur(110)), np.float32)[1024:2048, 1024:2048] / 255
         d = a.mean(2) / np.maximum(big ** 2.2, .01)
         tone = a / np.maximum(a.mean(2, keepdims=True), .01)
-        tone = 1 + (tone / tone.mean((0, 1)) - 1) * .35              # a little of the photo's own colour variation
+        tone = 1 + (tone / tone.mean((0, 1)) - 1) * .12              # a little of the photo's own colour variation
         d = np.clip(d / d.mean(), .2, 2.2)
         d = 1 + (d - d.mean()) * min(1.0, k / max(float(d.std()), 1e-3))   # never stronger than its cap
         res = np.clip(d[..., None] * tone * .5, 0, 1) ** (1 / 2.2)

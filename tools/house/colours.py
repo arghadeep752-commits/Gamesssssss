@@ -33,3 +33,4 @@ COL.update({  # Vikku
     "eye_wet": (.55, .50, .44), "lungi_grey": (.22, .22, .23), "lungi_check": (.13, .13, .15), "lungi_border": (.05, .05, .07),
 })
 EMIT["glow_phone"] = (14, 16, 18)
+EMIT.update({"far_window": (.55, .33, .12), "sky_low": (.020, .017, .022), "sky_high": (.006, .008, .016)})

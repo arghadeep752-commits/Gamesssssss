@@ -97,6 +97,7 @@ namespace EvilVlogger
             var tex = Resources.Load<Texture2D>("Photos/" + kind);
             if (tex != null) { m.mainTexture = tex; m.SetFloat("_Detail", 1f); m.mainTextureScale = Vector2.one * (kind == "cloth" ? 2.2f : kind == "leather" || kind == "card" ? 1.6f : kind == "wood" ? 0.9f : kind == "metal" ? 0.8f : kind == "tiles" ? 1f : 0.5f); }
             m.SetFloat("_Glow", kind == "glow" ? 1f : 0f);
+            if (kind == "sky") m.SetFloat("_Glow", 0.0001f);
             return cache[kind] = m;
         }
 
@@ -278,10 +279,11 @@ namespace EvilVlogger
             }
         }
 
-        public void Relight(Component t, float lift = 0.6f)
+        public void Relight(Component t, float lift = 0.6f, float boost = 0f)
         {
             Vector3 c, d;
             LightAt(t.transform.position + Vector3.up * lift, out c, out d);
+            if (boost > 0f) { c = Vector3.Lerp(c, new Vector3(0.46f, 0.47f, 0.48f), boost); d = Vector3.Lerp(d, t.transform.forward + Vector3.up * 0.3f, boost); }
             foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
             {
                 r.GetPropertyBlock(block);

@@ -157,8 +157,9 @@ def refine(g):
         cn = [c / max(np.linalg.norm(c), 1e-9) for c in cn]
         mid = sum(p) / len(p)
         if len(p) == 4:
-            a = min(40, max(1, int(math.ceil(max(np.linalg.norm(p[1] - p[0]), np.linalg.norm(p[2] - p[3])) / CELL))))
-            b = min(40, max(1, int(math.ceil(max(np.linalg.norm(p[3] - p[0]), np.linalg.norm(p[2] - p[1])) / CELL))))
+            far = np.linalg.norm(mid[:2] - np.array([6.0, 4.5])) > 10 or m == "ground"
+            a = 1 if far else min(40, max(1, int(math.ceil(max(np.linalg.norm(p[1] - p[0]), np.linalg.norm(p[2] - p[3])) / CELL))))
+            b = 1 if far else min(40, max(1, int(math.ceil(max(np.linalg.norm(p[3] - p[0]), np.linalg.norm(p[2] - p[1])) / CELL))))
             U = [np.asarray(q, float) for q in uv]
             mix = lambda q, s, t: (q[0] * (1 - s) + q[1] * s) * (1 - t) + (q[3] * (1 - s) + q[2] * s) * t
             for i in range(a):
@@ -201,7 +202,7 @@ def enc(c):
 
 def write(w, name, pivot, V, NR, UV, M, C1, C2):
     """One object: shared vertices, one sub-mesh per surface kind."""
-    kind = ["glow" if m in EMIT else "glass" if m == "glass" else SLOT.get(m, "plain") for m in M]
+    kind = ["sky" if m in ("far_window", "sky_low", "sky_high") else "glow" if m in EMIT else "glass" if m == "glass" else SLOT.get(m, "plain") for m in M]
     key = np.concatenate([np.round(V, 4), np.round(NR, 2), np.round(UV, 3), C1, C2], axis=1)
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
     inv = inv.reshape(-1, 3)
@@ -272,7 +273,8 @@ def main():
             if LP is off[0]:                                    # window bars are finer than the mesh: soften the moonlight
                 e = smooth(pos[first], NR[first], e, .22, 30, 2)
             e = e + smooth(pos[first], NR[first], b)
-            cols.append(enc(np.where(em.sum(1, keepdims=True) > 0, em * .6, e[inv] * al)))
+            own = np.array([m not in ("far_window", "sky_low", "sky_high") for m in M]).repeat(3)[:, None]
+            cols.append(enc(np.where(em.sum(1, keepdims=True) > 0, np.where(own, em * .6, em), e[inv] * al)))
         nv, nt = write(w, n, (0, 0, 0), V, NR, UV, M, *cols)
         tot[0] += nv; tot[1] += nt
         seen.append((V, cols))

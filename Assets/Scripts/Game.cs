@@ -640,6 +640,39 @@ namespace EvilVlogger
             hud.Target(aim.verb(), aim.label(), aim.hold > 0f ? held / aim.hold : 0f);
         }
 
+#if EV_AUTOTEST
+        /// <summary>Stand near something, look at it and use it, by the same rules as a player. Says what the button read.</summary>
+        public string TestUse(string label)
+        {
+            foreach (Target t in targets)
+            {
+                if (!t.on() || t.label() != label) continue;
+                Vector3 at = t.at();
+                for (int k = 0; k < 64; k++)
+                {
+                    float a = k % 16 * 22.5f * Mathf.Deg2Rad, r = 0.75f + k / 16 * 0.28f, y = at.y > world.data.storey - 0.05f ? world.data.storey : 0f;
+                    Vector3 p = new Vector3(at.x + Mathf.Sin(a) * r, y + 0.03f, at.z + Mathf.Cos(a) * r);
+                    if (world.RoomAt(p) == null || Physics.CheckCapsule(p + Vector3.up * 0.35f, p + Vector3.up * 1.4f, 0.27f, 1, QueryTriggerInteraction.Ignore)) continue;
+                    player.Teleport(p);
+                    Vector3 to = at - (p + Vector3.up * player.eye);
+                    player.yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+                    player.pitch = Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg;
+                    player.Apply();
+                    Physics.SyncTransforms();
+                    Aim(0f);
+                    if (aim != t) continue;
+                    string v = t.verb();
+                    t.go();
+                    return v;
+                }
+                return "";
+            }
+            return null;
+        }
+        public string[] TestOrder { get { return password.Split(' '); } }
+        public void TestType(string[] w) { typed.Clear(); typed.AddRange(w); }
+#endif
+
         void LateUpdate()
         {
             Transform c = player != null && player.cam.enabled ? player.cam.transform : menuCam.transform;

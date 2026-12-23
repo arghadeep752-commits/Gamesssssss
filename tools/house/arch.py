@@ -131,7 +131,6 @@ class House:
                 ubox(g, ax, c, u - 0.006, u + 0.006, z0, z1, ins * 0.07, 0.012, "grille_iron")
             for z in (z0 + (z1 - z0) * 0.25, z0 + (z1 - z0) * 0.75):
                 ubox(g, ax, c, u0, u1, z - 0.01, z + 0.01, ins * 0.07, 0.014, "grille_iron")
-            vface(self.g["glass"], ax, c, u0 + fr, u1 - fr, z0 + fr, z1 - fr, 1, "glass")
         elif kind in ("door", "main"):
             for s, rn in zip((1, -1), sides):
                 for a, b, p, q in ((u0 - 0.06, u0, z0, z1 + 0.06), (u1, u1 + 0.06, z0, z1 + 0.06), (u0, u1, z1, z1 + 0.06)):
@@ -239,6 +238,34 @@ class House:
                 vface(g, "y", wall + s2 * 0.001, v - w / 2, v + w / 2, zf + 1.4, zf + 1.4 + h, s2, "paint_patch")
                 g.cyl((wall, v, zf + 1.44 + h), (wall + s2 * 0.03, v, zf + 1.45 + h), 0.0025, "steel_worn", seg=6)
 
+    def street(self):
+        """What the windows look out on: neighbours' houses, a compound wall, a few lit windows, the night sky."""
+        g, rng = self.g["outside"], np.random.default_rng(23)
+        for x, y, w, d, h in ((-9, 3, 5, 7, 6.4), (-8.5, 11.5, 5, 6, 3.4), (3.5, 17.5, 8, 5, 6.2), (13.5, 18, 7, 5, 9.2), (20.5, 9.5, 5, 7, 6.3), (20, 1, 5, 6, 3.3),
+                              (15.5, -11, 7, 5, 6.5), (6, -12, 7, 5, 3.6), (-3.5, -11.5, 6, 5, 9.4)):
+            g.box((x, y, h / 2), (w, d, h), "ext_paint")
+            g.box((x, y, h + .06), (w + .5, d + .5, .12), "roof")
+            tx, ty = L.W / 2 - x, L.D / 2 - y                                  # windows on the side that looks at us
+            ax, sg = ("x", np.sign(ty)) if abs(ty) / d > abs(tx) / w else ("y", np.sign(tx))
+            face, run = (y + sg * d / 2, (x - w / 2, x + w / 2)) if ax == "x" else (x + sg * w / 2, (y - d / 2, y + d / 2))
+            for fl in range(int(h // 3)):
+                for u in np.arange(run[0] + 1.1, run[1] - .9, 1.9):
+                    lit = rng.random() < .3
+                    ubox(g, ax, face, u - .5, u + .5, fl * 3 + 1.0, fl * 3 + 2.1, sg * .02, .04, "far_window" if lit else "hole_black")
+                    for k in range(1, 5):
+                        ubox(g, ax, face, u - .5 + k * .2 - .012, u - .5 + k * .2 + .012, fl * 3 + 1.0, fl * 3 + 2.1, sg * .05, .02, "grille_iron")
+        for a, b in (((-3, -4), (15, -4)), ((15, -4), (15, 13)), ((15, 13), (-3, 13)), ((-3, 13), (-3, -4))):
+            g.box(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, .8), (abs(a[0] - b[0]) + .15, abs(a[1] - b[1]) + .15, 1.6), "bare_plaster")
+        s, z0, z1 = 32.0, -.2, 26.0
+        cx, cy = L.W / 2, L.D / 2
+        for k in range(16):                                                    # the sky, facing inwards: there is always something to draw
+            a, b = k * math.pi / 8, (k + 1) * math.pi / 8
+            p, q = (cx + s * math.cos(a), cy + s * math.sin(a)), (cx + s * math.cos(b), cy + s * math.sin(b))
+            for lo, hi, m in ((z0, 5.0, "sky_low"), (5.0, z1, "sky_high")):
+                g.face([g.vert((*q, lo)), g.vert((*p, lo)), g.vert((*p, hi)), g.vert((*q, hi))], m)
+            g.face([g.vert((*q, z1)), g.vert((*p, z1)), g.vert((cx, cy, z1 + 3))], "sky_high")
+        hface(g, (cx - s, cy - s, cx + s, cy + s), -.16, "ground")
+
     def build(self):
         self.walls()
         self.floors()
@@ -246,6 +273,7 @@ class House:
         self.fittings()
         hface(self.g["outside"], (-8, -8, L.W + 8, L.D + 8), -0.12, "ground")
         hface(self.g["outside"], (-0.1, -0.1, L.W + 0.1, L.D + 0.1), 2 * L.STOREY, "roof")
+        self.street()
         return self.g, self.moving
 
 

@@ -26,7 +26,7 @@ namespace EvilVlogger
         readonly List<Vector3> way = new List<Vector3>();
         Vector3 goal, lastSeen;
         int at, patrol = -1;
-        float phase, speed, timer, repath, seen, lostFor, sayT = 4f, lookYaw, stuck;
+        float shine, phase, speed, timer, repath, seen, lostFor, sayT = 4f, lookYaw, stuck;
         World.Cam fixing;
         Vector3 hips;
         static readonly int Phone = Shader.PropertyToID("_EVPhone"), PhoneDir = Shader.PropertyToID("_EVPhoneDir");
@@ -214,7 +214,8 @@ namespace EvilVlogger
             if (!asleep && state != State.Grab) Think(dt);
             Animate(dt);
             Steps();
-            world.Relight(this, 1.2f);
+            shine = Mathf.MoveTowards(shine, state == State.Grab ? 1f : 0f, dt * 3f);   // his phone lights the mask for the picture
+            world.Relight(this, 1.2f, shine);
         }
 
         void LateUpdate()

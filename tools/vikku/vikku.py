@@ -102,6 +102,7 @@ def mask(s):
         a, b, c, d = hb[k], hb[k + 1], hb[-(k + 1) % n], hb[-(k + 2) % n] if k + 2 <= n else hb[0]
         q = [g.vert(R @ np.array([p[0], -.0016, p[1]]) + T) for p in (a, b, d, c)]
         g.face(q, "print_hair")
+        g.face(q[::-1], "print_hair")                             # the strip twists: make sure one side always faces you
     for sx, cx in ((-1, -.068), (1, .07)):
         poly(g, oval(cx, .035, .043, .05), -.0016, "print_eye", R, T)
         poly(g, smooth([(cx - .045, .1 + .012 * (sx > 0)), (cx, .125), (cx + .045, .104 + .012 * (sx < 0)), (cx + .04, .118 + .008 * (sx < 0)), (cx, .143), (cx - .042, .115)]), -.0018, "print_hair", R, T)
@@ -133,9 +134,10 @@ def build():
             ((0, .012, 1.47), .172, .1, C), ((0, .014, 1.52), .115, .078, C), ((0, .012, 1.555), .064, .062, {"chest": .7, "neck": .3})], "tracksuit_teal", 28)
     s.loft([((0, .004, 1.53), .066, .064, {"chest": .7, "neck": .3}), ((0, .0, 1.6), .073, .07, {"chest": .4, "neck": .6})], "tracksuit_dark", 22, cap=(False, False))
     s.loft([((0, .01, 1.52), .05, .052, {"neck": 1.0}), ((0, .005, 1.6), .046, .05, {"neck": 1.0}), ((0, 0, 1.66), .05, .055, {"head": 1.0})], "skin", 16)
-    for z0, z1, w in ((.94, 1.12, P), (1.12, 1.32, S), (1.32, 1.52, C)):        # zip
-        s.g.box((0, -.113, (z0 + z1) / 2), (.009, .012, z1 - z0), "steel_worn")
-        s.fill(w)
+    prof = [(.95, -.121), (1.0, -.115), (1.05, -.111), (1.12, -.103), (1.2, -.102), (1.3, -.106), (1.4, -.106), (1.47, -.09), (1.52, -.066)]
+    for (z0, y0), (z1, y1) in zip(prof[:-1], prof[1:]):                         # the zip follows his chest
+        tube(s.g, [(0, y0, z0), (0, y1, z1)], .0055, "steel_worn", 6)
+        s.fill(P if z1 < 1.06 else S if z1 < 1.25 else C)
     s.loft([((0, 0, .915), .152, .11, P), ((0, 0, .945), .16, .117, P)], "tracksuit_dark", 28, cap=(False, False))
     for c, rx, ry, w in (((0, .012, 1.77), .083, .1, {"head": 1.0}),):          # the head behind the mask
         s.g.lathe([(0, -.13), (.045, -.12), (.07, -.06), (.083, .02), (.08, .08), (.05, .125), (0, .138)], c, "skin", seg=22, axis=np.diag([1, 1.18, 1.0]))

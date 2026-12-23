@@ -36,6 +36,28 @@ namespace EvilVlogger
 
         void Check(bool ok, string what) { Log((ok ? "OK    " : "WRONG ") + what); if (!ok) errors++; }
 
+        /// <summary>Press a button on the screen by what is written on it.</summary>
+        void Press(string text)
+        {
+            foreach (var b in FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None))
+            {
+                var t = b.GetComponentInChildren<UnityEngine.UI.Text>();
+                if (t != null && t.text == text) { b.onClick.Invoke(); return; }
+            }
+            Check(false, "no button called " + text);
+        }
+
+        IEnumerator Wheels()
+        {
+            var w = new System.Collections.Generic.List<UnityEngine.UI.Button>();
+            foreach (var b in FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None)) { var t = b.GetComponentInChildren<UnityEngine.UI.Text>(); if (t != null && t.text == "0") w.Add(b); }
+            w.Sort((p, q) => p.transform.position.x.CompareTo(q.transform.position.x));
+            Check(w.Count == 3, "three wheels (" + w.Count + ")");
+            for (int i = 0; i < w.Count; i++) for (int k = 0; k < g.caseCode[i] - '0'; k++) w[i].onClick.Invoke();
+            Press("Open");
+            yield return null;
+        }
+
         IEnumerator Room(string n, float x, float y, float z, float lx, float ly, float lz) { At(x, y, z, lx, ly, lz); yield return new WaitForSecondsRealtime(0.6f); yield return Snap(n); }
 
         IEnumerator Start()
@@ -43,7 +65,7 @@ namespace EvilVlogger
             Application.logMessageReceived += (m, st, t) => { if (t == LogType.Exception || t == LogType.Error) { errors++; } };
             g = GetComponent<Game>();
             Log("files go to " + Application.persistentDataPath);
-            yield return new WaitForSecondsRealtime(2.5f);
+            yield return new WaitForSecondsRealtime(26f);
             yield return Snap("01-menu");
             g.Modes(); yield return null; yield return Snap("02-modes");
             g.Settings(g.Menu); yield return null; yield return Snap("03-settings");
@@ -95,11 +117,52 @@ namespace EvilVlogger
             while (g.state != Game.S.Play) yield return null;
             Check(g.take == 2, "take " + g.take);
             g.vikku.asleep = true;
-            StartCoroutine(g.EndStream());
+            // the whole way out, by the game's own rules
+            string u;
+            foreach (string it in new[] { "Store Key", "Polaroid", "Polaroid", "Polaroid" })
+            {
+                u = g.TestUse(it);
+                Check(u == "TAKE", "take: " + it + " (" + (u ?? "not there") + ")");
+                yield return null; g.Shut(); yield return null;
+            }
+            u = g.TestUse("Bolt Cutter"); Check(u != "TAKE", "the bolt cutter cannot be taken through the locked store room door");
+            if (u != "TAKE")
+            {
+                u = g.TestUse("Store Room"); Check(u == "UNLOCK", "store room: " + u);
+                u = g.TestUse("Store Room"); Check(u == "OPEN", "store room: " + u);
+                yield return new WaitForSeconds(1f);
+                u = g.TestUse("Bolt Cutter"); Check(u == "TAKE", "bolt cutter: " + u);
+            }
+            u = g.TestUse("Calendar"); Check(u == "READ", "calendar: " + u); yield return null; g.Shut();
+            u = g.TestUse("Photo wall"); Check(u == "READ", "photo wall: " + u); yield return null; g.Shut();
+            u = g.TestUse("Prop case"); Check(u == "OPEN", "prop case: " + u); yield return null;
+            yield return Wheels();
+            Check(g.caseOpen, "the calendar's number opens the prop case"); g.Shut();
+            u = g.TestUse("Front door"); Check(u == "UNLOCK", "front door, grille: " + u);
+            yield return new WaitForSeconds(1.2f);
+            u = g.TestUse("Front door"); Check(u == "CUT", "front door, chain: " + u);
+            u = g.TestUse("Front door"); Check(u == "TRY", "front door, bolt still on: " + u);
+            foreach (string h in new[] { "Under the bed", "Behind the green screen", "Almirah" })
+            {
+                u = g.TestUse(h); Check(u == "HIDE" && g.player.hidden, "hide: " + h + " " + u);
+                yield return new WaitForSecondsRealtime(0.4f);
+                yield return Snap("22-hide-" + h.Split(' ')[0]);
+                g.hud.useHeld = true; yield return null; yield return null; g.hud.useHeld = false; yield return null;
+                Check(!g.player.hidden, "leave: " + h);
+            }
+            u = g.TestUse("His streaming PC"); Check(u == "USE", "streaming PC: " + u); yield return null;
+            Press("Clear"); foreach (string w in g.TestOrder) Press(w);
+            Press("End stream");
             yield return new WaitForSeconds(6f);
+            Check(g.finale, "the three words end the stream");
             yield return Room("23-finale-hall", 6.7f, 0f, 8.3f, 5.6f, 1.1f, 0.8f);
             yield return Room("24-finale-bedroom", 3.8f, U, 1f, 0.9f, U + 0.7f, 4.4f);
             g.Pause(); yield return null; yield return Snap("25-pause");
+            Press("Keep going"); yield return null;
+            g.vikku.asleep = true;
+            u = g.TestUse("Front door"); Check(u == "ESCAPE", "front door at the end: " + u);
+            yield return new WaitForSeconds(3f);
+            yield return Snap("26-out");
             Log(errors + " problems");
             Log("DONE");
         }
