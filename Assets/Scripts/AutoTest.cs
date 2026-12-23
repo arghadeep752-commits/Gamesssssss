@@ -125,7 +125,13 @@ namespace EvilVlogger
                 Check(u == "TAKE", "take: " + it + " (" + (u ?? "not there") + ")");
                 yield return null; g.Shut(); yield return null;
             }
-            u = g.TestUse("Bolt Cutter"); Check(u != "TAKE", "the bolt cutter cannot be taken through the locked store room door");
+            u = g.TestUse("Bolt Cutter"); Check(u != "TAKE", "the bolt cutter stays out of reach while the store room is locked");
+            // and not through the wall either, from right behind its shelf in the prop room
+            World.Item bc = g.world.items.Find(i => i.id == "bolt_cutter");
+            Vector3 sp = new Vector3(2.3f, 0.95f, 5.5f);
+            At(2.3f, 0f, 4.2f, sp.x, sp.y, sp.z); Physics.SyncTransforms();
+            yield return null; yield return null;
+            Check(!g.TestAims("Bolt Cutter"), "nothing can be grabbed through a wall");
             if (u != "TAKE")
             {
                 u = g.TestUse("Store Room"); Check(u == "UNLOCK", "store room: " + u);
@@ -145,9 +151,9 @@ namespace EvilVlogger
             foreach (string h in new[] { "Under the bed", "Behind the green screen", "Almirah" })
             {
                 u = g.TestUse(h); Check(u == "HIDE" && g.player.hidden, "hide: " + h + " " + u);
-                yield return new WaitForSecondsRealtime(0.4f);
+                yield return new WaitForSecondsRealtime(1.2f);
                 yield return Snap("22-hide-" + h.Split(' ')[0]);
-                g.hud.useHeld = true; yield return null; yield return null; g.hud.useHeld = false; yield return null;
+                g.hud.onUse(); g.hud.useHeld = true; yield return null; yield return null; g.hud.useHeld = false; yield return null;
                 Check(!g.player.hidden, "leave: " + h);
             }
             u = g.TestUse("His streaming PC"); Check(u == "USE", "streaming PC: " + u); yield return null;

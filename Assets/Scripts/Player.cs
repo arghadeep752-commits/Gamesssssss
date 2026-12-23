@@ -24,6 +24,7 @@ namespace EvilVlogger
         public int Floor { get { return transform.position.y > 1.9f ? 1 : 0; } }
         public float eye = 1.6f;
         public System.Action<bool> onStep;
+        public float hideEye;           // eye height while hiding (0 = standing)
 
         CharacterController cc;
         Vector3 velocity;
@@ -83,9 +84,9 @@ namespace EvilVlogger
             velocity = Vector3.zero;
         }
 
-        public void SetCrouch(bool c)
+        public void SetCrouch(bool c, bool force = false)
         {
-            if (crouched && !c)
+            if (crouched && !c && !force)
             {
                 // room to stand? (the stand-up capsule must not touch walls or furniture)
                 Vector3 b = transform.position + Vector3.up * (Radius + 0.05f);
@@ -123,7 +124,7 @@ namespace EvilVlogger
             float dt = Mathf.Min(Time.deltaTime, 0.1f);   // a long hitch must not throw the player through a wall
             if (dt <= 0f) return;
             Turn(dt);
-            eye = Mathf.Lerp(eye, crouched ? 0.85f : 1.6f, 1f - Mathf.Exp(-dt * 10f));
+            eye = Mathf.Lerp(eye, hidden && hideEye > 0f ? hideEye : crouched ? 0.85f : 1.6f, 1f - Mathf.Exp(-dt * 10f));
             if (frozen || hidden || hud == null)
             {
                 velocity = Vector3.zero;

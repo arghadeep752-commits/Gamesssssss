@@ -227,9 +227,9 @@ namespace EvilVlogger
             foreach (World.Cam c in world.cams) { c.on = true; c.offFor = 0f; c.cap.gameObject.SetActive(false); }
             foreach (World.Door d in world.doors) world.Use(d, false, -80f);
             Leave();
-            player.SetCrouch(false);
+            player.SetCrouch(false, true);
             player.Teleport(World.V(world.data.spawn) + Vector3.up * 0.05f);
-            player.yaw = 90f; player.pitch = 0f; player.frozen = false; player.cam.fieldOfView = 66f;
+            player.yaw = 2f; player.pitch = 0f; player.frozen = false; player.cam.fieldOfView = 66f;
             player.Apply();
             vikku.asleep = false;
             vikku.Reset();
@@ -365,9 +365,10 @@ namespace EvilVlogger
             if (vikku.Hunting && Vector3.Distance(vikku.transform.position, player.transform.position) < 4f && world.Sees(vikku.head.position, player.Head)) { hud.Message("He is looking right at you."); return; }
             inside = h;
             player.hidden = true;
-            player.SetCrouch(h.p.kind == "bed");
+            player.hideEye = h.p.kind == "bed" ? 0.12f : 0f;
             player.Teleport(h.inside);
-            player.Face(h.front);
+            player.SetCrouch(h.p.kind == "bed", true);
+            player.Face(h.look);
             hud.Hidden(true);
             sound.Play("door_close", -16f, 1.2f);
         }
@@ -376,8 +377,9 @@ namespace EvilVlogger
         {
             if (inside == null) return;
             player.hidden = false;
+            player.hideEye = 0f;
             player.Teleport(inside.front + Vector3.up * 0.05f);
-            player.SetCrouch(false);
+            player.SetCrouch(false, true);
             hud.Hidden(false);
             inside = null;
         }
@@ -625,7 +627,12 @@ namespace EvilVlogger
                 float d = v.magnitude, a = Vector3.Angle(player.Forward, v);
                 if (d > t.reach || a > Mathf.Lerp(48f, 20f, d / t.reach)) continue;
                 RaycastHit h;
-                if (Physics.Raycast(player.Head, v.normalized, out h, d, 1, QueryTriggerInteraction.Ignore) && h.distance < d - 0.55f) continue;
+                if (Physics.Raycast(player.Head, v.normalized, out h, d, 1, QueryTriggerInteraction.Ignore))
+                {
+                    string n = h.collider.name;                                 // furniture may stand a little in the way, a wall or a shut door never
+                    bool solid = n == "Wall" || n == "Slab" || n.StartsWith("door_");
+                    if (h.distance < d - (solid ? 0.12f : 0.55f)) continue;
+                }
                 float s = a + d * 6f;
                 if (s < score) { score = s; best = t; }
             }
@@ -652,7 +659,8 @@ namespace EvilVlogger
                 {
                     float a = k % 16 * 22.5f * Mathf.Deg2Rad, r = 0.75f + k / 16 * 0.28f, y = at.y > world.data.storey - 0.05f ? world.data.storey : 0f;
                     Vector3 p = new Vector3(at.x + Mathf.Sin(a) * r, y + 0.03f, at.z + Mathf.Cos(a) * r);
-                    if (world.RoomAt(p) == null || Physics.CheckCapsule(p + Vector3.up * 0.35f, p + Vector3.up * 1.4f, 0.27f, 1, QueryTriggerInteraction.Ignore)) continue;
+                    World.Room rm = world.RoomAt(p);
+                    if (rm == null || world.doors.Exists(x => x.locked && x.d.room == rm.name && x.d.name != "door_main") || Physics.CheckCapsule(p + Vector3.up * 0.35f, p + Vector3.up * 1.4f, 0.27f, 1, QueryTriggerInteraction.Ignore)) continue;
                     player.Teleport(p);
                     Vector3 to = at - (p + Vector3.up * player.eye);
                     player.yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
@@ -669,6 +677,7 @@ namespace EvilVlogger
             }
             return null;
         }
+        public bool TestAims(string label) { return aim != null && aim.label() == label; }
         public string[] TestOrder { get { return password.Split(' '); } }
         public void TestType(string[] w) { typed.Clear(); typed.AddRange(w); }
 #endif

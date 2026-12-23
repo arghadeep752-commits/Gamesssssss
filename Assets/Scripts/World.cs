@@ -29,7 +29,7 @@ namespace EvilVlogger
         public class Door { public DoorData d; public Transform node; public BoxCollider box; public float open, want, side; public bool locked; public Vector3 at; }
         public class Item { public string id, label; public Transform node; public Vector3 at; public bool taken; public Renderer[] rends; }
         public class Cam { public Piece p; public Vector3 eye, fwd; public Room room; public bool on = true; public float offFor, watching; public Transform cap; }
-        public class Hide { public Piece p; public Vector3 inside, front; }
+        public class Hide { public Piece p; public Vector3 inside, front, look; }
 
         public LevelData data;
         public readonly List<Door> doors = new List<Door>();
@@ -114,6 +114,7 @@ namespace EvilVlogger
             mesh.SetUVs(0, uv);
             mesh.SetColors(Colours(r, n));
             List<Color32> off = Colours(r, n);
+            if (name == "outside") for (int i = 0; i < n; i++) off[i] = new Color32((byte)(off[i].r * 0.55f), (byte)(off[i].g * 0.55f), (byte)(off[i].b * 0.55f), 255);   // moonlit walls stay dim
             if (isBaked)
             {
                 var o4 = new List<Vector4>(n);
@@ -243,10 +244,13 @@ namespace EvilVlogger
             }
             if (Array.IndexOf(data.hides, p.kind) >= 0)
             {
-                Vector3 inside = at + Vector3.up * (p.kind == "bed" ? 0.14f : 0f), front = at + fwd * (p.size[2] / 2f + 0.45f);
+                Vector3 inside = at, front = at + fwd * (p.size[2] / 2f + 0.45f);
                 if (p.kind == "bed") front = at + q * Vector3.right * (p.size[0] / 2f + 0.4f);
                 if (p.kind == "green_screen") { inside = at - fwd * 0.42f; front = at + fwd * 0.9f; }
-                hides.Add(new Hide { p = p, inside = inside, front = front });
+                Vector3 look = front;
+                if (p.kind == "bed") inside = at + q * Vector3.right * (p.size[0] / 2f - 0.3f);
+                if (p.kind == "green_screen") { inside += q * Vector3.left * 1.05f; look = at + q * Vector3.left * 2.6f + fwd * 1.6f; }   // at its edge, peeking past
+                hides.Add(new Hide { p = p, inside = inside, front = front, look = look });
             }
         }
 
