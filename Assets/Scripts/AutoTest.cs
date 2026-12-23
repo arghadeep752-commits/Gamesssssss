@@ -47,6 +47,8 @@ namespace EvilVlogger
             Check(false, "no button called " + text);
         }
 
+        static bool Stands(Vector3 p) { return !Physics.CheckCapsule(p + Vector3.up * 0.35f, p + Vector3.up * 1.4f, 0.26f, 1, QueryTriggerInteraction.Ignore); }
+
         IEnumerator Wheels()
         {
             var w = new System.Collections.Generic.List<UnityEngine.UI.Button>();
@@ -139,6 +141,30 @@ namespace EvilVlogger
                 yield return new WaitForSeconds(1f);
                 u = g.TestUse("Bolt Cutter"); Check(u == "TAKE", "bolt cutter: " + u);
             }
+            // every hiding place lets you out in its own room, on free floor he could walk to as well
+            foreach (World.Hide h in g.world.hides)
+            {
+                World.Room r = g.world.RoomAt(h.front);
+                bool free = Stands(h.front), walk = g.world.Path(World.V(g.world.data.spawn), h.front, way) && Vector3.Distance(way[way.Count - 1], h.front) < 0.35f;
+                Check(r != null && r.name == h.p.room && free && walk, "way out of the " + h.p.kind + " in the " + h.p.room + ": " + (r != null ? r.name : "nowhere") + ", free " + free + ", reachable " + walk);
+            }
+            // every place an item can turn up in, not only the ones drawn this time
+            foreach (World.ItemData d in g.world.data.items)
+            {
+                if (d.id == "grille_key") continue;
+                World.Item it = g.world.items.Find(i => i.id == d.id);
+                Vector3 was = it.at;
+                for (int k = 0; k < d.spots.Length; k += 3)
+                {
+                    it.at = World.V(d.spots, k);
+                    it.taken = false;
+                    it.node.gameObject.SetActive(true);
+                    Check(g.TestUse(it.label, false, it.at) == "TAKE", "in reach: " + d.id + " place " + (k / 3 + 1));
+                    it.taken = true;
+                    it.node.gameObject.SetActive(false);
+                }
+                it.at = was;
+            }
             u = g.TestUse("Calendar"); Check(u == "READ", "calendar: " + u); yield return null; g.Shut();
             u = g.TestUse("Photo wall"); Check(u == "READ", "photo wall: " + u); yield return null; g.Shut();
             u = g.TestUse("Prop case"); Check(u == "OPEN", "prop case: " + u); yield return null;
@@ -155,6 +181,8 @@ namespace EvilVlogger
                 yield return Snap("22-hide-" + h.Split(' ')[0]);
                 g.hud.onUse(); g.hud.useHeld = true; yield return null; yield return null; g.hud.useHeld = false; yield return null;
                 Check(!g.player.hidden, "leave: " + h);
+                Physics.SyncTransforms();
+                Check(Stands(g.player.transform.position), "standing free after leaving: " + h);
             }
             u = g.TestUse("His streaming PC"); Check(u == "USE", "streaming PC: " + u); yield return null;
             Press("Clear"); foreach (string w in g.TestOrder) Press(w);

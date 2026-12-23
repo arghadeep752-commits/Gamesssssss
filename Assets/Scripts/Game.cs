@@ -253,7 +253,7 @@ namespace EvilVlogger
         void Locks()
         {
             if (finale) { hud.Locks(grilleOpen && chainCut ? "The door is open. Go." : "Bolt is off" + (grilleOpen ? "" : "\nGrille still locked") + (chainCut ? "" : "\nChain still on")); return; }
-            hud.Locks("Front door\n" + (grilleOpen ? "<color=#8A8478>Grille open</color>" : "Grille") + "   " + (chainCut ? "<color=#8A8478>Chain cut</color>" : "Chain") + "   Smart bolt");
+            hud.Locks("Front door\n" + (grilleOpen ? "<color=#B9B2A4>Grille open</color>" : "Grille") + "   " + (chainCut ? "<color=#B9B2A4>Chain cut</color>" : "Chain") + "   Smart bolt");
         }
 
         // ================================================================================================ things you can do
@@ -365,7 +365,7 @@ namespace EvilVlogger
             if (vikku.Hunting && Vector3.Distance(vikku.transform.position, player.transform.position) < 4f && world.Sees(vikku.head.position, player.Head)) { hud.Message("He is looking right at you."); return; }
             inside = h;
             player.hidden = true;
-            player.hideEye = h.p.kind == "bed" ? 0.12f : 0f;
+            player.hideEye = h.p.kind == "bed" ? 0.11f : 0f;
             player.Teleport(h.inside);
             player.SetCrouch(h.p.kind == "bed", true);
             player.Face(h.look);
@@ -533,7 +533,9 @@ namespace EvilVlogger
             small.color = Ui.White;
             small.text = Peak().ToString("#,0", System.Globalization.CultureInfo.InvariantCulture) + " people watched. Nobody called anyone.";
             yield return Wait(7f);
+#if !EV_AUTOTEST
             Again();
+#endif
         }
 
         int peak;
@@ -649,12 +651,13 @@ namespace EvilVlogger
 
 #if EV_AUTOTEST
         /// <summary>Stand near something, look at it and use it, by the same rules as a player. Says what the button read.</summary>
-        public string TestUse(string label)
+        public string TestUse(string label, bool use = true, Vector3? where = null)
         {
             foreach (Target t in targets)
             {
                 if (!t.on() || t.label() != label) continue;
                 Vector3 at = t.at();
+                if (where != null && Vector3.Distance(at, where.Value) > 0.02f) continue;
                 for (int k = 0; k < 64; k++)
                 {
                     float a = k % 16 * 22.5f * Mathf.Deg2Rad, r = 0.75f + k / 16 * 0.28f, y = at.y > world.data.storey - 0.05f ? world.data.storey : 0f;
@@ -670,7 +673,7 @@ namespace EvilVlogger
                     Aim(0f);
                     if (aim != t) continue;
                     string v = t.verb();
-                    t.go();
+                    if (use) t.go();
                     return v;
                 }
                 return "";

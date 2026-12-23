@@ -245,10 +245,10 @@ namespace EvilVlogger
             if (Array.IndexOf(data.hides, p.kind) >= 0)
             {
                 Vector3 inside = at, front = at + fwd * (p.size[2] / 2f + 0.45f);
-                if (p.kind == "bed") front = at + q * Vector3.right * (p.size[0] / 2f + 0.4f);
-                if (p.kind == "green_screen") { inside = at - fwd * 0.42f; front = at + fwd * 0.9f; }
+                if (p.kind == "bed") front = at + q * Vector3.left * (p.size[0] / 2f + 0.4f);      // its open side, the other one is the wall
+                if (p.kind == "green_screen") { inside = at - fwd * 0.42f; front = at + q * Vector3.left * (p.size[0] / 2f + 0.42f); }
                 Vector3 look = front;
-                if (p.kind == "bed") inside = at + q * Vector3.right * (p.size[0] / 2f - 0.3f);
+                if (p.kind == "bed") inside = at + q * Vector3.left * (p.size[0] / 2f - 0.02f);
                 if (p.kind == "green_screen") { inside += q * Vector3.left * 1.05f; look = at + q * Vector3.left * 2.6f + fwd * 1.6f; }   // at its edge, peeking past
                 hides.Add(new Hide { p = p, inside = inside, front = front, look = look });
             }

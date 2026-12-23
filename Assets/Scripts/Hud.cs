@@ -71,7 +71,7 @@ namespace EvilVlogger
         public void Subtitle(string s, float t = 3.4f) { sub.text = s; subT = t; }
         public void Chat(string who, string s) { lines.Add(new KeyValuePair<string, float>("<color=#E3A62B>" + who + "</color> " + s, 6.5f)); if (lines.Count > 3) lines.RemoveAt(0); }
         public void Locks(string s) { locks.text = s; }
-        public void Hidden(bool on) { shade.color = new Color(0.02f, 0.02f, 0.02f, on ? 0.62f : 0f); dot.enabled = !on; }
+        public void Hidden(bool on) { shade.color = new Color(0.02f, 0.02f, 0.02f, on ? 0.4f : 0f); dot.enabled = !on; }
         public void Release() { joy = eye = press = -1; move = look = Vector2.zero; useHeld = false; }
 
         public void Target(string verbText, string name, float progress)
