@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace TradersMadness
+namespace EvilVlogger
 {
     /// <summary>
     /// The first-person player, made for a touch screen.
@@ -23,6 +23,7 @@ namespace TradersMadness
         public bool crouched, hidden, frozen;
         public int Floor { get { return transform.position.y > 1.9f ? 1 : 0; } }
         public float eye = 1.6f;
+        public System.Action<bool> onStep;
 
         CharacterController cc;
         Vector3 velocity;
@@ -42,7 +43,7 @@ namespace TradersMadness
         public static Player Create(Transform parent)
         {
             var go = new GameObject("Player");
-            go.layer = 2;   // Ignore Raycast: the trader's sight and the item checks look past the player's own body
+            go.layer = 2;   // Ignore Raycast: Vikku's sight and the item checks look past the player's own body
             go.transform.SetParent(parent, false);
             var p = go.AddComponent<Player>();
             p.cc = go.AddComponent<CharacterController>();
@@ -61,7 +62,7 @@ namespace TradersMadness
             p.cam.nearClipPlane = 0.05f;
             p.cam.farClipPlane = 90f;
             p.cam.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
-            p.cam.backgroundColor = Game.SkyColor;
+            p.cam.backgroundColor = new Color(0.008f, 0.01f, 0.018f);
             p.cam.allowMSAA = true;
             p.cam.allowHDR = false;
             var holdGo = new GameObject("Hold");
@@ -89,9 +90,9 @@ namespace TradersMadness
                 // room to stand? (the stand-up capsule must not touch walls or furniture)
                 Vector3 b = transform.position + Vector3.up * (Radius + 0.05f);
                 Vector3 t = transform.position + Vector3.up * (StandH - Radius + 0.05f);
-                if (Physics.CheckCapsule(b, t, Radius - 0.03f, Level.WallMask, QueryTriggerInteraction.Ignore))
+                if (Physics.CheckCapsule(b, t, Radius - 0.03f, 1, QueryTriggerInteraction.Ignore))
                 {
-                    if (hud != null) hud.ShowMessage("No room to stand up", 1.5f);
+                    if (hud != null) hud.Message("No room to stand up here", 1.5f);
                     return;
                 }
             }
@@ -179,6 +180,7 @@ namespace TradersMadness
             {
                 bobLow = true;
                 if (sound != null) sound.Play("footstep_" + Random.Range(1, 7), crouched ? -16f : -9f, Random.Range(0.92f, 1.08f));
+                if (onStep != null) onStep(crouched);
             }
             else if (s > 0f) bobLow = false;
             cam.transform.localPosition = new Vector3(Mathf.Cos(bob * 0.5f) * 0.012f * bobAmp, eye + s * 0.026f * bobAmp, 0f);

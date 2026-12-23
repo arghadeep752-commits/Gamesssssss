@@ -216,9 +216,39 @@ def write(w, name, pivot, V, NR, UV, M, C1, C2):
     return len(first), len(inv)
 
 
+def moving_things(out):
+    import items
+    _, moving = arch.build()
+    moving.update({n: (g, (6.2, .19, 0) if n == "door_chain" else (0, 0, 0)) for n, g in items.build().items()})
+    w = W()
+    w.i(len(moving))
+    for n, (g, pv) in moving.items():
+        V, NR, UV, M, _ = refine(g)
+        c = enc(np.array([COL.get(m, EMIT.get(m, (.5, .5, .5))) for m in M], float).repeat(3, 0))
+        write(w, n, (0, 0, 0), V, NR, UV, M, c, c)                  # lit by the probes in the game
+        w.f(pv[0], pv[2], pv[1])
+    w.save(os.path.join(out, "moving.bytes"))
+    print("moving things:", ", ".join(moving))
+
+
+def level(out):
+    U = lambda x, y, z=0.0: [round(x, 3), round(z, 3), round(y, 3)]
+    data = {
+        "rooms": [{"name": r[0], "floor": r[1], "label": r[3], "x0": r[2][0], "z0": r[2][1], "x1": r[2][2], "z1": r[2][3]} for r in L.ROOMS],
+        "walls": [{"floor": f, "alongX": ax == "x", "line": c, "a": a, "b": b, "t": t, "openings": [{"a": o[0], "b": o[1], "z0": o[2], "z1": o[3], "kind": o[4]} for o in ops]} for f, ax, c, a, b, t, ops in L.WALLS],
+        "doors": [{"name": o[5], "floor": f, "alongX": ax == "x", "line": c, "a": o[0], "b": o[1], "h": o[3], "room": L.DOORS[o[5]]["room"], "into": L.DOORS[o[5]]["into"][0] or L.DOORS[o[5]]["into"][1],
+                   "lock": L.DOORS[o[5]]["lock"] or "", "label": L.DOORS[o[5]]["label"]} for f, ax, c, a, b, t, ops in L.WALLS for o in ops if len(o) > 5],
+        "furniture": [{"kind": k, "pos": U(x, y, z), "yaw": -yaw, "room": rm, "size": [L.FOOT[k][0], L.FOOT[k][2], L.FOOT[k][1]], "solid": bool(L.FOOT[k][3])} for k, x, y, z, yaw, rm, d in L.FURNITURE],
+        "items": [{"id": k, "label": v[0], "spots": [c for s in v[1] for c in U(*s[:3])]} for k, v in L.ITEMS.items()],
+        "patrol": [c for x, y, f in L.PATROL for c in U(x, y, L.floor_z(f))], "spawn": U(L.SPAWN[0], L.SPAWN[1], L.floor_z(L.SPAWN[2])), "vikku": U(L.VIKKU_START[0], L.VIKKU_START[1], 0),
+        "stair": {"x0": L.STAIR["x0"], "x1": L.STAIR["x1"], "z0": L.STAIR["y0"], "z1": L.STAIR["y1"], "h": L.H1}, "width": L.W, "depth": L.D, "storey": L.H1, "hides": list(L.HIDES)}
+    json.dump(data, open(os.path.join(out, "level.json"), "w"), separators=(",", ":"))
+
+
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
+    moving_things(out)
     t0 = time.time()
     rooms, moving = arch.build()
     for k, x, y, z, yaw, rm, d in L.FURNITURE:
@@ -247,13 +277,6 @@ def main():
         tot[0] += nv; tot[1] += nt
         seen.append((V, cols))
         print("  %-8s %6d vertices %6d triangles, %6d light samples  %4.0fs" % (n, nv, nt, len(first), time.time() - t0), flush=True)
-    w.i(len(moving))
-    for n, (g, pv) in moving.items():
-        V, NR, UV, M, _ = refine(g)
-        al = np.array([COL.get(m, EMIT.get(m, (.5, .5, .5))) for m in M], float).repeat(3, 0)
-        c = enc(al)                                                 # moving things are lit by the probes in the game
-        nv, nt = write(w, n, (0, 0, 0), V, NR, UV, M, c, c)
-        w.f(pv[0], pv[2], pv[1])
     w.save(os.path.join(out, "house.bytes"))
     step, nx, ny, hs = .5, int(L.W / .5), int(L.D / .5), (.4, 1.4)
     pts = np.array([(((i + .5) * step), (j + .5) * step, f * L.H1 + h) for f in (0, 1) for h in hs for j in range(ny) for i in range(nx)])
@@ -264,18 +287,8 @@ def main():
         p.a(e, np.float32)
         p.a(u3(dm / np.maximum(np.linalg.norm(dm, axis=1, keepdims=True), 1e-6)), np.float32)
     p.save(os.path.join(out, "probes.bytes"))
-    U = lambda x, y, z=0.0: [round(x, 3), round(z, 3), round(y, 3)]
-    level = {
-        "rooms": [{"name": r[0], "floor": r[1], "label": r[3], "x0": r[2][0], "z0": r[2][1], "x1": r[2][2], "z1": r[2][3]} for r in L.ROOMS],
-        "walls": [{"floor": f, "alongX": ax == "x", "line": c, "a": a, "b": b, "t": t, "openings": [{"a": o[0], "b": o[1], "z0": o[2], "z1": o[3], "kind": o[4]} for o in ops]} for f, ax, c, a, b, t, ops in L.WALLS],
-        "doors": [{"name": o[5], "floor": f, "alongX": ax == "x", "line": c, "a": o[0], "b": o[1], "h": o[3], "room": L.DOORS[o[5]]["room"], "into": L.DOORS[o[5]]["into"][0] or L.DOORS[o[5]]["into"][1],
-                   "lock": L.DOORS[o[5]]["lock"] or "", "label": L.DOORS[o[5]]["label"]} for f, ax, c, a, b, t, ops in L.WALLS for o in ops if len(o) > 5],
-        "furniture": [{"kind": k, "pos": U(x, y, z), "yaw": -yaw, "room": rm, "size": [L.FOOT[k][0], L.FOOT[k][2], L.FOOT[k][1]], "solid": bool(L.FOOT[k][3])} for k, x, y, z, yaw, rm, d in L.FURNITURE],
-        "items": [{"id": k, "label": v[0], "spots": [U(*s[:3]) for s in v[1]]} for k, v in L.ITEMS.items()],
-        "patrol": [U(x, y, L.floor_z(f)) for x, y, f in L.PATROL], "spawn": U(L.SPAWN[0], L.SPAWN[1], L.floor_z(L.SPAWN[2])), "vikku": U(L.VIKKU_START[0], L.VIKKU_START[1], 0),
-        "stair": {"x0": L.STAIR["x0"], "x1": L.STAIR["x1"], "z0": L.STAIR["y0"], "z1": L.STAIR["y1"], "h": L.H1}, "width": L.W, "depth": L.D, "storey": L.H1, "hides": list(L.HIDES)}
-    json.dump(level, open(os.path.join(out, "level.json"), "w"), separators=(",", ":"))
-    print("house: %d vertices, %d triangles, %d objects that move, %.1f MB, %.0fs" % (tot[0], tot[1], len(moving), os.path.getsize(os.path.join(out, "house.bytes")) / 1e6, time.time() - t0))
+    level(out)
+    print("house: %d vertices, %d triangles, %.1f MB, %.0fs" % (tot[0], tot[1], os.path.getsize(os.path.join(out, "house.bytes")) / 1e6, time.time() - t0))
     if len(sys.argv) > 2:
         from PIL import Image
         V = np.concatenate([s[0] for s in seen])
@@ -300,4 +313,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if "--quick" in sys.argv:                                       # everything except the slow light bake
+        moving_things(sys.argv[1])
+        level(sys.argv[1])
+    else:
+        main()

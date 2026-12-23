@@ -171,3 +171,7 @@ for f in (0, 1):
 im.save(sys.argv[1])
 print("rooms %d, furniture %d, cameras %d, hiding places %d" % (len(L.ROOMS), len(pcs), sum(p[0] == "tripod_cam" for p in pcs), sum(p[0] in L.HIDES for p in pcs)))
 print("PROBLEMS:\n  " + "\n  ".join(bad) if bad else "plan ok: nothing overlaps, every door is clear, every item can be reached")
+if len(sys.argv) > 2 and not bad:                                  # the walk grid Vikku finds his way with
+    import json
+    json.dump({"cell": C, "nx": nx, "ny": ny, "floors": ["".join("1" if (f, i, j) in seen else "0" for j in range(ny) for i in range(nx)) for f in (0, 1)],
+               "low": list(lo), "high": list(hi)}, open(sys.argv[2], "w"), separators=(",", ":"))

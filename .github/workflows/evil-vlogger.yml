@@ -1,0 +1,157 @@
+# EVIL VLOGGER: builds the Android APK in the cloud and plays through it on an emulator.
+name: Evil Vlogger - Unity 6 APK
+on:
+  push:
+    branches: [evil-vlogger]
+    paths-ignore: ["README.md", "DESIGN.md"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: evil-vlogger
+  cancel-in-progress: true
+env:
+  GH_TOKEN: ${{ github.token }}
+  UNITY_VERSION: 6000.0.85f1
+defaults:
+  run:
+    shell: bash
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/share/powershell \
+            /usr/share/swift /usr/local/julia* || true
+          df -h /
+      - uses: actions/checkout@v5
+      - name: Real photo textures
+        run: |
+          python3 -c "import numpy, PIL" 2>/dev/null || pip install --break-system-packages -q numpy pillow
+          python3 tools/photos.py Assets/Resources/Photos PHOTOS.md
+      - name: Check Unity login secrets
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error title=Unity login needed::Add repository secrets UNITY_EMAIL and UNITY_PASSWORD (Settings > Secrets and variables > Actions), then run this workflow again."
+            exit 1
+          fi
+      - name: Install Unity Hub
+        run: bash ci/install_unityhub.sh
+      - name: Install Unity ${{ env.UNITY_VERSION }} with Android support
+        uses: RageAgainstThePixel/unity-setup@v2
+        with:
+          unity-version: ${{ env.UNITY_VERSION }}
+          version-file: None
+          build-targets: Android
+          auto-update-hub: false
+          cache-installation: true
+      - name: Match package versions to the editor
+        run: |
+          python3 ci/match_packages.py "$UNITY_EDITOR_PATH" Packages/manifest.json
+          printf 'm_EditorVersion: %s\n' "$UNITY_VERSION" > ProjectSettings/ProjectVersion.txt
+      - name: Activate Unity Personal license
+        uses: RageAgainstThePixel/activate-unity-license@v2
+        with:
+          license: personal
+          username: ${{ secrets.UNITY_EMAIL }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+      - name: Restore the signing key
+        id: keystore
+        uses: actions/cache@v4
+        with:
+          path: ci-keystore
+          key: evil-vlogger-keystore-v1
+      - name: Create the signing key (first build only)
+        if: steps.keystore.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ci-keystore
+          keytool -genkeypair -noprompt -keystore ci-keystore/ev.keystore -alias evilvlogger -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass evilvlogger -keypass evilvlogger -dname "CN=MXYAN GAMES, O=MXYAN GAMES"
+      - name: Build the APK with Unity 6
+        env:
+          EV_KEYSTORE: ${{ github.workspace }}/ci-keystore/ev.keystore
+          EV_KEYSTORE_PASS: evilvlogger
+        run: |
+          mkdir -p Logs Build
+          set +e
+          env -u UNITY_THISISABUILDMACHINE timeout 120m "$UNITY_EDITOR_PATH" -quit -batchmode -nographics -projectPath "$GITHUB_WORKSPACE" -buildTarget Android \
+            -executeMethod EvilVlogger.EditorTools.EVBuild.BuildAndroid -buildNumber ${{ github.run_number }} \
+            -outputApk Build/EvilVlogger.apk -testApk Build/EvilVlogger-emulator.apk -logFile "$GITHUB_WORKSPACE/Logs/build.log"
+          status=$?
+          echo "Unity exited with $status"
+          grep -E "\[EV|error CS[0-9]+|Shader error|Exception:|BuildFailed|FAILURE:|What went wrong" Logs/build.log | sort -u | head -n 80
+          [ $status -eq 0 ] || tail -n 60 Logs/build.log
+          exit $status
+      - name: Publish the log when the build fails
+        if: failure()
+        run: |
+          grep -E "\[EV|error CS[0-9]+|Shader error|Exception|FAILURE|went wrong|rror:" Logs/build.log 2>/dev/null | sort -u | head -n 300 > build_errors.txt || true
+          [ -s build_errors.txt ] || echo "no build log" > build_errors.txt
+          gh release view evil-vlogger-ci >/dev/null 2>&1 || gh release create evil-vlogger-ci --prerelease --target "$GITHUB_SHA" --title "Evil Vlogger CI logs (not the game)" --notes "Build logs."
+          gh release upload evil-vlogger-ci build_errors.txt --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-apk
+          path: Build/EvilVlogger-emulator.apk
+          if-no-files-found: ignore
+          retention-days: 3
+          compression-level: 0
+      - name: Publish the APK
+        id: publish
+        run: |
+          TAG="evil-vlogger-v${{ github.run_number }}"
+          APK="Evil-Vlogger-${{ github.run_number }}.apk"
+          cp Build/EvilVlogger.apk "$APK"
+          { echo "# EVIL VLOGGER - credits"; echo; echo "House, props, Vikku, code: made for this game (this repository)."; echo; cat PHOTOS.md; echo; echo "Fonts: Anton, Rajdhani, Share Tech Mono (SIL Open Font License)."; } > CREDITS.md
+          printf "EVIL VLOGGER, test build %s (Unity %s).\n\nOn your Android phone (Android 6 or newer, 64-bit), download **%s** and tap it to install.\n\nThe pictures come from an automatic play-through on an emulator.\n" "${{ github.run_number }}" "$UNITY_VERSION" "$APK" > notes.md
+          gh release create "$TAG" "$APK" CREDITS.md photos_sheet.jpg --target "$GITHUB_SHA" --latest=false --prerelease --title "Evil Vlogger - build ${{ github.run_number }}" --notes-file notes.md
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+  emulator:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      TAG: ${{ needs.apk.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-apk
+          path: smoke
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the game in the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_3a
+          ram-size: 4096M
+          heap-size: 512M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash ci/smoke_test.sh smoke
+      - name: Attach screenshots and the log to the release
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(smoke/out/*.png smoke/out/*.mp4 smoke/out/test-result.txt smoke/out/logcat-unity.txt)
+          ls -la smoke/out 2>/dev/null || true
+          if [ ${#files[@]} -gt 0 ] && [ -n "$TAG" ]; then
+            gh release upload "$TAG" "${files[@]}" --clobber -R "$GITHUB_REPOSITORY"
+          fi
+

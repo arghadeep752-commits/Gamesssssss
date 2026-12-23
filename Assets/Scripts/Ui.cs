@@ -1,330 +1,133 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace TradersMadness
+namespace EvilVlogger
 {
-    /// <summary>
-    /// Builds the game's interface in code, styled like a trading terminal: near-black panels, thin green outlines,
-    /// red for danger, monospace numbers. The canvas is 720 units high whatever the screen (the width follows the
-    /// screen's shape). Positions given as "y" are fractions of the screen height measured from the top.
-    /// </summary>
+    /// <summary>The look of the interface: a stream overlay. Off-black, warm white, tally red, one mustard accent.
+    /// No gradients, no glow, no outlines. The canvas is 720 units high; positions are from the top left.</summary>
     public static class Ui
     {
-        public const float RefH = 720f;
-        public static Font title;     // Bebas Neue: the game's name and big words
-        public static Font ui;        // Rajdhani SemiBold: buttons, labels, messages
-        public static Font bold;      // Rajdhani Bold
-        public static Font mono;      // Share Tech Mono: numbers, tickers, the PC screen, keypads
+        public static Font title, text, bold, mono;
+        public static readonly Color Black = new Color(0.055f, 0.05f, 0.047f), White = new Color(0.94f, 0.91f, 0.84f), Dim = new Color(0.94f, 0.91f, 0.84f, 0.55f),
+                                     Red = new Color(0.84f, 0.13f, 0.1f), Mustard = new Color(0.89f, 0.65f, 0.17f);
+        static Sprite disc, ring;
 
-        public static readonly Color Bg = new Color(0.016f, 0.02f, 0.026f, 1f);
-        public static readonly Color Panel = new Color(0.03f, 0.04f, 0.05f, 0.94f);
-        public static readonly Color Green = new Color(0.12f, 0.95f, 0.5f, 1f);
-        public static readonly Color GreenDim = new Color(0.12f, 0.95f, 0.5f, 0.35f);
-        public static readonly Color Red = new Color(0.98f, 0.18f, 0.24f, 1f);
-        public static readonly Color Amber = new Color(1f, 0.72f, 0.18f, 1f);
-        public static readonly Color Text = new Color(0.9f, 0.93f, 0.92f, 1f);
-        public static readonly Color TextDim = new Color(0.55f, 0.62f, 0.6f, 1f);
-
-        public static void LoadFonts()
+        public static void Load()
         {
-            Font builtin = null;
-            try { builtin = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); } catch (Exception) { }
-            ui = Resources.Load<Font>("Fonts/Rajdhani-SemiBold") ?? builtin;
-            bold = Resources.Load<Font>("Fonts/Rajdhani-Bold") ?? ui;
-            title = Resources.Load<Font>("Fonts/BebasNeue-Regular") ?? Resources.Load<Font>("Fonts/Anton-Regular") ?? bold;
-            mono = Resources.Load<Font>("Fonts/ShareTechMono-Regular") ?? ui;
+            title = Resources.Load<Font>("Fonts/Anton-Regular");
+            text = Resources.Load<Font>("Fonts/Rajdhani-SemiBold");
+            bold = Resources.Load<Font>("Fonts/Rajdhani-Bold");
+            mono = Resources.Load<Font>("Fonts/ShareTechMono-Regular");
         }
 
-        public static Canvas MakeCanvas(string name, int order)
+        public static Sprite Disc { get { return disc != null ? disc : disc = Round(0f); } }
+        public static Sprite Ring { get { return ring != null ? ring : ring = Round(0.93f); } }
+
+        static Sprite Round(float hole)
+        {
+            const int n = 256;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, true);
+            var px = new Color32[n * n];
+            for (int i = 0; i < px.Length; i++)
+            {
+                float d = new Vector2(i % n - n / 2f + 0.5f, i / n - n / 2f + 0.5f).magnitude, r = n / 2f - 2f;
+                px[i] = new Color32(255, 255, 255, (byte)(255f * Mathf.Clamp01(r - d + 0.5f) * (hole > 0f ? Mathf.Clamp01(d - r * hole + 0.5f) : 1f)));
+            }
+            t.SetPixels32(px);
+            t.Apply(true);
+            return Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        public static Canvas Canvas(string name)
         {
             var go = new GameObject(name);
-            var canvas = go.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = order;
-            canvas.pixelPerfect = false;
-            var scaler = go.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280f, RefH);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 1f;
+            var c = go.AddComponent<Canvas>();
+            c.renderMode = RenderMode.ScreenSpaceOverlay;
+            var s = go.AddComponent<CanvasScaler>();
+            s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            s.referenceResolution = new Vector2(1280f, 720f);
+            s.matchWidthOrHeight = 1f;
             go.AddComponent<GraphicRaycaster>();
-            return canvas;
+            if (EventSystem.current == null)
+            {
+                var e = new GameObject("Events");
+                e.AddComponent<EventSystem>();
+                e.AddComponent<StandaloneInputModule>();
+            }
+            return c;
         }
 
-        public static RectTransform Node(Transform parent, string name)
+        public static RectTransform Node(Transform p, string name)
         {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.layer = 5;
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(parent, false);
+            var rt = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            rt.SetParent(p, false);
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
             return rt;
         }
 
-        public static void Full(RectTransform rt)
+        /// <summary>ax, ay: which part of the screen it hangs on (0..1, from the top left); x, y: offset from there.</summary>
+        public static T Put<T>(T c, float ax, float ay, float x, float y, float w, float h) where T : Component
         {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
-            rt.pivot = new Vector2(0.5f, 0.5f);
-        }
-
-        /// <summary>Top-left anchored node: position in 720-high units, y measured downwards.</summary>
-        public static void TopLeft(RectTransform rt, float x, float y, float w, float h)
-        {
-            rt.anchorMin = new Vector2(0f, 1f);
-            rt.anchorMax = new Vector2(0f, 1f);
-            rt.pivot = new Vector2(0f, 1f);
+            var rt = (RectTransform)c.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(ax, 1f - ay);
             rt.anchoredPosition = new Vector2(x, -y);
             rt.sizeDelta = new Vector2(w, h);
+            return c;
         }
 
-        /// <summary>Centre of the node at a top-left based point.</summary>
-        public static void Centre(RectTransform rt, Vector2 p, Vector2 size)
+        public static Image Block(Transform p, Color c, Sprite s = null)
         {
-            rt.anchorMin = new Vector2(0f, 1f);
-            rt.anchorMax = new Vector2(0f, 1f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(p.x, -p.y);
-            rt.sizeDelta = size;
+            var i = Node(p, "Block").gameObject.AddComponent<Image>();
+            i.color = c; i.sprite = s; i.raycastTarget = false;
+            return i;
         }
 
-        /// <summary>Centre of the node relative to the middle of the screen (x right, y down, canvas units).</summary>
-        public static void Mid(RectTransform rt, float x, float y, float w, float h)
+        public static Text Say(Transform p, string s, Font f, int size, Color c, TextAnchor a = TextAnchor.UpperLeft)
         {
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(x, -y);
-            rt.sizeDelta = new Vector2(w, h);
-        }
-
-        public static Image Rect(Transform parent, Color c, string name = "Rect")
-        {
-            RectTransform rt = Node(parent, name);
-            Full(rt);
-            var img = rt.gameObject.AddComponent<Image>();
-            img.color = c;
-            img.raycastTarget = false;
-            return img;
-        }
-
-        public static Text Label(Transform parent, Font f, int size, Color c, string name = "Label")
-        {
-            RectTransform rt = Node(parent, name);
-            Full(rt);
-            var t = rt.gameObject.AddComponent<Text>();
-            t.font = f;
-            t.fontSize = size;
-            t.color = c;
-            t.alignment = TextAnchor.MiddleCenter;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
-            t.raycastTarget = false;
-            t.supportRichText = true;
+            var t = Node(p, "Text").gameObject.AddComponent<Text>();
+            t.font = f; t.fontSize = size; t.color = c; t.alignment = a; t.text = s;
+            t.raycastTarget = false; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.lineSpacing = 0.92f;
             return t;
         }
 
-        /// <summary>A centred line whose top sits at y (fraction of the height from the top).</summary>
-        public static Text TextAt(Transform parent, string s, Font f, int size, Color c, float y)
+        /// <summary>A plain text button. The chosen one (main) sits on a red block.</summary>
+        public static Button Press(Transform p, string s, int size, Action go, bool main = false, TextAnchor a = TextAnchor.MiddleLeft)
         {
-            Text t = Label(parent, f, size, c, "Text " + s);
-            RectTransform rt = t.rectTransform;
-            rt.anchorMin = new Vector2(0f, 1f - y);
-            rt.anchorMax = new Vector2(1f, 1f - y);
-            rt.pivot = new Vector2(0.5f, 1f);
-            rt.anchoredPosition = Vector2.zero;
-            rt.sizeDelta = new Vector2(0f, size * 1.4f);
-            t.alignment = TextAnchor.UpperCenter;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            t.text = s;
-            return t;
-        }
-
-        /// <summary>Text box at a position relative to the screen middle.</summary>
-        public static Text TextMid(Transform parent, string s, Font f, int size, Color c, float x, float y, float w, float h,
-                                   TextAnchor align = TextAnchor.MiddleCenter)
-        {
-            Text t = Label(parent, f, size, c, "Text");
-            Mid(t.rectTransform, x, y, w, h);
-            t.alignment = align;
-            t.text = s;
-            return t;
-        }
-
-        public static Stroke Outline(Transform parent, Color c, float width = 2f, float radius = 3f, string name = "Outline")
-        {
-            RectTransform rt = Node(parent, name);
-            Full(rt);
-            var s = rt.gameObject.AddComponent<Stroke>();
-            s.box = true;
-            s.radius = radius;
-            s.width = width;
-            s.color = c;
-            s.raycastTarget = false;
-            return s;
-        }
-
-        /// <summary>A dark panel with a thin outline, centred at (x, y) from the screen middle.</summary>
-        public static RectTransform PanelAt(Transform parent, float x, float y, float w, float h, Color outline, string name = "Panel")
-        {
-            RectTransform rt = Node(parent, name);
-            Mid(rt, x, y, w, h);
-            var img = rt.gameObject.AddComponent<Image>();
-            img.color = Panel;
-            img.raycastTarget = true;
-            Outline(rt, outline, 2f, 4f);
-            return rt;
-        }
-
-        /// <summary>Terminal button: dark box, green outline, "&gt; LABEL"; it fills green while pressed.</summary>
-        public static Button TermButton(Transform parent, string s, float x, float y, float w, float h, UnityAction onClick,
-                                        int size = 34, Color? accent = null)
-        {
-            Color ac = accent ?? Green;
-            RectTransform rt = Node(parent, "Button " + s);
-            Mid(rt, x, y, w, h);
-            var bg = rt.gameObject.AddComponent<Image>();
-            bg.sprite = White();
-            bg.color = Color.white;
-            var b = rt.gameObject.AddComponent<Button>();
-            b.targetGraphic = bg;
+            var i = Block(p, main ? Red : new Color(Black.r, Black.g, Black.b, 0.72f));
+            i.raycastTarget = true;
+            var b = i.gameObject.AddComponent<Button>();
             ColorBlock cb = b.colors;
-            var dark = new Color(0.03f, 0.05f, 0.05f, 0.82f);
-            cb.normalColor = dark;
-            cb.highlightedColor = dark;
-            cb.selectedColor = dark;
-            cb.pressedColor = new Color(ac.r * 0.55f, ac.g * 0.55f, ac.b * 0.55f, 0.95f);
-            cb.disabledColor = new Color(0.5f, 0.5f, 0.5f, 1f);
-            cb.colorMultiplier = 1f;
-            cb.fadeDuration = 0.05f;
+            cb.highlightedColor = cb.selectedColor = Color.white; cb.pressedColor = new Color(0.6f, 0.6f, 0.6f); cb.fadeDuration = 0.04f;
             b.colors = cb;
-            Outline(rt, new Color(ac.r, ac.g, ac.b, 0.85f), 2f, 3f);
-            // a bright tick on the left edge
-            RectTransform tick = Node(rt, "Tick");
-            tick.anchorMin = new Vector2(0f, 0.18f);
-            tick.anchorMax = new Vector2(0f, 0.82f);
-            tick.pivot = new Vector2(0f, 0.5f);
-            tick.sizeDelta = new Vector2(5f, 0f);
-            tick.anchoredPosition = new Vector2(6f, 0f);
-            var ti = tick.gameObject.AddComponent<Image>();
-            ti.color = ac;
-            ti.raycastTarget = false;
-            Text t = Label(rt, ui, size, Text, "Text");
-            t.text = s;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            var nav = new Navigation();
-            nav.mode = Navigation.Mode.None;
-            b.navigation = nav;
-            if (onClick != null) b.onClick.AddListener(onClick);
+            b.navigation = new Navigation { mode = Navigation.Mode.None };
+            Text t = Say(i.transform, s, bold, size, White, a);
+            t.rectTransform.offsetMin = new Vector2(a == TextAnchor.MiddleLeft ? 18f : 4f, 0f);
+            t.rectTransform.offsetMax = new Vector2(-4f, 0f);
+            b.onClick.AddListener(() => go());
             return b;
         }
 
-        public static Texture2D Dot(int r)
+        public static Slider Slide(Transform p, float v, float lo, float hi, Action<float> set)
         {
-            var tex = new Texture2D(r * 2, r * 2, TextureFormat.RGBA32, false);
-            var px = new Color32[r * r * 4];
-            for (int y = 0; y < r * 2; y++)
-                for (int x = 0; x < r * 2; x++)
-                {
-                    float d = new Vector2(x - r + 0.5f, y - r + 0.5f).magnitude;
-                    byte a = (byte)(Mathf.Clamp01(r - 1f - d + 0.5f) * 255f);
-                    px[y * r * 2 + x] = new Color32(255, 255, 255, a);
-                }
-            tex.SetPixels32(px);
-            tex.Apply();
-            tex.wrapMode = TextureWrapMode.Clamp;
-            return tex;
-        }
-
-        static Sprite whiteSprite;
-        public static Sprite White()
-        {
-            if (whiteSprite == null)
-            {
-                var t = new Texture2D(4, 4, TextureFormat.RGBA32, false);
-                var px = new Color32[16];
-                for (int i = 0; i < 16; i++) px[i] = new Color32(255, 255, 255, 255);
-                t.SetPixels32(px);
-                t.Apply();
-                whiteSprite = Sprite.Create(t, new UnityEngine.Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 100f);
-            }
-            return whiteSprite;
-        }
-
-        /// <summary>Slider: dark track, green filled part, white round grabber.</summary>
-        public static Slider MakeSlider(Transform parent, float x, float y, float w, float value, float min, float max, Action<float> changed)
-        {
-            RectTransform rt = Node(parent, "Slider");
-            Mid(rt, x, y, w, 56f);
+            RectTransform rt = Node(p, "Slider");
             var hit = rt.gameObject.AddComponent<Image>();
-            hit.color = new Color(0f, 0f, 0f, 0f);
-
-            RectTransform bg = Node(rt, "Track");
-            bg.anchorMin = new Vector2(0f, 0.5f);
-            bg.anchorMax = new Vector2(1f, 0.5f);
-            bg.sizeDelta = new Vector2(0f, 6f);
-            var bgi = bg.gameObject.AddComponent<Image>();
-            bgi.sprite = White();
-            bgi.color = new Color(0.2f, 0.24f, 0.24f, 1f);
-            bgi.raycastTarget = false;
-
-            RectTransform fillArea = Node(rt, "Fill Area");
-            fillArea.anchorMin = new Vector2(0f, 0.5f);
-            fillArea.anchorMax = new Vector2(1f, 0.5f);
-            fillArea.sizeDelta = new Vector2(0f, 6f);
-            RectTransform fill = Node(fillArea, "Fill");
-            fill.anchorMin = Vector2.zero;
-            fill.anchorMax = new Vector2(0f, 1f);
-            fill.sizeDelta = Vector2.zero;
-            var fi = fill.gameObject.AddComponent<Image>();
-            fi.sprite = White();
-            fi.color = Green;
-            fi.raycastTarget = false;
-
-            RectTransform handleArea = Node(rt, "Handle Area");
-            Full(handleArea);
-            handleArea.offsetMin = new Vector2(11f, 0f);
-            handleArea.offsetMax = new Vector2(-11f, 0f);
-            RectTransform handle = Node(handleArea, "Handle");
-            handle.sizeDelta = new Vector2(40f, 40f);
-            handle.anchorMin = new Vector2(0f, 0.5f);
-            handle.anchorMax = new Vector2(0f, 0.5f);
-            var hi = handle.gameObject.AddComponent<RawImage>();
-            hi.texture = Dot(32);
-            hi.color = Color.white;
-
+            hit.color = Color.clear;
+            RectTransform tr = Block(rt, new Color(White.r, White.g, White.b, 0.25f)).rectTransform;
+            tr.anchorMin = new Vector2(0f, 0.5f); tr.anchorMax = new Vector2(1f, 0.5f); tr.sizeDelta = new Vector2(0f, 4f);
+            RectTransform fa = Node(rt, "Fill");
+            fa.anchorMin = new Vector2(0f, 0.5f); fa.anchorMax = new Vector2(1f, 0.5f); fa.sizeDelta = new Vector2(0f, 4f);
+            Image fill = Block(fa, Mustard), knob = Block(Node(rt, "Knob area"), White, Disc);
             var s = rt.gameObject.AddComponent<Slider>();
-            s.fillRect = fill;
-            s.handleRect = handle;
-            s.targetGraphic = hi;
-            s.direction = Slider.Direction.LeftToRight;
-            s.minValue = min;
-            s.maxValue = max;
-            s.wholeNumbers = false;
-            var nav = new Navigation();
-            nav.mode = Navigation.Mode.None;
-            s.navigation = nav;
-            s.value = value;
-            if (changed != null) s.onValueChanged.AddListener(v => changed(v));
+            s.fillRect = fill.rectTransform; s.handleRect = knob.rectTransform; s.targetGraphic = knob;
+            fill.rectTransform.sizeDelta = Vector2.zero;
+            knob.rectTransform.sizeDelta = new Vector2(34f, -22f);
+            s.minValue = lo; s.maxValue = hi; s.value = v;
+            s.onValueChanged.AddListener(x => set(x));
             return s;
-        }
-
-        public static void EnsureEventSystem()
-        {
-            if (UnityEngine.Object.FindFirstObjectByType<EventSystem>() != null) return;
-            var go = new GameObject("EventSystem");
-            go.AddComponent<EventSystem>();
-            go.AddComponent<StandaloneInputModule>();
-        }
-
-        public static string Money(double v)
-        {
-            return (v < 0 ? "-$" : "+$") + Math.Abs(v).ToString("#,##0.00", System.Globalization.CultureInfo.InvariantCulture);
         }
     }
 }

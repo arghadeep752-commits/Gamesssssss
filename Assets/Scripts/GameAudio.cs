@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace TradersMadness
+namespace EvilVlogger
 {
     /// <summary>Plays the recorded sounds (Resources/Sounds/*.ogg). Missing files are simply silent.
     /// Volumes are in decibels (0 dB = the file as recorded).</summary>

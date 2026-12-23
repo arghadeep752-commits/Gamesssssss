@@ -3,7 +3,7 @@
 # being caught, the pause menu) and collects the screenshots and the Unity log into <dir>/out.
 set -u
 DIR="${1:-smoke}"
-PKG="com.anomynousdevs.tradersmadness"
+PKG="com.mxyangames.evilvlogger"
 OUT="$DIR/out"
 mkdir -p "$OUT"
 
@@ -37,13 +37,13 @@ for _ in $(seq 1 600); do
   sleep 1
   ulog="$(adb logcat -d -s Unity 2>/dev/null)"
   # the game holds the picture for 3 s after each "SNAP <name>" line: take the screenshot now
-  for name in $(echo "$ulog" | grep -o "\[TM-TEST\] SNAP [A-Za-z0-9_-]*" | awk '{print $3}'); do
+  for name in $(echo "$ulog" | grep -o "\[EV-TEST\] SNAP [A-Za-z0-9_-]*" | awk '{print $3}'); do
     case "$captured" in
       *" $name "*) ;;
       *) adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null; captured="$captured$name "; echo "captured $name";;
     esac
   done
-  if echo "$ulog" | grep -q "\[TM-TEST\] DONE"; then result="DONE"; break; fi
+  if echo "$ulog" | grep -q "\[EV-TEST\] DONE"; then result="DONE"; break; fi
   if adb logcat -d 2>/dev/null | grep -qE "Fatal signal|Process $PKG .*has died|ANR in $PKG"; then result="CRASH"; break; fi
 done
 sleep 2
@@ -66,8 +66,8 @@ for f in $(find "$OUT/game" -name 'shot_*.png'); do mv -f "$f" "$OUT/$(basename 
 echo "game screenshots: $n"
 rm -rf "$OUT/game"
 adb logcat -d > "$OUT/logcat-full.log" 2>/dev/null || true
-grep -E "Unity|TM|AndroidRuntime|DEBUG|libc|$PKG" "$OUT/logcat-full.log" | tail -n 4000 > "$OUT/logcat-unity.txt" || true
-grep "TM-TEST" "$OUT/logcat-full.log" > "$OUT/test-result.txt" || true
+grep -E "Unity|EV|AndroidRuntime|DEBUG|libc|$PKG" "$OUT/logcat-full.log" | tail -n 4000 > "$OUT/logcat-unity.txt" || true
+grep "EV-TEST" "$OUT/logcat-full.log" > "$OUT/test-result.txt" || true
 echo "RESULT: $result" >> "$OUT/test-result.txt"
 adb exec-out screencap -p > "$OUT/zz-emulator-screen.png" 2>/dev/null || true
 
