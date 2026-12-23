@@ -26,3 +26,10 @@ COL.update({
 })
 EMIT = {"glow_warm": (9, 5.2, 2.2), "glow_ring": (9, 8.2, 7.2), "glow_soft": (5, 4.7, 4.3), "led_red": (4, .15, .08), "screen_blue": (.25, .5, .9),
         "screen_edit": (.5, .75, 1.2), "screen_chat": (.8, .8, .9)}
+COL.update({  # Vikku
+    "tracksuit_teal": (.025, .20, .19), "tracksuit_dark": (.012, .07, .07), "stripe_cream": (.62, .55, .40), "skin": (.27, .14, .08), "hair_black": (.015, .012, .012),
+    "print_white": (.72, .70, .64), "print_skin": (.56, .30, .16), "print_hair": (.03, .02, .02), "print_eye": (.78, .77, .72), "print_iris": (.16, .07, .03),
+    "print_shade": (.36, .17, .09), "print_lip": (.42, .10, .07), "print_tongue": (.50, .13, .11), "print_blush": (.60, .24, .14), "hole_black": (.006, .005, .005),
+    "eye_wet": (.55, .50, .44), "lungi_grey": (.22, .22, .23), "lungi_check": (.13, .13, .15), "lungi_border": (.05, .05, .07),
+})
+EMIT["glow_phone"] = (14, 16, 18)
