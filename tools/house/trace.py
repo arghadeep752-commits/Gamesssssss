@@ -120,7 +120,7 @@ def render(w, h, spp, eye, F, R, Up, fov, A, E1, E2, Nn, col, em, lo, hi, N, LP,
     return out
 
 
-def scene():
+def scene(closed=True):
     rooms, moving = arch.build()
     g = Geo("all")
     for n, r in rooms.items():
