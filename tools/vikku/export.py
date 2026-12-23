@@ -12,8 +12,7 @@ from export_util import Writer, encode  # noqa: E402
 import vikku as K  # noqa: E402
 
 U = lambda a: np.asarray(a, np.float32) @ np.array([[-1, 0, 0], [0, 0, -1], [0, 1, 0]], np.float32)
-KIND = {"tracksuit_teal": "cloth", "tracksuit_dark": "cloth", "lungi_grey": "cloth", "lungi_check": "cloth", "lungi_border": "cloth", "cardboard": "card",
-        "print_skin": "card", "print_white": "card", "print_hair": "card"}
+KIND = {"tracksuit_teal": "cloth", "tracksuit_dark": "cloth", "lungi_grey": "cloth", "lungi_check": "cloth", "lungi_border": "cloth", "cardboard": "card"}
 s = K.build()
 acc, fn = {}, []
 for f in s.g.F:

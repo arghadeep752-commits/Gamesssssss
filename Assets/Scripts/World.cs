@@ -273,7 +273,7 @@ namespace EvilVlogger
             {
                 int i = (l * pz + z + (k >> 1)) * px + x + (k & 1);
                 float w = ((k & 1) == 1 ? fx : 1f - fx) * ((k >> 1) == 1 ? fz : 1f - fz);
-                c += Vector3.Lerp(light[0][i], light[1][i], finale) * w;
+                c += Vector3.Lerp(light[0][i], light[1][i] * 1.9f, finale) * w;
                 d += Vector3.Lerp(dir[0][i], dir[1][i], finale) * w;
             }
         }

@@ -17,7 +17,7 @@ Shader "EvilVlogger/Baked"
             V vert(A i)
             {
                 V o; o.p = UnityObjectToClipPos(i.v); o.uv = TRANSFORM_TEX(i.uv, _MainTex);
-                float3 a = EVDecode(i.on.rgb), b = EVDecode(i.off.rgb);
+                float3 a = EVDecode(i.on.rgb), b = EVDecode(i.off.rgb) * 1.9 + a * float3(0.012, 0.017, 0.03);
                 o.c = lerp(a, b, _EVFinale);
                 o.al = saturate(normalize(a + b + 1e-4)) * 0.35;
                 o.w = mul(unity_ObjectToWorld, i.v).xyz; o.n = UnityObjectToWorldNormal(i.n);

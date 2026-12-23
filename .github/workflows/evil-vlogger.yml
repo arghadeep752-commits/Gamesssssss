@@ -110,7 +110,7 @@ jobs:
           TAG="evil-vlogger-v${{ github.run_number }}"
           APK="Evil-Vlogger-${{ github.run_number }}.apk"
           cp Build/EvilVlogger.apk "$APK"
-          { echo "# EVIL VLOGGER - credits"; echo; echo "House, props, Vikku, code: made for this game (this repository)."; echo; cat PHOTOS.md; echo; echo "Fonts: Anton, Rajdhani, Share Tech Mono (SIL Open Font License)."; } > CREDITS.md
+          { echo "# EVIL VLOGGER - credits"; echo; echo "House, props, Vikku, code: made for this game (this repository)."; echo; cat PHOTOS.md; echo; echo "Music: written for this game (tools/sounds/score.py). Fonts: Anton, Rajdhani, Share Tech Mono (SIL Open Font License)."; } > CREDITS.md
           printf "EVIL VLOGGER, test build %s (Unity %s).\n\nOn your Android phone (Android 6 or newer, 64-bit), download **%s** and tap it to install.\n\nThe pictures come from an automatic play-through on an emulator.\n" "${{ github.run_number }}" "$UNITY_VERSION" "$APK" > notes.md
           gh release create "$TAG" "$APK" CREDITS.md photos_sheet.jpg --target "$GITHUB_SHA" --latest=false --prerelease --title "Evil Vlogger - build ${{ github.run_number }}" --notes-file notes.md
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"

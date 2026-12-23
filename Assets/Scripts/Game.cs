@@ -486,7 +486,7 @@ namespace EvilVlogger
             Vector3 d = vikku.transform.position - player.transform.position;
             d.y = 0f;
             d = d.sqrMagnitude > 0.01f ? d.normalized : player.transform.forward;
-            Vector3 at = player.transform.position + d * 0.74f;
+            Vector3 at = player.transform.position + d * 0.92f;
             vikku.transform.SetPositionAndRotation(new Vector3(at.x, player.transform.position.y, at.z), Quaternion.LookRotation(-d));
             float y0 = player.yaw, p0 = player.pitch;
             for (float t = 0f; t < 1.7f; t += Time.deltaTime)
@@ -495,7 +495,7 @@ namespace EvilVlogger
                 float k = 1f - Mathf.Pow(1f - Mathf.Clamp01(t * 5f), 3f), shake = Mathf.Max(0f, 0.5f - t) * 5f;
                 player.yaw = Mathf.LerpAngle(y0, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, k) + Random.Range(-shake, shake);
                 player.pitch = Mathf.Lerp(p0, Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg, k) + Random.Range(-shake, shake);
-                player.cam.fieldOfView = Mathf.Lerp(66f, 44f, k);
+                player.cam.fieldOfView = Mathf.Lerp(66f, 40f, k);
                 player.Apply();
                 yield return null;
             }

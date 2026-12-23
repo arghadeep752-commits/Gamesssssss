@@ -20,7 +20,7 @@ namespace EvilVlogger
             yield return null;
             yield return null;
             Log("SNAP " + n);
-            yield return new WaitForSecondsRealtime(3f);
+            yield return new WaitForSecondsRealtime(8f);
             Time.timeScale = ts;
         }
 
@@ -74,9 +74,10 @@ namespace EvilVlogger
             int n = g.world.data.patrol.Length / 3, ok = 0;
             for (int i = 0; i < n; i++) if (g.world.Path(World.V(g.world.data.vikku), World.V(g.world.data.patrol, i * 3), way)) ok++;
             Check(ok == n, "he can walk to " + ok + " of " + n + " places");
-            At(11f, 0f, 2.6f, 8.9f, 1.3f, 2.7f);
+            At(10.3f, 0f, 3.55f, 8.9f, 1.3f, 2.7f);
             g.vikku.asleep = false;
             yield return new WaitForSeconds(2.2f);
+            yield return Snap("18b-on-camera");
             Check(g.vikku.state == Vikku.State.Investigate || g.vikku.Hunting, "the camera gave me away, he is now: " + g.vikku.state);
             g.vikku.asleep = true;
             g.vikku.transform.SetPositionAndRotation(new Vector3(6.05f, 0f, 3.2f), Quaternion.Euler(0f, 0f, 0f));

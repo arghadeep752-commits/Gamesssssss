@@ -39,6 +39,7 @@ namespace EvilVlogger
             live = Ui.Put(Ui.Block(root, Ui.Red), 0f, 0f, 36f, 30f, 66f, 30f);
             liveText = Ui.Say(live.transform, "LIVE", Ui.bold, 22, Ui.White, TextAnchor.MiddleCenter);
             viewers = Ui.Put(Ui.Say(root, "", Ui.bold, 24, Ui.White, TextAnchor.MiddleLeft), 0f, 0f, 114f, 30f, 300f, 30f);
+            // (every line over the picture carries a soft dark edge, see Edge)
             chat = Ui.Put(Ui.Say(root, "", Ui.text, 21, Ui.White, TextAnchor.UpperLeft), 0f, 0f, 36f, 74f, 380f, 120f);
             locks = Ui.Put(Ui.Say(root, "", Ui.text, 21, Ui.Dim, TextAnchor.UpperRight), 1f, 0f, -108f, 28f, 420f, 90f);
             pause = Ui.Put(Ui.Say(root, "II", Ui.bold, 34, Ui.White, TextAnchor.MiddleCenter), 1f, 0f, -30f, 20f, 60f, 50f);
@@ -56,7 +57,10 @@ namespace EvilVlogger
             thing = Ui.Put(Ui.Say(root, "", Ui.text, 27, Ui.White, TextAnchor.MiddleCenter), 0.5f, 0.5f, 0f, 58f, 600f, 40f);
             msg = Ui.Put(Ui.Say(root, "", Ui.text, 27, Ui.White, TextAnchor.MiddleCenter), 0.5f, 1f, 0f, -120f, 640f, 70f);
             sub = Ui.Put(Ui.Say(root, "", Ui.text, 25, Ui.Mustard, TextAnchor.LowerCenter), 0.5f, 1f, 0f, -40f, 700f, 60f);
+            foreach (Text t in new[] { viewers, chat, locks, pause, thing, msg, sub }) Edge(t);
         }
+
+        static void Edge(Text t) { var s = t.gameObject.AddComponent<Shadow>(); s.effectColor = new Color(0.03f, 0.025f, 0.02f, 0.85f); s.effectDistance = new Vector2(1.4f, -1.4f); var o = t.gameObject.AddComponent<Outline>(); o.effectColor = new Color(0.03f, 0.025f, 0.02f, 0.45f); o.effectDistance = new Vector2(1f, 1f); }
 
         float W { get { return root.rect.width; } }
         Vector2 Home { get { return new Vector2(188f, 720f - 176f); } }
