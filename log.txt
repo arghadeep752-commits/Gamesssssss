@@ -1,0 +1,67 @@
+Installing: Performing Streamed Install
+Success
+PASS opens side by side in landscape
+    cur=1600x720
+PASS nothing covers the first screen
+PASS the start page is there
+PASS app is running
+PASS the phone made a secret
+    <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+    <map>
+        <string name="game_window">557,43,1043,677</string>
+        <boolean name="claude_seen" value="false" />
+        <string name="known_projects"></string>
+        <boolean name="panel_hidden" value="false" />
+        <string name="secret">Z-nKSWg5HG-Q7MkP8jxuDt0XUBW0DJ4M3Ncj-sdW8MM</string>
+        <int name="editor_w" value="905" />
+        <int name="editor_h" value="720" />
+    </map>
+PASS initialize
+PASS tools/list
+PASS get_status (0.6 s)
+    Gmcp 1.2.0 is connected. The app is on the screen.
+    No project is open, the project manager is showing.
+PASS get_scene_tree (0.6 s)
+    No project is open. Use list_projects and open_project, or create_project.
+Vulkan: feature:android.hardware.vulkan.compute
+feature:android.hardware.vulkan.level=1
+feature:android.hardware.vulkan.version=4206592
+feature:android.software.vulkan.deqp.level=132580097
+PASS create_project (48.2 s)
+    The project is open in the editor and ready: /storage/emulated/0/Documents/Vulkan Test
+12-24 12:01:59.382  1186  2002 E OpenGLRenderer: Unable to match the desired swap behavior.
+PASS new_scene (0.7 s)
+    res://main.tscn is open. Root: Main (Node2D).
+PASS build_nodes (1.1 s)
+    Added 1 nodes to res://main.tscn: OnScreen
+PASS set_project_settings (0.6 s)
+    Saved: application/run/main_scene.
+PASS build_nodes (0.7 s)
+    Added 1 nodes to res://main.tscn: Hidden1
+PASS take_screenshot (0.8 s)
+    [image 58100] The editor view.
+PASS play_game (4.2 s)
+    The game is running.
+    No errors and no prints so far.
+PASS take_screenshot (0.8 s)
+    [image 13852] The game at 1600 x 720.
+PASS stop_game (0.6 s)
+    The game is stopped.
+PASS build_nodes (0.7 s)
+    Added 1 nodes to res://main.tscn: Back1
+PASS build_nodes (1.2 s)
+    Added 1 nodes to res://main.tscn: Hidden2
+PASS take_screenshot (0.8 s)
+    [image 60440] The editor view.
+PASS play_game (4.2 s)
+    The game is running.
+    No errors and no prints so far.
+PASS take_screenshot (0.7 s)
+    [image 17272] The game at 1600 x 720.
+PASS stop_game (0.7 s)
+    The game is stopped.
+PASS build_nodes (1.1 s)
+    Added 1 nodes to res://main.tscn: Back2
+PASS Godot never stopped
+    6031 -> 6031
+DONE, 0 failed
