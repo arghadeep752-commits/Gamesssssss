@@ -1,0 +1,36 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 22.1.2, 256 bits)
+
+SCREEN (1447.0, 648.0) window (1072, 480)
+CHECK ok   stands on the platform: (0.0, 0.001, 0.0)
+CHECK ok   idle clip: idle
+CHECK ok   walk speed: 1.45468908606224
+CHECK ok   walk clip: walk
+CHECK ok   walks away from the camera: (-0.000985, 0.001, -4.353326)
+CHECK ok   shoes do not slide (walk): 0.01409976248397
+CHECK ok   run speed: 4.32704709610849
+CHECK ok   run clip: run
+CHECK ok   shoes do not slide (run): 0.06706899963319
+CHECK ok   camera turns while running: -1.4361386813104
+CHECK ok   still running: run
+CHECK ok   runs where the camera looks: 1.0
+CHECK ok   running jump height: 0.92661081813276
+CHECK ok   jump clips in order: run>jump_start>jump_air>land>run
+CHECK ok   runs on after landing: run
+CHECK ok   stops: [(0.0, 0.0, 0.0), "idle"]
+CHECK ok   run switched off: false
+CHECK ok   standing jump height: 0.92670567060122
+CHECK ok   standing jump clips: idle>jump_start>jump_air>land>idle
+CHECK ok   lands in the same place: 0.0
+CHECK ok   hold to run: run
+CHECK ok   release walks again: walk
+CHECK ok   half push walks slower: 0.65786999464035
+CHECK ok   stops when the app loses focus: idle
+CHECK ok   calm after wild input: ["idle", (2.554805, 0.000889, -1.07651)]
+CHECK ok   camera keeps turning: [21.3668601685596, 21.3668584214872]
+CHECK ok   looks down to the limit: -65.0000006704249
+CHECK ok   camera stays above the floor: 0.76131200790405
+CHECK ok   falls off the edge and comes back: [true, (0.0, 0.001, 0.0)]
+RESULT ALL OK

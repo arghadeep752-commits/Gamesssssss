@@ -1,0 +1,4 @@
+run 4 build=success phone=success
+total 87436
+-rw-r--r-- 1 runner runner 32598200 Dec 24 09:30 SheruBhai-emulator.apk
+-rw-r--r-- 1 runner runner 56932701 Dec 24 09:30 SheruBhai.apk

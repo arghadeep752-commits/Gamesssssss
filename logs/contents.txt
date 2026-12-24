@@ -1,0 +1,12 @@
+  1374336  2026-12-24 09:22   lib/arm64-v8a/libc++_shared.so
+ 65168288  2026-12-24 09:22   lib/arm64-v8a/libgodot_android.so
+   963028  2026-12-24 09:22   lib/armeabi-v7a/libc++_shared.so
+ 67388228  2026-12-24 09:22   lib/armeabi-v7a/libgodot_android.so
+   519310  2026-12-24 09:22   assets/.godot/imported/sheru.glb-798441533a6c8ea386fbb5be1af8031b.scn
+      167  2026-12-24 09:22   assets/assets/sheru.glb.import
+  1698216  2026-12-24 09:22   assets/.godot/imported/sheru_sheru_color.jpg-359b803d151aed55b453d99ad5df81bc.ctex
+      272  2026-12-24 09:22   assets/assets/sheru_sheru_color.jpg.import
+   368802  2026-12-24 09:22   assets/.godot/imported/sheru_sheru_metal_rough.jpg-3ba1070cd88ebb869964a9572b4f9f56.ctex
+      279  2026-12-24 09:22   assets/assets/sheru_sheru_metal_rough.jpg.import
+  2172886  2026-12-24 09:22   assets/.godot/imported/sheru_sheru_normal.jpg-cb131c05d4193b7ae8da3438ee2c2746.ctex
+      274  2026-12-24 09:22   assets/assets/sheru_sheru_normal.jpg.import

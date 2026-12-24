@@ -1,0 +1,150 @@
+12-24 09:26:59.212  6358  6381 V Godot   : OnGodotMainLoopStarted
+12-24 09:26:59.214   517   553 I ActivityTaskManager: Fully drawn com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher: +2s574ms
+12-24 09:27:12.898   517   913 I ActivityManager: Force stopping com.mxyangames.sherubhai appid=10145 user=0: from pid 6417
+12-24 09:27:12.900   517   913 I ActivityManager: Killing 6358:com.mxyangames.sherubhai/u0a145 (adj 0): stop com.mxyangames.sherubhai due to from pid 6417
+12-24 09:27:12.901   517   913 W ActivityTaskManager: Force removing ActivityRecord{625c574 u0 com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher t16 f}}: app died, no saved state
+12-24 09:27:12.906   517   913 W InputManager-JNI: Input channel object 'f80257a com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher (client)' was disposed without first being removed with the input manager!
+12-24 09:27:12.952   326   326 I Zygote  : Process 6358 exited due to signal 9 (Killed)
+12-24 09:27:12.967   517  1005 V ActivityManager: Got obituary of 6358:com.mxyangames.sherubhai
+12-24 09:27:15.985   517   988 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher} from uid 2000
+12-24 09:27:15.987   761   807 D StartingSurfaceDrawer: addSplashScreen com.mxyangames.sherubhai theme=7f0c0008 task=17 suggestType=3
+12-24 09:27:15.993   517   565 I ActivityManager: Start proc 6428:com.mxyangames.sherubhai/u0a145 for pre-top-activity {com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher}
+12-24 09:27:16.037  6428  6428 V GraphicsEnvironment: ANGLE Developer option for 'com.mxyangames.sherubhai' set to: 'default'
+12-24 09:27:16.069  6428  6428 D GodotActivity: Project command line parameters: [--xr_mode_regular, --xr-mode, off, --fullscreen, --background_color, #000000]
+12-24 09:27:16.069  6428  6428 D GodotActivity: Launch intent Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher } with parameters []
+12-24 09:27:16.077  6428  6428 V GodotActivity: Creating new Godot fragment instance.
+12-24 09:27:16.084  6428  6428 V Godot   : Initializing Godot plugin registry
+12-24 09:27:16.085  6428  6428 I GodotPluginRegistry: Registering runtime plugin AndroidRuntime
+12-24 09:27:16.085  6428  6428 V Godot   : InitEngine with params: [--xr_mode_regular, --xr-mode, off, --fullscreen, --background_color, #000000]
+12-24 09:27:16.118  6428  6428 V Godot   : Godot native layer initialization completed: true
+12-24 09:27:16.118  6428  6428 V Godot   : Setting up native layer with params: [--xr-mode, off, --fullscreen]
+12-24 09:27:16.224  6428  6428 V Godot   : Godot native layer setup completed
+12-24 09:27:16.224  6428  6428 V Godot   : OnInitRenderView: GodotFragment{3bccf6e} (a6c557f0-e28f-4ece-950a-587b8a989f7b id=0x7f07002c)
+12-24 09:27:16.242  6428  6428 D Godot   : Render view should be transparent: false
+12-24 09:27:16.243  6428  6428 D Godot   : renderingDevice: opengl3 (ProjectSettings)
+12-24 09:27:16.243  6428  6428 D Godot   : 			renderer: gl_compatibility (ProjectSettings)
+12-24 09:27:16.251  6428  6428 V Godot   : OnStart: GodotFragment{3bccf6e} (a6c557f0-e28f-4ece-950a-587b8a989f7b id=0x7f07002c)
+12-24 09:27:16.253  6428  6428 V Godot   : OnResume: GodotFragment{3bccf6e} (a6c557f0-e28f-4ece-950a-587b8a989f7b id=0x7f07002c)
+12-24 09:27:16.758  6428  6450 I godot   : Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+12-24 09:27:16.944  6428  6450 E godot   : WARNING: Failed to load cached shader, recompiling.
+12-24 09:27:16.944  6428  6450 E godot   :    at: _load_from_cache (drivers/gles3/shader_gles3.cpp:628)
+12-24 09:27:18.052  6428  6450 I godot   : OpenGL API OpenGL ES 3.1 (OpenGL ES 3.1.0 (ANGLE 2.1.17841 git hash: 5fa2e61da947)) - Compatibility - Using Device: Google (Google Inc. (Google)) - Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))
+12-24 09:27:18.058  6428  6450 I godot   : 
+12-24 09:27:18.133   517   553 I ActivityTaskManager: Displayed com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher: +2s132ms
+12-24 09:27:18.152   517  2246 W InputManager-JNI: Input channel object 'a3acea7 Splash Screen com.mxyangames.sherubhai (client)' was disposed without first being removed with the input manager!
+12-24 09:27:18.428  6428  6450 V Godot   : OnGodotSetupCompleted
+12-24 09:27:18.432  6428  6450 V Godot   : OnGodotMainLoopStarted
+12-24 09:27:18.434   517   553 I ActivityTaskManager: Fully drawn com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher: +2s448ms
+12-24 09:27:32.282   517  2246 I ActivityManager: Force stopping com.mxyangames.sherubhai appid=10145 user=0: from pid 6471
+12-24 09:27:32.288   517  2246 I ActivityManager: Killing 6428:com.mxyangames.sherubhai/u0a145 (adj 0): stop com.mxyangames.sherubhai due to from pid 6471
+12-24 09:27:32.289   517  2246 W ActivityTaskManager: Force removing ActivityRecord{17990a8 u0 com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher t17 f}}: app died, no saved state
+12-24 09:27:32.299   517  2246 W InputManager-JNI: Input channel object '50fcb76 com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher (client)' was disposed without first being removed with the input manager!
+12-24 09:27:32.443   326   326 I Zygote  : Process 6428 exited due to signal 9 (Killed)
+12-24 09:27:32.445   517   913 V ActivityManager: Got obituary of 6428:com.mxyangames.sherubhai
+12-24 09:27:32.454   326   326 I Zygote  : Process 4514 exited due to signal 9 (Killed)
+12-24 09:27:35.372   517  2246 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher} from uid 2000
+12-24 09:27:35.375   761   807 D StartingSurfaceDrawer: addSplashScreen com.mxyangames.sherubhai theme=7f0c0008 task=18 suggestType=3
+12-24 09:27:35.385   517   565 I ActivityManager: Start proc 6481:com.mxyangames.sherubhai/u0a145 for pre-top-activity {com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher}
+12-24 09:27:35.408  6481  6481 V GraphicsEnvironment: ANGLE Developer option for 'com.mxyangames.sherubhai' set to: 'default'
+12-24 09:27:35.480  6481  6481 D GodotActivity: Project command line parameters: [--xr_mode_regular, --xr-mode, off, --fullscreen, --background_color, #000000]
+12-24 09:27:35.480  6481  6481 D GodotActivity: Launch intent Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher } with parameters []
+12-24 09:27:35.483  6481  6481 V GodotActivity: Creating new Godot fragment instance.
+12-24 09:27:35.488  6481  6481 V Godot   : Initializing Godot plugin registry
+12-24 09:27:35.489  6481  6481 I GodotPluginRegistry: Registering runtime plugin AndroidRuntime
+12-24 09:27:35.489  6481  6481 V Godot   : InitEngine with params: [--xr_mode_regular, --xr-mode, off, --fullscreen, --background_color, #000000]
+12-24 09:27:35.496  6481  6481 V Godot   : Godot native layer initialization completed: true
+12-24 09:27:35.496  6481  6481 V Godot   : Setting up native layer with params: [--xr-mode, off, --fullscreen]
+12-24 09:27:35.588  6481  6481 V Godot   : Godot native layer setup completed
+12-24 09:27:35.588  6481  6481 V Godot   : OnInitRenderView: GodotFragment{3bccf6e} (c689692a-a44c-4e85-8c48-9d173c9b3bfd id=0x7f07002c)
+12-24 09:27:35.604  6481  6481 D Godot   : Render view should be transparent: false
+12-24 09:27:35.604  6481  6481 D Godot   : renderingDevice: opengl3 (ProjectSettings)
+12-24 09:27:35.604  6481  6481 D Godot   : 			renderer: gl_compatibility (ProjectSettings)
+12-24 09:27:35.632  6481  6481 V Godot   : OnStart: GodotFragment{3bccf6e} (c689692a-a44c-4e85-8c48-9d173c9b3bfd id=0x7f07002c)
+12-24 09:27:35.632  6481  6481 V Godot   : OnResume: GodotFragment{3bccf6e} (c689692a-a44c-4e85-8c48-9d173c9b3bfd id=0x7f07002c)
+12-24 09:27:35.988  6481  6503 I godot   : Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+12-24 09:27:36.239  6481  6503 E godot   : WARNING: Failed to load cached shader, recompiling.
+12-24 09:27:36.239  6481  6503 E godot   :    at: _load_from_cache (drivers/gles3/shader_gles3.cpp:628)
+12-24 09:27:37.133  6481  6503 I godot   : OpenGL API OpenGL ES 3.1 (OpenGL ES 3.1.0 (ANGLE 2.1.17841 git hash: 5fa2e61da947)) - Compatibility - Using Device: Google (Google Inc. (Google)) - Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))
+12-24 09:27:37.138  6481  6503 I godot   : 
+12-24 09:27:37.203   517   553 I ActivityTaskManager: Displayed com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher: +1s825ms
+12-24 09:27:37.226   517   913 W InputManager-JNI: Input channel object 'e2743a6 Splash Screen com.mxyangames.sherubhai (client)' was disposed without first being removed with the input manager!
+12-24 09:27:37.589  6481  6503 V Godot   : OnGodotSetupCompleted
+12-24 09:27:37.593  6481  6503 V Godot   : OnGodotMainLoopStarted
+12-24 09:27:37.594   517   553 I ActivityTaskManager: Fully drawn com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher: +2s221ms
+12-24 09:27:51.349   517   913 I ActivityManager: Force stopping com.mxyangames.sherubhai appid=10145 user=0: from pid 6519
+12-24 09:27:51.356   517   913 I ActivityManager: Killing 6481:com.mxyangames.sherubhai/u0a145 (adj 0): stop com.mxyangames.sherubhai due to from pid 6519
+12-24 09:27:51.357   517   913 W ActivityTaskManager: Force removing ActivityRecord{c4c000b u0 com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher t18 f}}: app died, no saved state
+12-24 09:27:51.366   517   913 W InputManager-JNI: Input channel object '19b78b7 com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher (client)' was disposed without first being removed with the input manager!
+12-24 09:27:51.606   517   913 V ActivityManager: Got obituary of 6481:com.mxyangames.sherubhai
+12-24 09:27:51.607   326   326 I Zygote  : Process 6481 exited due to signal 9 (Killed)
+12-24 09:27:54.515   517  2246 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher} from uid 2000
+12-24 09:27:54.518   761   807 D StartingSurfaceDrawer: addSplashScreen com.mxyangames.sherubhai theme=7f0c0008 task=19 suggestType=3
+12-24 09:27:54.526   517   565 I ActivityManager: Start proc 6529:com.mxyangames.sherubhai/u0a145 for pre-top-activity {com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher}
+12-24 09:27:54.566  6529  6529 V GraphicsEnvironment: ANGLE Developer option for 'com.mxyangames.sherubhai' set to: 'default'
+12-24 09:27:54.610  6529  6529 D GodotActivity: Project command line parameters: [--xr_mode_regular, --xr-mode, off, --fullscreen, --background_color, #000000]
+12-24 09:27:54.611  6529  6529 D GodotActivity: Launch intent Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher } with parameters []
+12-24 09:27:54.613  6529  6529 V GodotActivity: Creating new Godot fragment instance.
+12-24 09:27:54.616  6529  6529 V Godot   : Initializing Godot plugin registry
+12-24 09:27:54.617  6529  6529 I GodotPluginRegistry: Registering runtime plugin AndroidRuntime
+12-24 09:27:54.641  6529  6529 V Godot   : InitEngine with params: [--xr_mode_regular, --xr-mode, off, --fullscreen, --background_color, #000000]
+12-24 09:27:54.687  6529  6529 V Godot   : Godot native layer initialization completed: true
+12-24 09:27:54.687  6529  6529 V Godot   : Setting up native layer with params: [--xr-mode, off, --fullscreen]
+12-24 09:27:54.723  6529  6529 V Godot   : Godot native layer setup completed
+12-24 09:27:54.743  6529  6529 V Godot   : OnInitRenderView: GodotFragment{3bccf6e} (97ee1700-fae6-496e-a030-0121f5ef6a75 id=0x7f07002c)
+12-24 09:27:54.751  6529  6529 D Godot   : Render view should be transparent: false
+12-24 09:27:54.754  6529  6529 D Godot   : renderingDevice: opengl3 (ProjectSettings)
+12-24 09:27:54.754  6529  6529 D Godot   : 			renderer: gl_compatibility (ProjectSettings)
+12-24 09:27:54.772  6529  6529 V Godot   : OnStart: GodotFragment{3bccf6e} (97ee1700-fae6-496e-a030-0121f5ef6a75 id=0x7f07002c)
+12-24 09:27:54.772  6529  6529 V Godot   : OnResume: GodotFragment{3bccf6e} (97ee1700-fae6-496e-a030-0121f5ef6a75 id=0x7f07002c)
+12-24 09:27:55.102  6529  6550 I godot   : Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+12-24 09:27:55.378  6529  6550 E godot   : WARNING: Failed to load cached shader, recompiling.
+12-24 09:27:55.379  6529  6550 E godot   :    at: _load_from_cache (drivers/gles3/shader_gles3.cpp:628)
+12-24 09:27:56.535  6529  6550 I godot   : OpenGL API OpenGL ES 3.1 (OpenGL ES 3.1.0 (ANGLE 2.1.17841 git hash: 5fa2e61da947)) - Compatibility - Using Device: Google (Google Inc. (Google)) - Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))
+12-24 09:27:56.541  6529  6550 I godot   : 
+12-24 09:27:56.624   517   553 I ActivityTaskManager: Displayed com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher: +2s107ms
+12-24 09:27:56.655   517   741 W InputManager-JNI: Input channel object '531250a Splash Screen com.mxyangames.sherubhai (client)' was disposed without first being removed with the input manager!
+12-24 09:27:57.016  6529  6550 V Godot   : OnGodotSetupCompleted
+12-24 09:27:57.020  6529  6550 V Godot   : OnGodotMainLoopStarted
+12-24 09:27:57.024   517   553 I ActivityTaskManager: Fully drawn com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher: +2s508ms
+12-24 09:28:10.998   517  2246 I ActivityManager: Force stopping com.mxyangames.sherubhai appid=10145 user=0: from pid 6566
+12-24 09:28:10.998   517  2246 I ActivityManager: Killing 6529:com.mxyangames.sherubhai/u0a145 (adj 0): stop com.mxyangames.sherubhai due to from pid 6566
+12-24 09:28:10.999   517  2246 W ActivityTaskManager: Force removing ActivityRecord{8c3de5f u0 com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher t19 f}}: app died, no saved state
+12-24 09:28:11.002   517  2246 W InputManager-JNI: Input channel object '67bcf4b com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher (client)' was disposed without first being removed with the input manager!
+12-24 09:28:11.073   326   326 I Zygote  : Process 6529 exited due to signal 9 (Killed)
+12-24 09:28:11.075   517  2282 V ActivityManager: Got obituary of 6529:com.mxyangames.sherubhai
+12-24 09:28:14.039   517  2246 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher} from uid 2000
+12-24 09:28:14.042   761   807 D StartingSurfaceDrawer: addSplashScreen com.mxyangames.sherubhai theme=7f0c0008 task=20 suggestType=3
+12-24 09:28:14.051   517   565 I ActivityManager: Start proc 6576:com.mxyangames.sherubhai/u0a145 for pre-top-activity {com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher}
+12-24 09:28:14.081  6576  6576 V GraphicsEnvironment: ANGLE Developer option for 'com.mxyangames.sherubhai' set to: 'default'
+12-24 09:28:14.135  6576  6576 D GodotActivity: Project command line parameters: [--xr_mode_regular, --xr-mode, off, --fullscreen, --background_color, #000000]
+12-24 09:28:14.136  6576  6576 D GodotActivity: Launch intent Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher } with parameters []
+12-24 09:28:14.138  6576  6576 V GodotActivity: Creating new Godot fragment instance.
+12-24 09:28:14.143  6576  6576 V Godot   : Initializing Godot plugin registry
+12-24 09:28:14.155  6576  6576 I GodotPluginRegistry: Registering runtime plugin AndroidRuntime
+12-24 09:28:14.158  6576  6576 V Godot   : InitEngine with params: [--xr_mode_regular, --xr-mode, off, --fullscreen, --background_color, #000000]
+12-24 09:28:14.167  6576  6576 V Godot   : Godot native layer initialization completed: true
+12-24 09:28:14.168  6576  6576 V Godot   : Setting up native layer with params: [--xr-mode, off, --fullscreen]
+12-24 09:28:14.273  6576  6576 V Godot   : Godot native layer setup completed
+12-24 09:28:14.278  6576  6576 V Godot   : OnInitRenderView: GodotFragment{3bccf6e} (50d41059-71a9-4b39-abd8-8d4e296fa672 id=0x7f07002c)
+12-24 09:28:14.340  6576  6576 D Godot   : Render view should be transparent: false
+12-24 09:28:14.355  6576  6576 D Godot   : renderingDevice: opengl3 (ProjectSettings)
+12-24 09:28:14.355  6576  6576 D Godot   : 			renderer: gl_compatibility (ProjectSettings)
+12-24 09:28:14.363  6576  6576 V Godot   : OnStart: GodotFragment{3bccf6e} (50d41059-71a9-4b39-abd8-8d4e296fa672 id=0x7f07002c)
+12-24 09:28:14.368  6576  6576 V Godot   : OnResume: GodotFragment{3bccf6e} (50d41059-71a9-4b39-abd8-8d4e296fa672 id=0x7f07002c)
+12-24 09:28:14.631  6576  6597 I godot   : Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+12-24 09:28:14.832  6576  6597 E godot   : WARNING: Failed to load cached shader, recompiling.
+12-24 09:28:14.832  6576  6597 E godot   :    at: _load_from_cache (drivers/gles3/shader_gles3.cpp:628)
+12-24 09:28:16.042  6576  6597 I godot   : OpenGL API OpenGL ES 3.1 (OpenGL ES 3.1.0 (ANGLE 2.1.17841 git hash: 5fa2e61da947)) - Compatibility - Using Device: Google (Google Inc. (Google)) - Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))
+12-24 09:28:16.048  6576  6597 I godot   : 
+12-24 09:28:16.116   517   553 I ActivityTaskManager: Displayed com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher: +2s70ms
+12-24 09:28:16.141   517   812 W InputManager-JNI: Input channel object '3d40c1d Splash Screen com.mxyangames.sherubhai (client)' was disposed without first being removed with the input manager!
+12-24 09:28:16.529  6576  6597 V Godot   : OnGodotSetupCompleted
+12-24 09:28:16.532  6576  6597 V Godot   : OnGodotMainLoopStarted
+12-24 09:28:16.534   517   553 I ActivityTaskManager: Fully drawn com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher: +2s494ms
+12-24 09:28:59.242  6576  6576 V Godot   : OnPause: GodotFragment{3bccf6e} (50d41059-71a9-4b39-abd8-8d4e296fa672 id=0x7f07002c)
+12-24 09:28:59.974  6576  6576 V Godot   : OnStop: GodotFragment{3bccf6e} (50d41059-71a9-4b39-abd8-8d4e296fa672 id=0x7f07002c)
+12-24 09:29:01.182  6576  6597 E BufferQueueProducer: [SurfaceView[com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher]#1(BLAST Consumer)1](id:19b000000001,api:0,p:-1,c:6576) dequeueBuffer: BufferQueue has been abandoned
+12-24 09:29:03.260   517   913 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10000000 cmp=com.mxyangames.sherubhai/com.godot.game.GodotAppLauncher} from uid 2000
+12-24 09:29:03.290  6576  6576 V Godot   : OnStart: GodotFragment{3bccf6e} (50d41059-71a9-4b39-abd8-8d4e296fa672 id=0x7f07002c)
+12-24 09:29:03.291  6576  6576 V Godot   : OnResume: GodotFragment{3bccf6e} (50d41059-71a9-4b39-abd8-8d4e296fa672 id=0x7f07002c)
+12-24 09:29:15.836     0     0 I init    : Sending signal 9 to service 'exec 21 (/system/bin/lmkd --reinit)' (pid 6682) process group...
