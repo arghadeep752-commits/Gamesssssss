@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-	<background android:drawable="@color/gmcp_icon_back" />
-	<foreground android:drawable="@drawable/gmcp_icon_front" />
+	<background android:drawable="@color/gmcp_night" />
+	<foreground android:drawable="@mipmap/gmcp_icon_front" />
+	<monochrome android:drawable="@drawable/gmcp_icon_mono" />
 </adaptive-icon>

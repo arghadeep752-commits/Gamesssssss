@@ -6,7 +6,7 @@ import org.godotengine.godot.plugin.SignalInfo
 import org.godotengine.godot.plugin.UsedByGodot
 
 /** The singleton "GmcpBridge" that addons/gmcp/plugin.gd talks to inside the editor. */
-internal class GmcpBridge(godot: Godot, private val gmcp: Gmcp) : GodotPlugin(godot) {
+internal class GmcpBridge(godot: Godot) : GodotPlugin(godot) {
 	private val command = SignalInfo("command", String::class.java, String::class.java, String::class.java)
 
 	override fun getPluginName() = "GmcpBridge"
@@ -16,11 +16,11 @@ internal class GmcpBridge(godot: Godot, private val gmcp: Gmcp) : GodotPlugin(go
 	fun send(id: String, tool: String, args: String) = emitSignal(command, id, tool, args)
 
 	@UsedByGodot
-	fun respond(id: String, json: String) = gmcp.onEditorAnswer(id, json)
+	fun respond(id: String, json: String) = GmcpApp.onEditorAnswer(id, json)
 
 	@UsedByGodot
-	fun editorReady(project: String) = gmcp.onEditorReady(project)
+	fun editorReady(project: String) = GmcpApp.onEditorReady(project)
 
 	@UsedByGodot
-	fun bringGameToFront() = gmcp.bringGameToFront()
+	fun bringGameToFront() = GmcpApp.bringGameToFront()
 }

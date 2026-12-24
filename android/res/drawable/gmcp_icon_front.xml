@@ -1,8 +1,0 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-	android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-	<!-- left: a chat bubble, right: a play button, one window -->
-	<path android:fillColor="#FFD166" android:pathData="M34 32h16a2 2 0 0 1 2 2v40a2 2 0 0 1-2 2H42l-9 7v-7a7 7 0 0 1-6-7V39a7 7 0 0 1 7-7z" />
-	<path android:fillColor="#F4F4F6" android:pathData="M58 32h16a7 7 0 0 1 7 7v30a7 7 0 0 1-7 7H58a2 2 0 0 1-2-2V34a2 2 0 0 1 2-2z" />
-	<path android:fillColor="#20222B" android:pathData="M63.5 45.5l11.5 8.5-11.5 8.5z" />
-	<path android:strokeColor="#20222B" android:strokeWidth="3.2" android:strokeLineCap="round" android:pathData="M34 46h11 M34 54h11 M34 62h7" />
-</vector>

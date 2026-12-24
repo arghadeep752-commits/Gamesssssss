@@ -1,5 +1,6 @@
 package org.godotengine.editor.gmcp
 
+import android.os.SystemClock
 import android.util.Log
 import org.json.JSONObject
 import java.io.IOException
@@ -8,7 +9,7 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 /** Keeps a connection to the relay open and passes Claude's commands to the app. */
-internal class GmcpRelay(private val store: GmcpStore, private val listener: Listener) {
+internal class GmcpRelay(@Volatile var secret: String, private val listener: Listener) {
 	interface Listener {
 		fun onOnline(online: Boolean)
 		fun onClaudeSeen()
@@ -24,6 +25,10 @@ internal class GmcpRelay(private val store: GmcpStore, private val listener: Lis
 	@Volatile private var running = false
 	@Volatile private var connection: HttpURLConnection? = null
 	@Volatile private var thread: Thread? = null
+	@Volatile private var heard = 0L
+
+	/** Nothing to do for a while: the relay then sends fewer signs of life, which saves battery. */
+	@Volatile var idle = false
 
 	@Synchronized
 	fun start() {
@@ -45,11 +50,24 @@ internal class GmcpRelay(private val store: GmcpStore, private val listener: Lis
 		if (old != null) sender.execute { runCatching { old.disconnect() } }
 	}
 
+	/** Connects again when nothing was heard for [quietMs]. The phone may have slept or changed the network. */
+	fun poke(quietMs: Long) {
+		if (!running) return
+		if (SystemClock.elapsedRealtime() - heard > quietMs) restart()
+	}
+
+	@Synchronized
+	private fun restart() {
+		if (!running) return
+		stop()
+		start()
+	}
+
 	private fun loop() {
 		val me = Thread.currentThread()
 		var wait = 1000L
 		while (running && thread === me) {
-			val started = System.currentTimeMillis()
+			val started = SystemClock.elapsedRealtime()
 			try {
 				listen()
 				wait = 1000L
@@ -57,7 +75,7 @@ internal class GmcpRelay(private val store: GmcpStore, private val listener: Lis
 				if (!running || thread !== me) return
 				Log.w(TAG, "Relay connection ended: $e")
 				listener.onOnline(false)
-				if (System.currentTimeMillis() - started > 20_000) wait = 1000L
+				if (SystemClock.elapsedRealtime() - started > 20_000) wait = 1000L
 				try {
 					Thread.sleep(wait)
 				} catch (_: InterruptedException) {
@@ -68,18 +86,21 @@ internal class GmcpRelay(private val store: GmcpStore, private val listener: Lis
 		}
 	}
 
-	private fun open(path: String): HttpURLConnection =
-		(URL(GmcpStore.RELAY + path + GmcpStore.REGION).openConnection() as HttpURLConnection).apply {
+	private fun open(path: String, more: String = ""): HttpURLConnection =
+		(URL(GmcpStore.RELAY + path + GmcpStore.REGION + more).openConnection() as HttpURLConnection).apply {
 			connectTimeout = 15_000
 			readTimeout = 40_000
-			setRequestProperty("X-Gmcp-Secret", store.secret)
+			setRequestProperty("X-Gmcp-Secret", secret)
 			setRequestProperty("User-Agent", "Gmcp-Android")
 		}
 
 	/** Server-Sent Events. Returns when the relay asks for a new connection. */
 	private fun listen() {
-		val http = open("/phone/stream")
+		val quiet = idle
+		val http = open("/phone/stream", if (quiet) "&idle=1" else "")
+		if (quiet) http.readTimeout = 80_000
 		connection = http
+		heard = SystemClock.elapsedRealtime()
 		try {
 			http.setRequestProperty("Accept", "text/event-stream")
 			// Without this Android asks for gzip, which would hold events back.
@@ -90,6 +111,7 @@ internal class GmcpRelay(private val store: GmcpStore, private val listener: Lis
 				val data = StringBuilder()
 				while (running) {
 					val line = reader.readLine() ?: throw IOException("closed")
+					heard = SystemClock.elapsedRealtime()
 					when {
 						line.startsWith("event:") -> event = line.substring(6).trim()
 						line.startsWith("data:") -> data.append(line.substring(5).trim())

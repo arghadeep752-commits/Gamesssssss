@@ -50,7 +50,7 @@ export const DEFAULTS: Options = { streamMs: 130_000, callMs: 110_000, openMs: 1
 
 const MODERN = ['2026-07-28'];
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
-const SERVER_INFO = { name: 'gmcp', title: 'Gmcp: Godot on your phone', version: '1.0.0' };
+const SERVER_INFO = { name: 'gmcp', title: 'Gmcp: Godot on your phone', version: '1.2.0' };
 const META_VERSION = 'io.modelcontextprotocol/protocolVersion';
 const MAX_MCP_BODY = 2_000_000;
 const MAX_RESULT_BODY = 8_000_000;
@@ -96,7 +96,9 @@ async function handlePhone(req: Request, path: string, bus: Bus, opt: Options): 
 
   if (path === '/phone/stream' && req.method === 'GET') {
     if (!(await bus.hello(link))) return json({ error: 'relay_full' }, 503);
-    return phoneStream(req, link, bus, opt);
+    // A phone with nothing to do sleeps longer when it hears less often from the relay.
+    const beatMs = new URL(req.url).searchParams.get('idle') === '1' ? 50_000 : 12_000;
+    return phoneStream(req, link, bus, opt, beatMs);
   }
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
   let body: Record<string, unknown>;
@@ -119,7 +121,7 @@ async function handlePhone(req: Request, path: string, bus: Bus, opt: Options): 
   return json({ error: 'not_found' }, 404);
 }
 
-function phoneStream(req: Request, link: string, bus: Bus, opt: Options): Response {
+function phoneStream(req: Request, link: string, bus: Bus, opt: Options, beatMs: number): Response {
   const enc = new TextEncoder();
   let open = true;
   let wake: (() => void) | null = null;
@@ -135,6 +137,7 @@ function phoneStream(req: Request, link: string, bus: Bus, opt: Options): Respon
         controller.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
       const started = Date.now();
       let beat = Date.now();
+      let touched = Date.now();
       try {
         send('hello', { link });
         while (open && Date.now() - started < opt.streamMs) {
@@ -151,9 +154,12 @@ function phoneStream(req: Request, link: string, bus: Bus, opt: Options): Respon
           seen.cancel();
           if (!open) break;
           if (await seen.done) send('claude', { seen: true });
-          if (Date.now() - beat > 12_000) {
+          if (Date.now() - beat > beatMs) {
             beat = Date.now();
             controller.enqueue(enc.encode(': keep-alive\n\n'));
+          }
+          if (Date.now() - touched > 12_000) {
+            touched = Date.now();
             await bus.touch(link);
           }
         }
@@ -292,7 +298,8 @@ async function handleMcp(req: Request, link: string, bus: Bus, opt: Options): Pr
 
 const failed = (text: string) => ({ content: [{ type: 'text', text }], isError: true });
 const OFFLINE =
-  'The phone is not connected. Ask the user to open the Gmcp app on the phone, keep it on screen and check the internet, then try again.';
+  'The phone is not connected. Ask the user to open the Gmcp app on the phone and check the internet, then try again. ' +
+  'From version 1.2 on, Gmcp also works while the app is closed or the phone is locked, but it has to be opened once after a restart of the phone.';
 
 async function callTool(req: Request, link: string, tool: string, args: Record<string, unknown>, bus: Bus, opt: Options) {
   let phone = await bus.phone(link);
@@ -325,7 +332,7 @@ async function callTool(req: Request, link: string, tool: string, args: Record<s
   }
   await bus.drop(link, id);
   if (result === undefined) {
-    return failed('The phone did not answer in time. The editor may be busy or the app may be in the background. Call get_status to check.');
+    return failed('The phone did not answer in time. The editor may be busy, or the phone may have lost the internet for a moment. Call get_status to check.');
   }
   const r = result as { ok?: boolean; content?: unknown; wait_for_project?: string };
   if (r.ok !== false && typeof r.wait_for_project === 'string') return await waitForProject(link, r.wait_for_project, bus, opt);

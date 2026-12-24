@@ -2,7 +2,6 @@ package org.godotengine.editor.gmcp
 
 import android.app.Activity
 import android.content.ComponentName
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -65,7 +64,7 @@ internal class GmcpChrome(private val activity: Activity, private val onEdge: (I
 
 	@Suppress("DEPRECATION")
 	private fun launch(url: String, width: Int) {
-		val dark = CustomTabColorSchemeParams.Builder().setToolbarColor(Color.rgb(32, 34, 41)).build()
+		val dark = CustomTabColorSchemeParams.Builder().setToolbarColor(GmcpLook.PANEL).build()
 		val tab = CustomTabsIntent.Builder(session)
 			.setInitialActivityWidthPx(width)
 			.setInitialActivityHeightPx(activity.window.decorView.height)

@@ -30,6 +30,12 @@ func run(tool: String, args: Dictionary) -> Dictionary:
 func t_prepare_close(_args: Dictionary) -> Dictionary:
 	if EditorInterface.is_playing_scene():
 		await t_stop_game({})
+	return await t_save_all({})
+
+
+## Used by the app when it leaves the screen. Not a tool of the relay.
+func t_save_all(_args: Dictionary) -> Dictionary:
+	plugin.name_new_scene()
 	plugin.save_open_scenes()
 	EditorInterface.get_script_editor().save_all_scripts()
 	await _frames(3)

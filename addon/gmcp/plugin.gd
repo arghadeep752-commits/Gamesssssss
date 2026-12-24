@@ -37,6 +37,7 @@ func _enter_tree() -> void:
 	tools = Tools.new()
 	tools.plugin = self
 	remove_runtime()
+	_dress()
 	if Engine.has_singleton("GmcpBridge"):
 		use_bridge(Engine.get_singleton("GmcpBridge"))
 
@@ -61,11 +62,16 @@ func _on_command(id: String, tool: String, args: String) -> void:
 
 func _work() -> void:
 	_busy = true
+	# Godot runs slowly while nobody looks at it. Claude should not have to wait for that.
+	var pause := OS.low_processor_usage_mode_sleep_usec
+	OS.low_processor_usage_mode_sleep_usec = mini(pause, 10000)
 	while not _queue.is_empty():
 		var item: Array = _queue.pop_front()
 		var args: Variant = JSON.parse_string(item[2])
 		var result: Dictionary = await tools.run(item[1], args if args is Dictionary else {})
 		bridge.respond(item[0], JSON.stringify(result))
+	if OS.low_processor_usage_mode_sleep_usec == mini(pause, 10000):
+		OS.low_processor_usage_mode_sleep_usec = pause
 	_busy = false
 
 
@@ -96,6 +102,36 @@ func save_soon() -> void:
 func save_open_scenes() -> void:
 	_save_at = 0
 	EditorInterface.save_all_scenes()
+
+
+## A new scene without a file would be lost when Android closes the app, so it gets a name.
+func name_new_scene() -> void:
+	var root := EditorInterface.get_edited_scene_root()
+	if root == null or not root.scene_file_path.is_empty():
+		return
+	var base := "res://" + str(root.name).to_snake_case().validate_filename()
+	var path := base + ".tscn"
+	var number := 2
+	while FileAccess.file_exists(path):
+		path = "%s_%d.tscn" % [base, number]
+		number += 1
+	EditorInterface.save_scene_as(path)
+
+
+## The colors of Gmcp for the editor, once, and only if the user has not chosen colors.
+func _dress() -> void:
+	var settings := EditorInterface.get_editor_settings()
+	if not Engine.has_singleton("GmcpBridge") or settings.has_setting("gmcp/look"):
+		return
+	settings.set_setting("gmcp/look", 1)
+	if settings.get_setting("interface/theme/color_preset") != "Default":
+		return
+	settings.set_setting("interface/theme/color_preset", "Custom")
+	settings.set_setting("interface/theme/base_color", Color("#1a1424"))
+	settings.set_setting("interface/theme/accent_color", Color("#ff9d3d"))
+	settings.set_setting("interface/theme/contrast", 0.25)
+	settings.set_setting("interface/theme/corner_radius", 6)
+	settings.notification(EditorSettings.NOTIFICATION_EDITOR_SETTINGS_CHANGED)
 
 
 ## Called before every run. The helper is only part of the project while the game runs.

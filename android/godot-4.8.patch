@@ -85,7 +85,7 @@ index 4c6c13d..d9fded9 100644
      <application>
          <meta-data android:name="com.google.ar.core" android:value="optional" />
 diff --git a/platform/android/java/editor/src/main/AndroidManifest.xml b/platform/android/java/editor/src/main/AndroidManifest.xml
-index 56915ac..7169344 100644
+index 56915ac..81c2607 100644
 --- a/platform/android/java/editor/src/main/AndroidManifest.xml
 +++ b/platform/android/java/editor/src/main/AndroidManifest.xml
 @@ -5,6 +5,12 @@
@@ -101,16 +101,54 @@ index 56915ac..7169344 100644
      </queries>
  
      <supports-screens
-@@ -45,7 +51,7 @@
+@@ -43,9 +49,21 @@
+     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+     <uses-permission android:name="android.permission.CAMERA" />
  
++    <!-- Gmcp: goes on when the app is closed or the phone is locked -->
++    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
++    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
++    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
++    <uses-permission android:name="android.permission.WAKE_LOCK" />
++    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
++    <uses-permission
++        android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
++        tools:ignore="BatteryLife" />
++
      <application
          android:allowBackup="false"
 -        android:icon="@mipmap/themed_icon"
++        android:hasFragileUserData="true"
 +        android:icon="@mipmap/gmcp_icon"
++        android:roundIcon="@mipmap/gmcp_icon"
          android:label="${editorAppName}${editorBuildSuffix}"
          android:requestLegacyExternalStorage="true"
          android:theme="@style/GodotEditorSplashScreenTheme"
-@@ -59,9 +65,10 @@
+@@ -55,13 +73,34 @@
+             android:enabled="true"
+             tools:targetApi="29" />
+ 
++        <!-- Gmcp: holds the connection to Claude, in a process of its own -->
++        <service
++            android:name=".gmcp.GmcpCoreService"
++            android:exported="false"
++            android:foregroundServiceType="specialUse"
++            android:process=":core">
++            <property
++                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
++                android:value="Keeps the Godot editor connected to the user's Claude chat, so that work the user started goes on while the app is closed" />
++        </service>
++        <!-- Gmcp: keeps the process with Godot alive -->
++        <service
++            android:name=".gmcp.GmcpHostService"
++            android:exported="false" />
++        <!-- Gmcp: a game that runs without a window -->
++        <service
++            android:name=".gmcp.GmcpGameService"
++            android:exported="false"
++            android:process=":GmcpGame" />
++
+         <activity
              android:name=".GodotEditor"
              android:configChanges="layoutDirection|locale|orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode|fontScale|fontWeightAdjustment"
              android:exported="false"
@@ -123,7 +161,7 @@ index 56915ac..7169344 100644
              <layout
                  android:defaultWidth="@dimen/editor_default_window_width"
                  android:defaultHeight="@dimen/editor_default_window_height" />
-@@ -93,7 +100,7 @@
+@@ -93,7 +132,7 @@
          <activity-alias
              android:name=".ProjectManager"
              android:exported="true"
@@ -133,18 +171,19 @@ index 56915ac..7169344 100644
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
 diff --git a/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt b/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt
-index 1b495fd..76c5c7a 100644
+index 1b495fd..e359a95 100644
 --- a/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt
 +++ b/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt
-@@ -59,6 +59,7 @@ import androidx.window.layout.WindowMetricsCalculator
+@@ -59,6 +59,8 @@ import androidx.window.layout.WindowMetricsCalculator
  import org.godotengine.editor.buildprovider.GradleBuildProvider
  import org.godotengine.editor.embed.EmbeddedGodotGame
  import org.godotengine.editor.embed.GameMenuFragment
 +import org.godotengine.editor.gmcp.Gmcp
++import org.godotengine.editor.gmcp.GmcpApp
  import org.godotengine.editor.utils.Utils
  import org.godotengine.editor.utils.signApk
  import org.godotengine.editor.utils.verifyApk
-@@ -71,6 +72,7 @@ import org.godotengine.godot.editor.utils.GameMenuUtils
+@@ -71,6 +73,7 @@ import org.godotengine.godot.editor.utils.GameMenuUtils
  import org.godotengine.godot.editor.utils.GameMenuUtils.GameEmbedMode
  import org.godotengine.godot.editor.utils.GameMenuUtils.fetchGameEmbedMode
  import org.godotengine.godot.error.Error
@@ -152,7 +191,7 @@ index 1b495fd..76c5c7a 100644
  import org.godotengine.godot.utils.DialogUtils
  import org.godotengine.godot.utils.PermissionsUtil
  import org.godotengine.godot.utils.ProcessPhoenix
-@@ -260,6 +262,9 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -260,6 +263,9 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  
  	private val updatedCommandLineParams = ArrayList<String>()
  
@@ -162,15 +201,36 @@ index 1b495fd..76c5c7a 100644
  	private var changingOrientationAllowed = false
  	private var distractionFreeModeEnabled = false
  	private var activeWorkspace: String? = null
-@@ -329,6 +334,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -285,6 +291,8 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+ 			// The REQUEST_INSTALL_PACKAGES permission is requested the first time we attempt to
+ 			// open an apk file.
+ 			Manifest.permission.REQUEST_INSTALL_PACKAGES,
++			// Gmcp asks for it together with working in the background.
++			Manifest.permission.POST_NOTIFICATIONS,
+ 		)
+ 
+ 		// XR runtime permissions should only be requested when the "xr/openxr/enabled" project setting
+@@ -323,12 +331,19 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+ 		}
+ 
+ 		editorMessageDispatcher.parseStartIntent(packageManager, intent)
++		gmcp?.restored = savedInstanceState != null
+ 
+ 		if (BuildConfig.BUILD_TYPE == "debug" && WAIT_FOR_DEBUGGER) {
+ 			Debug.waitForDebugger()
  		}
  
  		super.onCreate(savedInstanceState)
 +		gmcp?.onCreate()
++		if (gmcp != null && godot?.runStatus == Godot.RunStatus.STARTED) {
++			// Gmcp: the engine kept running while the app was closed, and only the window is new.
++			onGodotMainLoopStarted()
++			godot?.refreshKeepScreenOn()
++		}
  
  		// Add the game menu bar.
  		setupGameMenuBar()
-@@ -341,8 +347,17 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -341,8 +356,17 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  		}
  	}
  
@@ -188,7 +248,7 @@ index 1b495fd..76c5c7a 100644
  
  		// Some editor parts are hidden on small screens due to width limitations in portrait.
  		if (!isLargeScreen && currentOrientation != newConfig.orientation) {
-@@ -609,6 +624,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -609,6 +633,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  			// Hide the loading indicator
  			editorLoadingIndicator?.visibility = View.GONE
  			updateWindowAppearance()
@@ -196,7 +256,7 @@ index 1b495fd..76c5c7a 100644
  		}
  	}
  
-@@ -647,6 +663,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -647,6 +672,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  		if ((BuildConfig.BUILD_TYPE == "debug" || BuildConfig.BUILD_TYPE == "benchmark") && !params.contains("--benchmark")) {
  			params.add("--benchmark")
  		}
@@ -204,7 +264,39 @@ index 1b495fd..76c5c7a 100644
  		return params
  	}
  
-@@ -954,6 +971,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -758,6 +784,9 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+ 	}
+ 
+ 	final override fun onNewGodotInstanceRequested(args: Array<String>): Int {
++		// Gmcp: without a window, games run out of sight and projects open in the background.
++		gmcp?.let { GmcpApp.newInstance(args)?.let { id -> return id } }
++
+ 		val editorWindowInfo = retrieveEditorWindowInfo(args, fetchGameEmbedMode())
+ 
+ 		// Check if this editor window is being terminated. If it's, delay the creation of a new instance until the
+@@ -813,7 +842,13 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+ 		startActivity(newInstance, activityOptions?.toBundle())
+ 	}
+ 
++	override fun onGodotRestartRequested(instance: Godot) {
++		if (gmcp != null && GmcpApp.restart()) return
++		super.onGodotRestartRequested(instance)
++	}
++
+ 	override fun onGodotForceQuit(instance: Godot) {
++		gmcp?.let { GmcpApp.bye() }
+ 		if (!isRunningInInstrumentationOrUserTestHarness()) {
+ 			// For instrumented tests, we disable force-quitting to allow the tests to complete successfully, otherwise
+ 			// they fail when the process crashes.
+@@ -822,6 +857,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+ 	}
+ 
+ 	final override fun onGodotForceQuit(godotInstanceId: Int): Boolean {
++		if (godotInstanceId == GmcpApp.GAME_ID) return GmcpApp.stopGame()
+ 		val editorWindowInfo = getEditorWindowInfoForInstanceId(godotInstanceId) ?: return super.onGodotForceQuit(godotInstanceId)
+ 
+ 		if (editorWindowInfo.windowClassName == javaClass.name) {
+@@ -954,6 +990,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  
  	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
  		super.onActivityResult(requestCode, resultCode, data)
@@ -213,7 +305,7 @@ index 1b495fd..76c5c7a 100644
  		when (requestCode) {
  			PermissionsUtil.REQUEST_MANAGE_EXTERNAL_STORAGE_REQ_CODE -> {
 diff --git a/platform/android/java/editor/src/main/res/layout/godot_editor_layout.xml b/platform/android/java/editor/src/main/res/layout/godot_editor_layout.xml
-index a40e339..df6357d 100644
+index a40e339..2c4e28f 100644
 --- a/platform/android/java/editor/src/main/res/layout/godot_editor_layout.xml
 +++ b/platform/android/java/editor/src/main/res/layout/godot_editor_layout.xml
 @@ -1,11 +1,44 @@
@@ -248,7 +340,7 @@ index a40e339..df6357d 100644
 +
 +	<View
 +		android:layout_width="4dp"
-+		android:layout_height="40dp"
++		android:layout_height="44dp"
 +		android:layout_gravity="center"
 +		android:background="#5A5E6B" />
 +</FrameLayout>
@@ -274,29 +366,60 @@ index a40e339..df6357d 100644
 +
 +<ImageView
 +	android:id="@+id/gmcp_tab"
-+	android:layout_width="36dp"
-+	android:layout_height="56dp"
++	android:layout_width="34dp"
++	android:layout_height="64dp"
 +	android:layout_gravity="start|center_vertical"
 +	android:scaleType="center"
 +	android:src="@drawable/gmcp_show"
 +	android:visibility="gone" />
 +
 +</FrameLayout>
+diff --git a/platform/android/java/editor/src/main/res/values/themes.xml b/platform/android/java/editor/src/main/res/values/themes.xml
+index 151b612..954db8c 100644
+--- a/platform/android/java/editor/src/main/res/values/themes.xml
++++ b/platform/android/java/editor/src/main/res/values/themes.xml
+@@ -1,6 +1,8 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+ 	<style name="GodotEditorTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
++		<item name="android:windowBackground">@color/gmcp_night</item>
++		<item name="android:colorAccent">@color/gmcp_orange</item>
+ 	</style>
+ 
+ 	<style name="GodotGameTheme" parent="GodotEditorTheme">
+@@ -11,6 +13,8 @@
+ 		<!-- Set the theme of the Activity that directly follows your splash
+ 		screen. This is required. -->
+ 		<item name="postSplashScreenTheme">@style/GodotEditorTheme</item>
++		<item name="windowSplashScreenBackground">@color/gmcp_night</item>
++		<item name="windowSplashScreenIconBackgroundColor">@color/gmcp_night</item>
+ 	</style>
+ 
+ 	<style name="GodotEmbeddedGameTheme" parent="@android:style/Theme.DeviceDefault.Panel">
 diff --git a/platform/android/java/lib/src/main/java/org/godotengine/godot/Godot.kt b/platform/android/java/lib/src/main/java/org/godotengine/godot/Godot.kt
-index 9938063..fd004bb 100644
+index 9938063..f4bd9b9 100644
 --- a/platform/android/java/lib/src/main/java/org/godotengine/godot/Godot.kt
 +++ b/platform/android/java/lib/src/main/java/org/godotengine/godot/Godot.kt
-@@ -93,6 +93,9 @@ class Godot private constructor(val context: Context) {
+@@ -93,6 +93,18 @@ class Godot private constructor(val context: Context) {
  
  		@Volatile private var INSTANCE: Godot? = null
  
 +		/** Gmcp: sees the window insets first. Returns true when the keyboard is not for Godot. */
 +		@JvmStatic var windowInsetsHook: ((WindowInsetsCompat) -> Boolean)? = null
 +
++		/**
++		 * Gmcp: while this is set, the engine goes on without a window. When the activity stops, the
++		 * engine draws on an invisible surface. When the activity is destroyed, this host takes over
++		 * until the next activity appears.
++		 */
++		@Volatile var backgroundHost: GodotHost? = null
++
++		@JvmStatic fun isKeptRunning() = backgroundHost != null
++
  		@JvmStatic
  		fun getInstance(context: Context): Godot {
  			return INSTANCE ?: synchronized(this) {
-@@ -424,6 +427,9 @@ class Godot private constructor(val context: Context) {
+@@ -424,6 +436,9 @@ class Godot private constructor(val context: Context) {
  	}
  
  	private fun resetVirtualKeyboardHeight(insets: WindowInsetsCompat) {
@@ -305,4 +428,385 @@ index 9938063..fd004bb 100644
 +		}
  		val isImeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
  		val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+ 
+@@ -762,7 +777,9 @@ class Godot private constructor(val context: Context) {
+ 		for (plugin in pluginRegistry.allPlugins) {
+ 			plugin.onMainStop()
+ 		}
+-		renderView?.onActivityStopped()
++		if (!isKeptRunning()) {
++			renderView?.onActivityStopped()
++		}
+ 	}
+ 
+ 	fun onDestroy(primaryHost: GodotHost) {
+@@ -771,6 +788,15 @@ class Godot private constructor(val context: Context) {
+ 		}
+ 		Log.v(TAG, "OnDestroy: $primaryHost")
+ 
++		// Gmcp: only the window goes away, not the engine.
++		val background = backgroundHost
++		if (background != null) {
++			if (primaryHost != background) {
++				this.primaryHost = background
++			}
++			return
++		}
++
+ 		for (plugin in pluginRegistry.allPlugins) {
+ 			plugin.onMainDestroy()
+ 		}
+@@ -1033,7 +1059,13 @@ class Godot private constructor(val context: Context) {
+ 		return packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION, 0x401000)
+ 	}
+ 
++	private var keepScreenOn = false
++
++	/** Gmcp: a new window has to be told again. */
++	fun refreshKeepScreenOn() = setKeepScreenOn(keepScreenOn)
++
+ 	internal fun setKeepScreenOn(enabled: Boolean) {
++		keepScreenOn = enabled
+ 		runOnHostThread {
+ 			if (enabled) {
+ 				getActivity()?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+@@ -1077,6 +1109,8 @@ class Godot private constructor(val context: Context) {
+ 	 */
+ 	@JvmOverloads
+ 	fun destroyAndKillProcess(destroyRunnable: Runnable? = null) {
++		// Gmcp: from here on the engine really has to end.
++		backgroundHost = null
+ 		val host = primaryHost
+ 		if (host == null) {
+ 			// Run the destroyRunnable right away as we are about to force quit.
+diff --git a/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotGLRenderView.java b/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotGLRenderView.java
+index 642b306..34d92b2 100644
+--- a/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotGLRenderView.java
++++ b/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotGLRenderView.java
+@@ -180,6 +180,11 @@ class GodotGLRenderView extends GLSurfaceView implements GodotRenderView {
+ 		resumeGLThread();
+ 	}
+ 
++	@Override
++	public void startOffscreen(int width, int height) {
++		gmcpGoOffscreen(width, height);
++	}
++
+ 	@Override
+ 	public boolean blockingExitRenderer(long blockingTimeInMs) {
+ 		return requestRenderThreadExitAndWait(blockingTimeInMs);
+diff --git a/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotRenderView.java b/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotRenderView.java
+index 2220a28..1150f74 100644
+--- a/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotRenderView.java
++++ b/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotRenderView.java
+@@ -55,6 +55,11 @@ public interface GodotRenderView {
+ 
+ 	void onActivityStarted();
+ 
++	/**
++	 * Gmcp: starts drawing without a window. For an engine that was never shown.
++	 */
++	void startOffscreen(int width, int height);
++
+ 	boolean blockingExitRenderer(long blockingTimeInMs);
+ 
+ 	GodotInputHandler getInputHandler();
+diff --git a/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotVulkanRenderView.java b/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotVulkanRenderView.java
+index 01fb4ae..02485ef 100644
+--- a/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotVulkanRenderView.java
++++ b/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotVulkanRenderView.java
+@@ -157,6 +157,11 @@ class GodotVulkanRenderView extends VkSurfaceView implements GodotRenderView {
+ 		resumeRenderThread();
+ 	}
+ 
++	@Override
++	public void startOffscreen(int width, int height) {
++		gmcpGoOffscreen(width, height);
++	}
++
+ 	@Override
+ 	public void onActivityResumed() {
+ 		queueOnVkThread(() -> {
+diff --git a/platform/android/java/lib/src/main/java/org/godotengine/godot/gl/GLSurfaceView.java b/platform/android/java/lib/src/main/java/org/godotengine/godot/gl/GLSurfaceView.java
+index 8b25fdf..10c404d 100644
+--- a/platform/android/java/lib/src/main/java/org/godotengine/godot/gl/GLSurfaceView.java
++++ b/platform/android/java/lib/src/main/java/org/godotengine/godot/gl/GLSurfaceView.java
+@@ -22,11 +22,16 @@ import android.content.Context;
+ import android.opengl.EGL14;
+ import android.opengl.EGLExt;
+ import android.opengl.GLDebugHelper;
++import android.os.Handler;
++import android.os.Looper;
+ import android.util.AttributeSet;
+ import android.util.Log;
+ import android.view.SurfaceHolder;
+ import android.view.SurfaceView;
+ 
++import org.godotengine.godot.Godot;
++import org.godotengine.godot.gmcp.OffscreenSurface;
++
+ import java.io.Writer;
+ import java.lang.ref.WeakReference;
+ import java.util.ArrayList;
+@@ -525,6 +530,8 @@ public class GLSurfaceView extends SurfaceView implements SurfaceHolder.Callback
+ 	 * not normally called or subclassed by clients of GLSurfaceView.
+ 	 */
+ 	public void surfaceCreated(SurfaceHolder holder) {
++		// Gmcp: the window is back. surfaceChanged() follows and moves the engine to it.
++		gmcpRetireOffscreen();
+ 		mGLThread.surfaceCreated();
+ 	}
+ 
+@@ -533,10 +540,46 @@ public class GLSurfaceView extends SurfaceView implements SurfaceHolder.Callback
+ 	 * not normally called or subclassed by clients of GLSurfaceView.
+ 	 */
+ 	public void surfaceDestroyed(SurfaceHolder holder) {
++		// Gmcp: without a window the engine goes on with a surface that nobody sees.
++		if (Godot.isKeptRunning()) {
++			gmcpGoOffscreen(0, 0);
++			return;
++		}
+ 		// Surface will be destroyed when we return
+ 		mGLThread.surfaceDestroyed();
+ 	}
+ 
++	// -- GMCP start --
++	private volatile OffscreenSurface mGmcpOffscreen;
++
++	/**
++	 * Lets the engine draw without a window, in the given size or in the last size of the window.
++	 */
++	protected final void gmcpGoOffscreen(int width, int height) {
++		if (mGmcpOffscreen != null) {
++			return;
++		}
++		int w = width > 0 ? width : mGLThread.gmcpWidth();
++		int h = height > 0 ? height : mGLThread.gmcpHeight();
++		mGmcpOffscreen = new OffscreenSurface(w > 0 ? w : 1280, h > 0 ? h : 720);
++		mGLThread.gmcpNewSurface(mGmcpOffscreen.getWidth(), mGmcpOffscreen.getHeight());
++	}
++
++	private void gmcpRetireOffscreen() {
++		final OffscreenSurface old = mGmcpOffscreen;
++		mGmcpOffscreen = null;
++		if (old != null) {
++			// The render thread may still be drawing the last frame on it.
++			new Handler(Looper.getMainLooper()).postDelayed(old::release, 4000);
++		}
++	}
++
++	private Object gmcpNativeWindow() {
++		final OffscreenSurface offscreen = mGmcpOffscreen;
++		return offscreen != null ? offscreen.getSurface() : getHolder();
++	}
++	// -- GMCP end --
++
+ 	/**
+ 	 * This method is part of the SurfaceHolder.Callback interface, and is
+ 	 * not normally called or subclassed by clients of GLSurfaceView.
+@@ -657,6 +700,11 @@ public class GLSurfaceView extends SurfaceView implements SurfaceHolder.Callback
+ 		if (LOG_ATTACH_DETACH) {
+ 			Log.d(TAG, "onDetachedFromWindow");
+ 		}
++		// Gmcp: the same engine moves to the next window, so its thread has to stay.
++		if (Godot.isKeptRunning()) {
++			super.onDetachedFromWindow();
++			return;
++		}
+ 		if (mGLThread != null) {
+ 			mGLThread.requestExitAndWait();
+ 		}
+@@ -1140,7 +1188,7 @@ public class GLSurfaceView extends SurfaceView implements SurfaceHolder.Callback
+ 			GLSurfaceView view = mGLSurfaceViewWeakRef.get();
+ 			if (view != null) {
+ 				mEglSurface = view.mEGLWindowSurfaceFactory.createWindowSurface(mEgl,
+-						mEglDisplay, mEglConfig, view.getHolder());
++						mEglDisplay, mEglConfig, view.gmcpNativeWindow());
+ 			} else {
+ 				mEglSurface = null;
+ 			}
+@@ -1628,7 +1676,8 @@ public class GLSurfaceView extends SurfaceView implements SurfaceHolder.Callback
+ 								EglHelper.logEglErrorAsWarning("GLThread", "eglSwapBuffers", swapError);
+ 
+ 								synchronized (sGLThreadManager) {
+-									mSurfaceIsBad = true;
++									// Gmcp: with a new surface waiting, only the old one is bad.
++									mSurfaceIsBad = !mSizeChanged;
+ 									sGLThreadManager.notifyAll();
+ 								}
+ 								break;
+@@ -1749,6 +1798,33 @@ public class GLSurfaceView extends SurfaceView implements SurfaceHolder.Callback
+ 			}
+ 		}
+ 
++		// -- GMCP start --
++		int gmcpWidth() {
++			synchronized (sGLThreadManager) {
++				return mWidth;
++			}
++		}
++
++		int gmcpHeight() {
++			synchronized (sGLThreadManager) {
++				return mHeight;
++			}
++		}
++
++		/** Changes to another surface without the pause that losing a window normally causes. */
++		void gmcpNewSurface(int w, int h) {
++			synchronized (sGLThreadManager) {
++				mHasSurface = true;
++				mSurfaceIsBad = false;
++				mWidth = w;
++				mHeight = h;
++				mSizeChanged = true;
++				mRequestRender = true;
++				sGLThreadManager.notifyAll();
++			}
++		}
++		// -- GMCP end --
++
+ 		public void onPause() {
+ 			synchronized (sGLThreadManager) {
+ 				if (LOG_PAUSE_RESUME) {
+@@ -1776,6 +1852,7 @@ public class GLSurfaceView extends SurfaceView implements SurfaceHolder.Callback
+ 				mWidth = w;
+ 				mHeight = h;
+ 				mSizeChanged = true;
++				mSurfaceIsBad = false; // Gmcp: this is a new surface.
+ 				mRequestRender = true;
+ 				mRenderComplete = false;
+ 
+diff --git a/platform/android/java/lib/src/main/java/org/godotengine/godot/gmcp/OffscreenSurface.kt b/platform/android/java/lib/src/main/java/org/godotengine/godot/gmcp/OffscreenSurface.kt
+new file mode 100644
+index 0000000..d115dd5
+--- /dev/null
++++ b/platform/android/java/lib/src/main/java/org/godotengine/godot/gmcp/OffscreenSurface.kt
+@@ -0,0 +1,36 @@
++package org.godotengine.godot.gmcp
++
++import android.graphics.PixelFormat
++import android.media.ImageReader
++import android.os.Handler
++import android.os.HandlerThread
++import android.view.Surface
++
++/**
++ * Gmcp: a surface that nobody sees. Godot draws on it while it has no window, so the engine keeps
++ * running when the app is closed or the phone is locked.
++ */
++class OffscreenSurface(val width: Int, val height: Int) {
++	private val thread = HandlerThread("GmcpOffscreen").apply { start() }
++	private val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
++
++	val surface: Surface get() = reader.surface
++
++	init {
++		// Every finished frame goes straight back, or the engine would wait for a free buffer.
++		reader.setOnImageAvailableListener({
++			try {
++				it.acquireLatestImage()?.close()
++			} catch (_: RuntimeException) {
++				// The surface is being closed, or the driver chose a format that cannot be read.
++			}
++		}, Handler(thread.looper))
++	}
++
++	/** Only after the engine has moved to another surface. */
++	fun release() {
++		reader.setOnImageAvailableListener(null, null)
++		reader.close()
++		thread.quitSafely()
++	}
++}
+diff --git a/platform/android/java/lib/src/main/java/org/godotengine/godot/vulkan/VkSurfaceView.kt b/platform/android/java/lib/src/main/java/org/godotengine/godot/vulkan/VkSurfaceView.kt
+index 36e4b72..b412c03 100644
+--- a/platform/android/java/lib/src/main/java/org/godotengine/godot/vulkan/VkSurfaceView.kt
++++ b/platform/android/java/lib/src/main/java/org/godotengine/godot/vulkan/VkSurfaceView.kt
+@@ -32,9 +32,14 @@
+ package org.godotengine.godot.vulkan
+ 
+ import android.content.Context
++import android.os.Handler
++import android.os.Looper
+ import android.util.Log
++import android.view.Surface
+ import android.view.SurfaceHolder
+ import android.view.SurfaceView
++import org.godotengine.godot.Godot
++import org.godotengine.godot.gmcp.OffscreenSurface
+ 
+ /**
+  * An implementation of SurfaceView that uses the dedicated surface for
+@@ -133,16 +138,51 @@ open internal class VkSurfaceView(context: Context) : SurfaceView(context), Surf
+ 
+ 	override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+ 		Log.v(TAG, "On surface changed [$format]: $width x $height")
++		lastWidth = width
++		lastHeight = height
+ 		vkThread.onSurfaceChanged(width, height)
+ 	}
+ 
+ 	override fun surfaceDestroyed(holder: SurfaceHolder) {
+ 		Log.v(TAG, "On surface destroyed")
++		// Gmcp: without a window the engine goes on with a surface that nobody sees.
++		if (Godot.isKeptRunning()) {
++			gmcpGoOffscreen(0, 0)
++			return
++		}
+ 		vkThread.onSurfaceDestroyed()
+ 	}
+ 
++	// -- GMCP start --
++	@Volatile private var offscreen: OffscreenSurface? = null
++	private var lastWidth = 0
++	private var lastHeight = 0
++
++	/** What the engine draws on right now. */
++	internal val nativeSurface: Surface get() = offscreen?.surface ?: holder.surface
++
++	protected fun gmcpGoOffscreen(width: Int, height: Int) {
++		if (offscreen != null) {
++			return
++		}
++		val w = if (width > 0) width else lastWidth
++		val h = if (height > 0) height else lastHeight
++		val next = OffscreenSurface(if (w > 0) w else 1280, if (h > 0) h else 720)
++		offscreen = next
++		vkThread.onSurfaceChanged(next.width, next.height)
++	}
++
++	private fun gmcpRetireOffscreen() {
++		val old = offscreen ?: return
++		offscreen = null
++		// The render thread may still be drawing the last frame on it.
++		Handler(Looper.getMainLooper()).postDelayed({ old.release() }, 4000)
++	}
++	// -- GMCP end --
++
+ 	override fun surfaceCreated(holder: SurfaceHolder) {
+ 		Log.v(TAG, "On surface created")
++		gmcpRetireOffscreen()
+ 		vkThread.onSurfaceCreated()
+ 	}
+ }
+diff --git a/platform/android/java/lib/src/main/java/org/godotengine/godot/vulkan/VkThread.kt b/platform/android/java/lib/src/main/java/org/godotengine/godot/vulkan/VkThread.kt
+index 15d6f5d..0db0f84 100644
+--- a/platform/android/java/lib/src/main/java/org/godotengine/godot/vulkan/VkThread.kt
++++ b/platform/android/java/lib/src/main/java/org/godotengine/godot/vulkan/VkThread.kt
+@@ -210,13 +210,13 @@ internal class VkThread(private val vkSurfaceView: VkSurfaceView, private val vk
+ 						if (readyToDraw) {
+ 							if (!vkRenderer.initialized) {
+ 								if (vkRenderer.initialize()) {
+-									vkRenderer.onVkSurfaceCreated(vkSurfaceView.holder.surface)
++									vkRenderer.onVkSurfaceCreated(vkSurfaceView.nativeSurface)
+ 								}
+ 							}
+ 
+ 							if (vkRenderer.initialized) {
+ 								if (surfaceChanged) {
+-									vkRenderer.onVkSurfaceChanged(vkSurfaceView.holder.surface, width, height)
++									vkRenderer.onVkSurfaceChanged(vkSurfaceView.nativeSurface, width, height)
+ 									surfaceChanged = false
+ 								}
  

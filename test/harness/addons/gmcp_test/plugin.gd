@@ -114,5 +114,16 @@ func _go() -> void:
 	await ask("download_asset", {"url": "https://127.0.0.1/a.png", "path": "res://a.png"}, false, "public")
 	await ask("play_game", {"scene": "ui.tscn", "wait_seconds": 2}, true, "running")
 	await ask("stop_game")
+	# Leaving the app: a scene that has no file yet gets one
+	while EditorInterface.get_edited_scene_root() != null:
+		EditorInterface.close_scene()
+		await get_tree().create_timer(0.3).timeout
+	var root := Node2D.new()
+	root.name = "MyLevel"
+	EditorInterface.add_root_node(root)
+	await get_tree().create_timer(0.3).timeout
+	await ask("save_all", {}, true, "Saved")
+	await ask("read_file", {"path": "res://my_level.tscn"}, true, "MyLevel")
+	await ask("prepare_close", {}, true, "Saved")
 	print("DONE %d calls, %d failed" % [n, bad])
 	get_tree().quit(1 if bad > 0 else 0)

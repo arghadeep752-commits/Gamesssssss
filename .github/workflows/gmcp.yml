@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GMCP_VERSION_NAME: "1.1.0"
+  GMCP_VERSION_NAME: "1.2.0"
 
 jobs:
   build:
@@ -62,6 +62,7 @@ jobs:
         include:
           - { mode: full, api: 31 }
           - { mode: chrome, api: 35 }
+          - { mode: background, api: 31 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -70,6 +71,11 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Get the version before, to test the update
+        if: matrix.mode == 'background'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download gmcp-v1.1.0 -p Gmcp.apk -O old.apk
       - name: Run Gmcp on an emulator and use it like Claude does
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -82,7 +88,7 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 720x1600
           disable-animations: true
-          script: node test/e2e.mjs out/Gmcp-x86_64.apk results ${{ matrix.mode }}
+          script: node test/e2e.mjs out/Gmcp-x86_64.apk results ${{ matrix.mode }} ${{ matrix.mode == 'background' && 'old.apk' || '' }}
       - name: Keep the results in the branch gmcp-ci
         if: ${{ failure() || contains(github.event.head_commit.message, '[results]') }}
         run: |

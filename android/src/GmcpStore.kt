@@ -5,7 +5,10 @@ import android.util.Base64
 import java.security.MessageDigest
 import java.security.SecureRandom
 
-/** Settings of the app: the secret of this phone, the panel size and the last Claude page. */
+/**
+ * Settings of the app: the secret of this phone, the panel size, the last project and the last
+ * Claude page. Only the process with Godot writes them.
+ */
 internal class GmcpStore(context: Context) {
 	companion object {
 		const val RELAY = "https://sfiwtrkmyzewdthdztbv.supabase.co/functions/v1/gmcp"
@@ -75,4 +78,52 @@ internal class GmcpStore(context: Context) {
 	var gameWindow: String
 		get() = prefs.getString("game_window", "") ?: ""
 		set(value) = prefs.edit().putString("game_window", value).apply()
+
+	/** Keep working when the app is closed or the phone is locked. */
+	var background: Boolean
+		get() = prefs.getBoolean("background", true)
+		set(value) {
+			prefs.edit().putBoolean("background", value).commit()
+		}
+
+	/** The user has seen what working in the background means. */
+	var backgroundAsked: Boolean
+		get() = prefs.getBoolean("background_asked", false)
+		set(value) = prefs.edit().putBoolean("background_asked", value).apply()
+
+	/** The project to go on with. commit, because opening a project ends the process. */
+	var project: String?
+		get() = prefs.getString("project", null)
+		set(value) {
+			prefs.edit().putString("project", value).commit()
+		}
+
+	/** Open the last project when the app starts. */
+	var continueLast: Boolean
+		get() = prefs.getBoolean("continue_last", true)
+		set(value) = prefs.edit().putBoolean("continue_last", value).apply()
+
+	/** Counts openings that never became ready, so a broken project cannot lock the user out. */
+	var openTries: Int
+		get() = prefs.getInt("open_tries", 0)
+		set(value) {
+			prefs.edit().putInt("open_tries", value).commit()
+		}
+
+	/** After ending the process: start Godot again without a window. */
+	var startOffscreen: Boolean
+		get() = prefs.getBoolean("start_offscreen", false)
+		set(value) {
+			prefs.edit().putBoolean("start_offscreen", value).commit()
+		}
+
+	/** The last size of the editor, for an editor that starts without a window. */
+	var editorSize: Pair<Int, Int>
+		get() = prefs.getInt("editor_w", 1280) to prefs.getInt("editor_h", 720)
+		set(value) = prefs.edit().putInt("editor_w", value.first).putInt("editor_h", value.second).apply()
+
+	/** The projects found last time, to show them at once: path, tab, name, tab, Godot version. */
+	var knownProjects: List<String>
+		get() = prefs.getString("known_projects", null)?.split("\n")?.filter { it.isNotEmpty() } ?: emptyList()
+		set(value) = prefs.edit().putString("known_projects", value.joinToString("\n")).apply()
 }
