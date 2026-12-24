@@ -1,0 +1,287 @@
+diff --git a/platform/android/java/editor/build.gradle b/platform/android/java/editor/build.gradle
+index 68c251c..30a92cb 100644
+--- a/platform/android/java/editor/build.gradle
++++ b/platform/android/java/editor/build.gradle
+@@ -59,14 +59,12 @@ ext {
+ }
+ 
+ def generateVersionCode() {
+-    int libraryVersionCode = getGodotLibraryVersionCode()
+-    return (libraryVersionCode * editorBuildNumberOffset) + getEditorBuildNumber()
++    // Gmcp has its own version numbers.
++    return Integer.parseInt(System.getenv("GMCP_VERSION_CODE") ?: "1")
+ }
+ 
+ def generateVersionName() {
+-    String libraryVersionName = getGodotLibraryVersionName()
+-    int buildNumber = getEditorBuildNumber()
+-    return buildNumber == 0 ? libraryVersionName : libraryVersionName + ".$buildNumber"
++    return System.getenv("GMCP_VERSION_NAME") ?: "dev"
+ }
+ 
+ android {
+@@ -78,7 +76,7 @@ android {
+ 
+     defaultConfig {
+         // The 'applicationId' suffix allows to install Godot 3.x(v3) and 4.x(v4) on the same device
+-        applicationId "org.godotengine.editor.v4"
++        applicationId "com.arghadeep.gmcp"
+         versionCode generateVersionCode()
+         versionName generateVersionName()
+         minSdkVersion versions.minSdk
+@@ -86,7 +84,7 @@ android {
+ 
+         missingDimensionStrategy 'products', 'editor'
+         manifestPlaceholders += [
+-            editorAppName: "Godot Engine 4",
++            editorAppName: "Gmcp",
+             editorBuildSuffix: ""
+         ]
+ 
+@@ -105,7 +103,7 @@ android {
+     }
+ 
+     base {
+-        archivesName = "android_editor"
++        archivesName = "gmcp"
+     }
+ 
+     compileOptions {
+@@ -162,6 +160,12 @@ android {
+     }
+ 
+     packagingOptions {
++        jniLibs {
++            // Compressed libraries make the download half as big.
++            useLegacyPackaging = true
++            // Only for Android XR headsets.
++            excludes += ['**/libandroidx.xr.*.so', '**/libarcore_sdk_*.so', '**/libimpress_api_jni.so', '**/libgodotopenxrvendors.so']
++        }
+         // Debug symbols are kept for development within Android Studio.
+         if (shouldNotStrip()) {
+             jniLibs {
+diff --git a/platform/android/java/editor/src/android/AndroidManifest.xml b/platform/android/java/editor/src/android/AndroidManifest.xml
+index 4c6c13d..d9fded9 100644
+--- a/platform/android/java/editor/src/android/AndroidManifest.xml
++++ b/platform/android/java/editor/src/android/AndroidManifest.xml
+@@ -10,11 +10,9 @@
+ 
+     <!-- Eye tracking -->
+     <uses-feature android:name="android.hardware.xr.input.eye_tracking" android:required="false" />
+-    <uses-permission android:name="android.permission.EYE_TRACKING_FINE" />
+ 
+     <!-- Hand tracking -->
+     <uses-feature android:name="android.hardware.xr.input.hand_tracking" android:required="false" />
+-    <uses-permission android:name="android.permission.HAND_TRACKING" />
+ 
+     <application>
+         <meta-data android:name="com.google.ar.core" android:value="optional" />
+diff --git a/platform/android/java/editor/src/main/AndroidManifest.xml b/platform/android/java/editor/src/main/AndroidManifest.xml
+index 56915ac..9b91f20 100644
+--- a/platform/android/java/editor/src/main/AndroidManifest.xml
++++ b/platform/android/java/editor/src/main/AndroidManifest.xml
+@@ -5,6 +5,7 @@
+ 
+     <queries>
+         <package android:name="org.godotengine.godot_gradle_build_environment" />
++        <package android:name="com.anthropic.claude" />
+     </queries>
+ 
+     <supports-screens
+@@ -45,7 +46,7 @@
+ 
+     <application
+         android:allowBackup="false"
+-        android:icon="@mipmap/themed_icon"
++        android:icon="@mipmap/gmcp_icon"
+         android:label="${editorAppName}${editorBuildSuffix}"
+         android:requestLegacyExternalStorage="true"
+         android:theme="@style/GodotEditorSplashScreenTheme"
+@@ -59,9 +60,10 @@
+             android:name=".GodotEditor"
+             android:configChanges="layoutDirection|locale|orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode|fontScale|fontWeightAdjustment"
+             android:exported="false"
+-            android:icon="@mipmap/themed_icon"
++            android:icon="@mipmap/gmcp_icon"
+             android:launchMode="singleInstancePerTask"
+-            android:screenOrientation="user">
++            android:screenOrientation="user"
++            android:windowSoftInputMode="adjustResize">
+             <layout
+                 android:defaultWidth="@dimen/editor_default_window_width"
+                 android:defaultHeight="@dimen/editor_default_window_height" />
+@@ -93,7 +95,7 @@
+         <activity-alias
+             android:name=".ProjectManager"
+             android:exported="true"
+-            android:icon="@mipmap/themed_icon"
++            android:icon="@mipmap/gmcp_icon"
+             android:targetActivity=".GodotEditor">
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN" />
+diff --git a/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt b/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt
+index 1b495fd..d891e4e 100644
+--- a/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt
++++ b/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt
+@@ -59,6 +59,7 @@ import androidx.window.layout.WindowMetricsCalculator
+ import org.godotengine.editor.buildprovider.GradleBuildProvider
+ import org.godotengine.editor.embed.EmbeddedGodotGame
+ import org.godotengine.editor.embed.GameMenuFragment
++import org.godotengine.editor.gmcp.Gmcp
+ import org.godotengine.editor.utils.Utils
+ import org.godotengine.editor.utils.signApk
+ import org.godotengine.editor.utils.verifyApk
+@@ -71,6 +72,7 @@ import org.godotengine.godot.editor.utils.GameMenuUtils
+ import org.godotengine.godot.editor.utils.GameMenuUtils.GameEmbedMode
+ import org.godotengine.godot.editor.utils.GameMenuUtils.fetchGameEmbedMode
+ import org.godotengine.godot.error.Error
++import org.godotengine.godot.plugin.GodotPlugin
+ import org.godotengine.godot.utils.DialogUtils
+ import org.godotengine.godot.utils.PermissionsUtil
+ import org.godotengine.godot.utils.ProcessPhoenix
+@@ -260,6 +262,9 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+ 
+ 	private val updatedCommandLineParams = ArrayList<String>()
+ 
++	// Gmcp: only the editor window has the Claude panel, not the game windows.
++	private val gmcp: Gmcp? by lazy { if (getEditorWindowInfo() == EDITOR_MAIN_INFO) Gmcp(this) else null }
++
+ 	private var changingOrientationAllowed = false
+ 	private var distractionFreeModeEnabled = false
+ 	private var activeWorkspace: String? = null
+@@ -329,6 +334,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+ 		}
+ 
+ 		super.onCreate(savedInstanceState)
++		gmcp?.onCreate()
+ 
+ 		// Add the game menu bar.
+ 		setupGameMenuBar()
+@@ -341,8 +347,17 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+ 		}
+ 	}
+ 
++	override fun getHostPlugins(engine: Godot): Set<GodotPlugin> = gmcp?.plugins(engine) ?: super.getHostPlugins(engine)
++
++	internal fun gmcpBringGameToFront() {
++		if (!editorMessageDispatcher.bringEditorWindowToFront(EMBEDDED_RUN_GAME_INFO)) {
++			editorMessageDispatcher.bringEditorWindowToFront(RUN_GAME_INFO_0)
++		}
++	}
++
+ 	override fun onConfigurationChanged(newConfig: Configuration) {
+ 		super.onConfigurationChanged(newConfig)
++		gmcp?.onConfigurationChanged(newConfig)
+ 
+ 		// Some editor parts are hidden on small screens due to width limitations in portrait.
+ 		if (!isLargeScreen && currentOrientation != newConfig.orientation) {
+@@ -647,6 +662,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+ 		if ((BuildConfig.BUILD_TYPE == "debug" || BuildConfig.BUILD_TYPE == "benchmark") && !params.contains("--benchmark")) {
+ 			params.add("--benchmark")
+ 		}
++		gmcp?.prepareProject(params)
+ 		return params
+ 	}
+ 
+@@ -954,6 +970,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+ 
+ 	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+ 		super.onActivityResult(requestCode, resultCode, data)
++		gmcp?.onActivityResult(requestCode, resultCode, data)
+ 		// Check if we got the MANAGE_EXTERNAL_STORAGE permission
+ 		when (requestCode) {
+ 			PermissionsUtil.REQUEST_MANAGE_EXTERNAL_STORAGE_REQ_CODE -> {
+diff --git a/platform/android/java/editor/src/main/res/layout/godot_editor_layout.xml b/platform/android/java/editor/src/main/res/layout/godot_editor_layout.xml
+index a40e339..df6357d 100644
+--- a/platform/android/java/editor/src/main/res/layout/godot_editor_layout.xml
++++ b/platform/android/java/editor/src/main/res/layout/godot_editor_layout.xml
+@@ -1,11 +1,44 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
++<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
++	xmlns:app="http://schemas.android.com/apk/res-auto"
++	xmlns:tools="http://schemas.android.com/tools"
+ 	android:layout_width="match_parent"
+ 	android:layout_height="match_parent"
+-	xmlns:tools="http://schemas.android.com/tools"
++	android:background="@android:color/black">
++
++<LinearLayout
++	android:id="@+id/gmcp_root"
++	android:layout_width="match_parent"
++	android:layout_height="match_parent"
++	android:baselineAligned="false"
++	android:orientation="horizontal">
++
++<LinearLayout
++	android:id="@+id/gmcp_side"
++	android:layout_width="300dp"
++	android:layout_height="match_parent"
++	android:orientation="vertical" />
++
++<FrameLayout
++	android:id="@+id/gmcp_divider"
++	android:layout_width="12dp"
++	android:layout_height="match_parent"
++	android:contentDescription="Drag to resize">
++
++	<View
++		android:layout_width="4dp"
++		android:layout_height="40dp"
++		android:layout_gravity="center"
++		android:background="#5A5E6B" />
++</FrameLayout>
++
++<androidx.constraintlayout.widget.ConstraintLayout
++	android:id="@+id/gmcp_editor"
++	android:layout_width="0dp"
++	android:layout_height="match_parent"
++	android:layout_weight="1"
+ 	android:background="@android:color/black"
+-	tools:background="@android:color/background_light"
+-	xmlns:app="http://schemas.android.com/apk/res-auto">
++	tools:background="@android:color/background_light">
+ 
+ 	<FrameLayout
+ 		android:id="@+id/godot_fragment_container"
+@@ -66,3 +99,16 @@
+ 		app:layout_constraintVertical_bias="0.80"/>
+ 
+ </androidx.constraintlayout.widget.ConstraintLayout>
++
++</LinearLayout>
++
++<ImageView
++	android:id="@+id/gmcp_tab"
++	android:layout_width="36dp"
++	android:layout_height="56dp"
++	android:layout_gravity="start|center_vertical"
++	android:scaleType="center"
++	android:src="@drawable/gmcp_show"
++	android:visibility="gone" />
++
++</FrameLayout>
+diff --git a/platform/android/java/lib/src/main/java/org/godotengine/godot/Godot.kt b/platform/android/java/lib/src/main/java/org/godotengine/godot/Godot.kt
+index 9938063..fd004bb 100644
+--- a/platform/android/java/lib/src/main/java/org/godotengine/godot/Godot.kt
++++ b/platform/android/java/lib/src/main/java/org/godotengine/godot/Godot.kt
+@@ -93,6 +93,9 @@ class Godot private constructor(val context: Context) {
+ 
+ 		@Volatile private var INSTANCE: Godot? = null
+ 
++		/** Gmcp: sees the window insets first. Returns true when the keyboard is not for Godot. */
++		@JvmStatic var windowInsetsHook: ((WindowInsetsCompat) -> Boolean)? = null
++
+ 		@JvmStatic
+ 		fun getInstance(context: Context): Godot {
+ 			return INSTANCE ?: synchronized(this) {
+@@ -424,6 +427,9 @@ class Godot private constructor(val context: Context) {
+ 	}
+ 
+ 	private fun resetVirtualKeyboardHeight(insets: WindowInsetsCompat) {
++		if (windowInsetsHook?.invoke(insets) == true) {
++			return
++		}
+ 		val isImeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+ 		val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+ 
