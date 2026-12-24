@@ -1,0 +1,57 @@
+Installing: Performing Streamed Install
+Success
+PASS opens side by side in landscape
+    cur=1600x720
+PASS nothing covers the first screen
+PASS the start page is there
+PASS app is running
+PASS the phone made a secret
+    <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+    <map>
+        <string name="game_window">557,43,1043,677</string>
+        <boolean name="claude_seen" value="false" />
+        <string name="known_projects"></string>
+        <boolean name="panel_hidden" value="false" />
+        <string name="secret">pKZZJuc3HVaJitdGSxdT-XZjpFbK_4WLJ7Ws5t2-PDs</string>
+        <int name="editor_w" value="905" />
+        <int name="editor_h" value="675" />
+    </map>
+PASS initialize
+PASS tools/list
+PASS get_status (0.9 s)
+    Gmcp 1.2.0 is connected. The app is on the screen.
+    No project is open, the project manager is showing.
+PASS get_scene_tree (0.5 s)
+    No project is open. Use list_projects and open_project, or create_project.
+Chrome: versionName=124.0.6367.219
+PASS choose Chrome
+PASS create_project (50.9 s)
+    The project is open in the editor and ready: /storage/emulated/0/Documents/Chrome Test
+PASS Chrome is open next to Godot
+    topResumedActivity=ActivityRecord{ab0d088 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.TranslucentCustomTabActivity t9}
+        * Hist  #1: ActivityRecord{ab0d088 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.TranslucentCustomTabActivity t9}
+          keysPaused=false inHistory=true idle=true
+        * Hist  #0: ActivityRecord{827360b u0 com.arghadeep.gmcp/org.godotengine.editor.GodotEditor t9}
+          keysPaused=false inHistory=true idle=true
+        * Hist  #0: ActivityRecord{535617 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.TranslucentCustomTabActivity t8}
+          keysPaused=false inHistory=true idle=true
+          * Hist  #1: ActivityRecord{a63135a u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+            keysPaused=false inHistory=true idle=true
+      ResumedActivity: ActivityRecord{ab0d088 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.TranslucentCustomTabActivity t9}
+            mTiltHistory={last: 5.0}
+        RotationHistory
+PASS new_scene (0.9 s)
+    res://main.tscn is open. Root: Main (Node2D).
+PASS build_nodes (0.9 s)
+    Added 1 nodes to res://main.tscn: Hello
+PASS set_project_settings (0.6 s)
+    Saved: application/run/main_scene.
+PASS play_game (6.2 s)
+    The game is running.
+    No errors and no prints so far.
+PASS take_screenshot (1.2 s)
+    [image 13716] The game at 851 x 485.
+PASS stop_game (1.1 s)
+    The game is stopped.
+PASS app is still running
+DONE, 0 failed
