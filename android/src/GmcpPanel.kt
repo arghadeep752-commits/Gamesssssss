@@ -270,9 +270,21 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 
 	// ------------------------------------------------------------ status
 
-	fun setOnline(value: Boolean) {
-		online = value
+	private val sayOffline = Runnable {
+		online = false
 		refreshTitle()
+	}
+
+	/** Short gaps are normal, because the connection is renewed every two minutes. */
+	fun setOnline(value: Boolean) {
+		if (!::root.isInitialized) return
+		root.removeCallbacks(sayOffline)
+		if (value) {
+			online = true
+			refreshTitle()
+		} else {
+			root.postDelayed(sayOffline, 6000)
+		}
 	}
 
 	fun setClaudeSeen() {
@@ -296,9 +308,9 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 	private fun refreshTitle() {
 		if (!::root.isInitialized) return
 		val (text, color) = when {
-			!online -> "Connecting to the internet" to BAD
-			!store.claudeSeen -> "Tap the link to connect Claude" to ACCENT
-			else -> "Claude is connected" to GOOD
+			!online -> "Connecting..." to BAD
+			!store.claudeSeen -> "Not connected yet" to ACCENT
+			else -> "Claude connected" to GOOD
 		}
 		title.text = text
 		dot.background = box(color, 5)

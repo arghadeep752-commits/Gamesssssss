@@ -57,7 +57,7 @@ async function main() {
   const prefs = sh(`cat /data/data/${APP}/shared_prefs/gmcp.xml`);
   const secret = prefs.match(/name="secret">([^<]+)</)?.[1];
   check('the phone made a secret', /^[\w-]{43}$/.test(secret ?? ''));
-  url = `${RELAY}/c/${createHash('sha256').update('gmcp-connector:' + secret).digest('base64url')}/mcp`;
+  url = `${RELAY}/c/${createHash('sha256').update('gmcp-connector:' + secret).digest('base64url')}/mcp?forceFunctionRegion=ap-south-1`;
 
   const init = await rpc(url, 'initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } });
   check('initialize', init.result?.protocolVersion === '2025-11-25', init.error?.message);
@@ -65,7 +65,6 @@ async function main() {
   await tool('get_status', {}, true, 'No project is open');
   await tool('get_scene_tree', {}, false, 'No project');
   // Look at the panel with claude.ai in it
-  sh('input tap 340 560'); await sleep(2); screen('intro-scrolled');
   await tool('list_projects', {}, true);
   await tool('create_project', { name: 'Gmcp Runner' }, true, 'Gmcp Runner');
   await sleep(3); screen('project-open');
@@ -109,6 +108,25 @@ async function main() {
   await tool('open_scene', { path: 'res://main.tscn' }, true, 'is open');
   await tool('get_scene_tree', {}, true, 'Player');
   screen('reopened');
+  // The Claude side: sign-in page, keyboard, connector page, sizes
+  sh('settings put secure show_ime_with_hard_keyboard 1');
+  sh('input tap 336 396'); await sleep(20); screen('sign-in-page');
+  sh('uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; true');
+  writeFileSync(`${out}/ui.xml`, sh('cat /sdcard/ui.xml || true'));
+  const field = sh('cat /sdcard/ui.xml || true').match(/class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+  if (field) {
+    const [, x1, y1, x2, y2] = field.map(Number);
+    sh(`input tap ${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`); await sleep(5); screen('keyboard');
+    sh('input text someone'); await sleep(2); screen('typed');
+    sh('input keyevent 4'); await sleep(2);
+  } else log('no text field on the sign-in page');
+  sh('input tap 405 38'); await sleep(14); screen('connect-page');
+  await tool('get_status', {}, true, 'ready');
+  sh('input tap 1570 38'); await sleep(2); screen('menu'); sh('input keyevent 4'); await sleep(1);
+  sh('input tap 1424 38'); await sleep(3); screen('back-to-split');
+  sh('input tap 557 38'); await sleep(3); screen('claude-hidden');
+  await tool('take_screenshot', { target: 'editor' });
+  sh('input tap 18 360'); await sleep(4); screen('claude-back');
   check('app is still running', sh(`pidof ${APP} || true`) !== '');
   const cfg = sh('cat "/storage/emulated/0/Documents/Gmcp Runner/project.godot"');
   check('project file is clean', cfg.includes('addons/gmcp/plugin.cfg') && !cfg.includes('GmcpRuntime'), cfg);

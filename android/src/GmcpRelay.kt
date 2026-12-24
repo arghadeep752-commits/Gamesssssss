@@ -69,7 +69,7 @@ internal class GmcpRelay(private val store: GmcpStore, private val listener: Lis
 	}
 
 	private fun open(path: String): HttpURLConnection =
-		(URL(GmcpStore.RELAY + path).openConnection() as HttpURLConnection).apply {
+		(URL(GmcpStore.RELAY + path + GmcpStore.REGION).openConnection() as HttpURLConnection).apply {
 			connectTimeout = 15_000
 			readTimeout = 40_000
 			setRequestProperty("X-Gmcp-Secret", store.secret)

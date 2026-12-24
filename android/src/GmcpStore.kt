@@ -9,6 +9,8 @@ import java.security.SecureRandom
 internal class GmcpStore(context: Context) {
 	companion object {
 		const val RELAY = "https://sfiwtrkmyzewdthdztbv.supabase.co/functions/v1/gmcp"
+		// The relay talks to its database many times per command, so it should run next to it.
+		const val REGION = "?forceFunctionRegion=ap-south-1"
 		private const val B64 = Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
 	}
 
@@ -28,7 +30,7 @@ internal class GmcpStore(context: Context) {
 	val connectorUrl: String
 		get() {
 			val hash = MessageDigest.getInstance("SHA-256").digest("gmcp-connector:$secret".toByteArray())
-			return "$RELAY/c/${Base64.encodeToString(hash, B64)}/mcp"
+			return "$RELAY/c/${Base64.encodeToString(hash, B64)}/mcp$REGION"
 		}
 
 	var claudeSeen: Boolean
