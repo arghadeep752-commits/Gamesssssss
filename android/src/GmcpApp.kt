@@ -211,6 +211,13 @@ internal object GmcpApp {
 		}
 		if (visible()) {
 			gameWindowed = true
+			// Between two apps Android sometimes refuses the window. Then the game runs out of sight instead.
+			main.postDelayed({
+				if (gameWindowed && !gameRuns && !gameWindowExists()) {
+					gameWindowed = false
+					startGame(args)
+				}
+			}, 5000)
 			return null
 		}
 		gameWindowed = false
@@ -258,6 +265,8 @@ internal object GmcpApp {
 		return games.isNotEmpty()
 	}
 
+	private fun gameWindowExists() = processes().any { p -> GAME_WINDOWS.any { p.processName.endsWith(it) } }
+
 	private fun processes() =
 		(context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).runningAppProcesses.orEmpty()
 
@@ -290,7 +299,8 @@ internal object GmcpApp {
 
 	/** Returns true when Godot goes on without the window. */
 	fun detach(old: Gmcp): Boolean {
-		if (window === old) window = null
+		if (window !== old && window != null) return true
+		window = null
 		if (Godot.backgroundHost != null && engineRuns) {
 			if (gameWindowed) stopGameWindows()
 			sendState()
@@ -356,6 +366,9 @@ internal object GmcpApp {
 	fun parkWeb() {
 		webContext?.baseContext = context
 	}
+
+	/** The window's own cleaning up, unless a newer window is already there. */
+	fun isCurrent(some: Gmcp) = window == null || window === some
 
 	// ------------------------------------------------------------ messages from the core process
 

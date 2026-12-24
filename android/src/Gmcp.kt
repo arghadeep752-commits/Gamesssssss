@@ -109,7 +109,7 @@ internal class Gmcp(internal val activity: BaseGodotEditor) : DefaultLifecycleOb
 	}
 
 	override fun onDestroy(owner: LifecycleOwner) {
-		Godot.windowInsetsHook = null
+		if (GmcpApp.isCurrent(this)) Godot.windowInsetsHook = null
 		val goesOn = GmcpApp.detach(this)
 		panel.destroy(goesOn)
 		if (!goesOn) GmcpApp.bye()

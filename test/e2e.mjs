@@ -31,6 +31,14 @@ async function tapText(text) {
   return false;
 }
 const has = (text) => { sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; true'); return sh('cat /sdcard/ui.xml 2>/dev/null || true').includes(text); };
+/** Share of the Godot side that is not black. */
+const godotShows = () => {
+  const raw = adb('exec-out', 'screencap');
+  const w = raw.readUInt32LE(0), h = raw.readUInt32LE(4), start = raw.length - w * h * 4;
+  let lit = 0, all = 0;
+  for (let y = 20; y < h - 40; y += 7) for (let x = Math.round(w * 0.47); x < w - 10; x += 7) { const at = start + (y * w + x) * 4; all++; if (raw[at] + raw[at + 1] + raw[at + 2] > 24) lit++; }
+  return lit / all;
+};
 const mainPid = () => sh(`pidof ${APP} || true`);
 const top = () => sh("dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | head -3");
 const PREFS = `/data/data/${APP}/shared_prefs/gmcp.xml`;
@@ -265,7 +273,7 @@ async function backgroundTest() {
   const gone = () => !/ActivityRecord\{[^}]*GodotEditor/.test(sh('dumpsys activity activities'));
   sh('input keyevent 187'); await sleep(3); screen('bg-recents');
   const [w, h] = sh("dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+'").match(/\d+/g).map(Number);
-  sh(`input swipe ${w >> 1} ${h >> 1} ${w >> 1} 5 150`); await sleep(4);
+  for (let i = 0; i < 3 && !gone(); i++) { sh(`input swipe ${w >> 1} ${(h * 0.6) | 0} ${w >> 1} 2 ${i ? 250 : 150}`); await sleep(5); }
   if (!gone()) {
     const id = sh('am stack list').match(/taskId=(\d+): [^\n]*gmcp/)?.[1];
     log(`    swiping did not work here, removing task ${id}`);
@@ -281,7 +289,20 @@ async function backgroundTest() {
   await testGame('app closed');
   sh(`am start -W -n ${APP}/org.godotengine.editor.ProjectManager`); await sleep(8); screen('bg-reopened');
   check('the same Godot is back', mainPid() === first, `${first} -> ${mainPid()}`);
+  check('Godot is visible in the new window', godotShows() > 0.5, `${godotShows()}`);
   sh('input tap 760 120'); await sleep(2); screen('bg-reopened-tap');
+  sh('input keyevent 4'); await sleep(1);
+
+  log('--- a second window opens before the first one is gone');
+  const task = () => sh('am stack list').match(/taskId=(\d+): [^\n]*gmcp[^\n]*visible=true/)?.[1];
+  const old = task();
+  sh(`am start -W -f 0x18000000 -n ${APP}/org.godotengine.editor.ProjectManager`); await sleep(6); screen('bg-second-window');
+  check('it shows Godot', godotShows() > 0.5, `${godotShows()}, task ${old} -> ${task()}`);
+  sh(`am stack remove ${old}`); await sleep(5); screen('bg-first-window-gone');
+  check('Godot stays in the second window', godotShows() > 0.5 && mainPid() === first, `${godotShows()}`);
+  await tool('get_status', {}, true, 'on the screen');
+  await tool('play_game', { wait_seconds: 3 }, true, 'player ready');
+  await tool('stop_game');
   await build('BoxReopened', -5);
 
   log('--- another project while the app is closed');
@@ -303,6 +324,7 @@ async function backgroundTest() {
   check('Godot is back by itself', mainPid() !== second && mainPid() !== '', `${second} -> ${mainPid()}`);
   sh(`am start -W -n ${APP}/org.godotengine.editor.ProjectManager`); await sleep(9); screen('bg-window-for-running-godot');
   await tool('get_status', {}, true, 'on the screen');
+  check('its picture is there', godotShows() > 0.5, `${godotShows()}`);
   await tool('take_screenshot', { target: 'editor' });
 
   log('--- stop from the notification, start again');

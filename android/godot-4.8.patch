@@ -171,7 +171,7 @@ index 56915ac..81c2607 100644
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
 diff --git a/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt b/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt
-index 1b495fd..d932ec7 100644
+index 1b495fd..bc2ef6f 100644
 --- a/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt
 +++ b/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt
 @@ -47,6 +47,7 @@ import android.os.Environment
@@ -306,7 +306,7 @@ index 1b495fd..d932ec7 100644
  	}
  
  	final override fun onGodotForceQuit(godotInstanceId: Int): Boolean {
-+		if (godotInstanceId == GmcpApp.GAME_ID) return GmcpApp.stopGame()
++		if (godotInstanceId == GmcpApp.GAME_ID || godotInstanceId != EDITOR_MAIN_INFO.windowId && gmcp != null && GmcpApp.gameRuns) return GmcpApp.stopGame()
  		val editorWindowInfo = getEditorWindowInfoForInstanceId(godotInstanceId) ?: return super.onGodotForceQuit(godotInstanceId)
  
  		if (editorWindowInfo.windowClassName == javaClass.name) {
@@ -493,6 +493,49 @@ index 9938063..f4bd9b9 100644
  		val host = primaryHost
  		if (host == null) {
  			// Run the destroyRunnable right away as we are about to force quit.
+diff --git a/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotFragment.java b/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotFragment.java
+index d8c8bef..5ab56ab 100644
+--- a/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotFragment.java
++++ b/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotFragment.java
+@@ -62,6 +62,14 @@ public class GodotFragment extends Fragment implements GodotHost {
+ 
+ 	private FrameLayout godotContainerLayout;
+ 
++	// Gmcp: where this window has put the engine's view. A newer window may already have taken it.
++	@Nullable
++	private ViewGroup gmcpPlace;
++
++	private boolean gmcpHasView() {
++		return godotContainerLayout != null && godotContainerLayout.getParent() != null && (gmcpPlace == null || godotContainerLayout.getParent() == gmcpPlace);
++	}
++
+ 	@Nullable
+ 	private GodotHost parentHost;
+ 	private Godot godot;
+@@ -83,7 +91,7 @@ public class GodotFragment extends Fragment implements GodotHost {
+ 
+ 	@Override
+ 	public void onDetach() {
+-		if (godotContainerLayout != null && godotContainerLayout.getParent() != null) {
++		if (gmcpHasView()) {
+ 			Log.d(TAG, "Cleaning up Godot container layout during detach.");
+ 			((ViewGroup)godotContainerLayout.getParent()).removeView(godotContainerLayout);
+ 		}
+@@ -154,12 +162,13 @@ public class GodotFragment extends Fragment implements GodotHost {
+ 			((ViewGroup)godotContainerLayout.getParent()).removeView(godotContainerLayout);
+ 		}
+ 
++		gmcpPlace = container;
+ 		return godotContainerLayout;
+ 	}
+ 
+ 	@Override
+ 	public void onDestroy() {
+-		if (godotContainerLayout != null && godotContainerLayout.getParent() != null) {
++		if (gmcpHasView()) {
+ 			Log.w(TAG, "Removing Godot container layout from parent during destruction.");
+ 			((ViewGroup)godotContainerLayout.getParent()).removeView(godotContainerLayout);
+ 		}
 diff --git a/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotGLRenderView.java b/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotGLRenderView.java
 index 642b306..34d92b2 100644
 --- a/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotGLRenderView.java

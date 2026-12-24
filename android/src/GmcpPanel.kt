@@ -963,7 +963,8 @@ internal class GmcpPanel(private val gmcp: Gmcp) : GmcpSignIn.Host, GmcpHome.Hos
 	fun destroy(keep: Boolean) {
 		files?.onReceiveValue(null)
 		files = null
-		web?.let {
+		// A newer window may already show the page.
+		web?.takeIf { it.parent == null || it.parent === body }?.let {
 			(it.parent as? ViewGroup)?.removeView(it)
 			if (keep) {
 				it.webViewClient = Parked()
