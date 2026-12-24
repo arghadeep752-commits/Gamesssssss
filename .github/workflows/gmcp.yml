@@ -63,6 +63,7 @@ jobs:
           - { mode: full, api: 31 }
           - { mode: chrome, api: 35 }
           - { mode: background, api: 31 }
+          - { mode: vulkan, api: 34 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

@@ -24,6 +24,7 @@ internal class GmcpBackups(private val context: Context) {
 		private const val KEEP_LATEST = 6
 		private const val KEEP_DAYS = 5
 		private const val FREE = 400L * 1024 * 1024
+		private const val MOST = 1024L * 1024 * 1024
 		private val SKIP = setOf(".godot", ".git", ".gmcp_trash", ".import")
 		// Already compressed, so packing them again only costs time.
 		private val PACKED = setOf("png", "jpg", "jpeg", "webp", "ogg", "mp3", "glb", "zip", "apk", "aar", "ttf", "woff2")
@@ -110,9 +111,13 @@ internal class GmcpBackups(private val context: Context) {
 	private fun tidy(project: File) {
 		val day = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 		val days = HashSet<String>()
+		var sum = 0L
 		list(project).forEachIndexed { index, copy ->
 			val first = days.add(day.format(Date(copy.time)))
-			if (index >= KEEP_LATEST && copy.note.isEmpty() && !(first && days.size <= KEEP_DAYS)) copy.file.delete()
+			sum += copy.file.length()
+			val old = index >= KEEP_LATEST && !(first && days.size <= KEEP_DAYS)
+			// The two newest always stay, however large the game is.
+			if (copy.note.isEmpty() && (old || index >= 2 && sum > MOST)) copy.file.delete()
 		}
 	}
 

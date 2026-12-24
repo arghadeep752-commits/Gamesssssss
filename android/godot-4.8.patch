@@ -171,10 +171,18 @@ index 56915ac..81c2607 100644
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
 diff --git a/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt b/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt
-index 1b495fd..e359a95 100644
+index 1b495fd..d932ec7 100644
 --- a/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt
 +++ b/platform/android/java/editor/src/main/java/org/godotengine/editor/BaseGodotEditor.kt
-@@ -59,6 +59,8 @@ import androidx.window.layout.WindowMetricsCalculator
+@@ -47,6 +47,7 @@ import android.os.Environment
+ import android.os.Process
+ import android.system.Os
+ import android.util.Log
++import android.view.KeyEvent
+ import android.view.View
+ import android.widget.TextView
+ import android.widget.Toast
+@@ -59,6 +60,8 @@ import androidx.window.layout.WindowMetricsCalculator
  import org.godotengine.editor.buildprovider.GradleBuildProvider
  import org.godotengine.editor.embed.EmbeddedGodotGame
  import org.godotengine.editor.embed.GameMenuFragment
@@ -183,7 +191,7 @@ index 1b495fd..e359a95 100644
  import org.godotengine.editor.utils.Utils
  import org.godotengine.editor.utils.signApk
  import org.godotengine.editor.utils.verifyApk
-@@ -71,6 +73,7 @@ import org.godotengine.godot.editor.utils.GameMenuUtils
+@@ -71,6 +74,7 @@ import org.godotengine.godot.editor.utils.GameMenuUtils
  import org.godotengine.godot.editor.utils.GameMenuUtils.GameEmbedMode
  import org.godotengine.godot.editor.utils.GameMenuUtils.fetchGameEmbedMode
  import org.godotengine.godot.error.Error
@@ -191,7 +199,7 @@ index 1b495fd..e359a95 100644
  import org.godotengine.godot.utils.DialogUtils
  import org.godotengine.godot.utils.PermissionsUtil
  import org.godotengine.godot.utils.ProcessPhoenix
-@@ -260,6 +263,9 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -260,6 +264,9 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  
  	private val updatedCommandLineParams = ArrayList<String>()
  
@@ -201,7 +209,7 @@ index 1b495fd..e359a95 100644
  	private var changingOrientationAllowed = false
  	private var distractionFreeModeEnabled = false
  	private var activeWorkspace: String? = null
-@@ -285,6 +291,8 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -285,6 +292,8 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  			// The REQUEST_INSTALL_PACKAGES permission is requested the first time we attempt to
  			// open an apk file.
  			Manifest.permission.REQUEST_INSTALL_PACKAGES,
@@ -210,7 +218,7 @@ index 1b495fd..e359a95 100644
  		)
  
  		// XR runtime permissions should only be requested when the "xr/openxr/enabled" project setting
-@@ -323,12 +331,19 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -323,12 +332,19 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  		}
  
  		editorMessageDispatcher.parseStartIntent(packageManager, intent)
@@ -230,11 +238,17 @@ index 1b495fd..e359a95 100644
  
  		// Add the game menu bar.
  		setupGameMenuBar()
-@@ -341,8 +356,17 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -341,8 +357,23 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  		}
  	}
  
 +	override fun getHostPlugins(engine: Godot): Set<GodotPlugin> = gmcp?.plugins(engine) ?: super.getHostPlugins(engine)
++
++	/** Gmcp: Godot takes the back button for itself while it has the focus, so Gmcp has to look first. */
++	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
++		if (event.keyCode == KeyEvent.KEYCODE_BACK && gmcp?.onBackKey(event) == true) return true
++		return super.dispatchKeyEvent(event)
++	}
 +
 +	internal fun gmcpBringGameToFront() {
 +		if (!editorMessageDispatcher.bringEditorWindowToFront(EMBEDDED_RUN_GAME_INFO)) {
@@ -248,7 +262,7 @@ index 1b495fd..e359a95 100644
  
  		// Some editor parts are hidden on small screens due to width limitations in portrait.
  		if (!isLargeScreen && currentOrientation != newConfig.orientation) {
-@@ -609,6 +633,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -609,6 +640,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  			// Hide the loading indicator
  			editorLoadingIndicator?.visibility = View.GONE
  			updateWindowAppearance()
@@ -256,7 +270,7 @@ index 1b495fd..e359a95 100644
  		}
  	}
  
-@@ -647,6 +672,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -647,6 +679,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  		if ((BuildConfig.BUILD_TYPE == "debug" || BuildConfig.BUILD_TYPE == "benchmark") && !params.contains("--benchmark")) {
  			params.add("--benchmark")
  		}
@@ -264,17 +278,17 @@ index 1b495fd..e359a95 100644
  		return params
  	}
  
-@@ -758,6 +784,9 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -758,6 +791,9 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  	}
  
  	final override fun onNewGodotInstanceRequested(args: Array<String>): Int {
 +		// Gmcp: without a window, games run out of sight and projects open in the background.
-+		gmcp?.let { GmcpApp.newInstance(args)?.let { id -> return id } }
++		gmcp?.let { GmcpApp.newInstance(args, true)?.let { id -> return id } }
 +
  		val editorWindowInfo = retrieveEditorWindowInfo(args, fetchGameEmbedMode())
  
  		// Check if this editor window is being terminated. If it's, delay the creation of a new instance until the
-@@ -813,7 +842,13 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -813,7 +849,13 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  		startActivity(newInstance, activityOptions?.toBundle())
  	}
  
@@ -288,7 +302,7 @@ index 1b495fd..e359a95 100644
  		if (!isRunningInInstrumentationOrUserTestHarness()) {
  			// For instrumented tests, we disable force-quitting to allow the tests to complete successfully, otherwise
  			// they fail when the process crashes.
-@@ -822,6 +857,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -822,6 +864,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  	}
  
  	final override fun onGodotForceQuit(godotInstanceId: Int): Boolean {
@@ -296,7 +310,7 @@ index 1b495fd..e359a95 100644
  		val editorWindowInfo = getEditorWindowInfoForInstanceId(godotInstanceId) ?: return super.onGodotForceQuit(godotInstanceId)
  
  		if (editorWindowInfo.windowClassName == javaClass.name) {
-@@ -954,6 +990,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
+@@ -954,6 +997,7 @@ abstract class BaseGodotEditor : GodotActivity(), GameMenuFragment.GameMenuListe
  
  	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
  		super.onActivityResult(requestCode, resultCode, data)

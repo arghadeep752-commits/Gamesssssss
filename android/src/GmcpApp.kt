@@ -116,7 +116,7 @@ internal object GmcpApp {
 		GmcpHost({ engine }, object : GmcpHost.Calls {
 			override fun onSetupCompleted() = Unit
 
-			override fun onNewInstance(args: Array<String>): Int = newInstance(args) ?: -1
+			override fun onNewInstance(args: Array<String>): Int = newInstance(args, false) ?: -1
 
 			override fun onStopInstance(id: Int): Boolean = if (id == GAME_ID) stopGame() else stopGameWindows()
 
@@ -192,7 +192,7 @@ internal object GmcpApp {
 	 * Godot wants to start a game or an editor. Returns null when the window should do it in the
 	 * normal way.
 	 */
-	fun newInstance(args: Array<String>): Int? {
+	fun newInstance(args: Array<String>, fromWindow: Boolean): Int? {
 		val editor = args.any { it == "--editor" || it == "-e" }
 		val manager = args.any { it == "--project-manager" || it == "-p" }
 		if (editor || manager) {
@@ -205,7 +205,7 @@ internal object GmcpApp {
 			}
 			changing = true
 			tell("restart")
-			if (started) return null
+			if (fromWindow) return null
 			main.post { restartOffscreen() }
 			return 777
 		}

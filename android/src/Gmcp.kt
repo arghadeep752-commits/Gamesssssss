@@ -7,6 +7,7 @@ import android.os.Environment
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -46,6 +47,19 @@ internal class Gmcp(internal val activity: BaseGodotEditor) : DefaultLifecycleOb
 			}
 		})
 		Godot.windowInsetsHook = { insets: WindowInsetsCompat -> panel.onInsets(insets) }
+	}
+
+	private var backIsMine = false
+
+	/** True when the back button closes something of Gmcp and Godot must not see it. */
+	fun onBackKey(event: KeyEvent): Boolean {
+		if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) backIsMine = panel.wantsBack()
+		if (!backIsMine) return false
+		if (event.action == KeyEvent.ACTION_UP) {
+			backIsMine = false
+			if (!event.isCanceled) panel.onBack()
+		}
+		return true
 	}
 
 	fun plugins(godot: Godot): Set<GodotPlugin> = GmcpApp.plugins(godot)

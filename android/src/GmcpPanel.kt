@@ -930,21 +930,21 @@ internal class GmcpPanel(private val gmcp: Gmcp) : GmcpSignIn.Host, GmcpHome.Hos
 		files = null
 	}
 
+	private val homeCovers get() = home.view.parent != null && GmcpApp.project != null
+
+	private val pageHasFocus get() = size != Size.HIDDEN && (web?.hasFocus() == true || web != null && size == Size.FULL)
+
+	fun wantsBack(): Boolean = ::root.isInitialized && (sheet.open || homeCovers || pageHasFocus && (size == Size.FULL || web?.canGoBack() == true))
+
 	/** The back button closes what is on top, then goes back in the Claude page when Claude has the focus. */
 	fun onBack(): Boolean {
+		if (!wantsBack()) return false
 		if (sheet.close()) return true
-		if (home.view.parent != null && GmcpApp.project != null) {
+		if (homeCovers) {
 			closeHome()
 			return true
 		}
-		val view = web ?: return false
-		if (size == Size.HIDDEN || !(view.hasFocus() || size == Size.FULL)) return false
-		if (size == Size.FULL && !view.canGoBack()) {
-			resize(Size.SPLIT)
-			return true
-		}
-		if (!view.canGoBack()) return false
-		view.goBack()
+		if (web?.canGoBack() == true) web?.goBack() else resize(Size.SPLIT)
 		return true
 	}
 

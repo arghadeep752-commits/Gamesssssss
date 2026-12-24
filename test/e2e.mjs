@@ -74,7 +74,7 @@ async function main() {
   sh('wm size 720x1600'); sh('wm density 300');
   sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1');
   sh('wm user-rotation lock 1 2>/dev/null || wm set-user-rotation lock 1 2>/dev/null || cmd window user-rotation lock 1 2>/dev/null || true');
-  sh('logcat -c');
+  sh('logcat -c; settings put global hide_error_dialogs 1');
   if (mode === 'background' && oldApk) {
     // An update must keep the login, the link of this phone and everything else in the app.
     log(`Installing the old version: ${adb('install', '-g', oldApk).toString().trim()}`);
@@ -108,6 +108,7 @@ async function main() {
   await tool('get_scene_tree', {}, false, 'No project');
   if (mode === 'chrome') return await chromeTest();
   if (mode === 'background') return await backgroundTest();
+  if (mode === 'vulkan') return await vulkanTest();
   await tool('list_projects', {}, true);
   await tool('create_project', { name: 'Gmcp Runner' }, true, 'Gmcp Runner');
   await sleep(3); screen('project-open');
@@ -163,7 +164,9 @@ async function main() {
   check('backups', await tapText('Backups')); await sleep(2); screen('backups');
   check('copy now', await tapText('Copy now')); await sleep(6); screen('copied');
   check('ok', await tapText('OK')); await sleep(1); sh('input keyevent 4'); await sleep(2); screen('home-closed');
+  check('back closes the start page', !has('More games'));
   check('about', await tapText('More') && await tapText('About')); await sleep(1); screen('about'); sh('input keyevent 4'); await sleep(2); screen('about-closed');
+  check('back closes a dialog', !has('Version 1'));
   check('hide Claude', await tapText('Hide Claude')); await sleep(3); screen('claude-hidden');
   await tool('take_screenshot', { target: 'editor' });
   check('show Claude', await tapText('Show Claude')); await sleep(4); screen('claude-back');
@@ -323,6 +326,30 @@ async function backgroundTest() {
   const zip = sh(`ls "${DOC}/Gmcp Backups/Night Shift/" | head -1`);
   check('a backup has the project', sh(`unzip -l "${DOC}/Gmcp Backups/Night Shift/${zip}"`).includes('Night Shift/project.godot'));
   check('no crash was logged', !/FATAL EXCEPTION/.test(sh('logcat -d -b crash | head -60')), sh('logcat -d -b crash | head -60'));
+}
+
+// A game with the Vulkan renderer: the editor moves to an invisible surface and back.
+async function vulkanTest() {
+  log(`Vulkan: ${sh("pm list features | grep vulkan || true")}`);
+  await tool('create_project', { name: 'Vulkan Test', renderer: 'mobile' }, true, 'Vulkan Test');
+  const pid = mainPid();
+  log(sh("logcat -d | grep -iE 'renderingDevice|renderer:|Vulkan 1|OpenGL API' | tail -6"));
+  await tool('new_scene', { path: 'res://main.tscn', root_type: 'Node2D' }, true, 'is open');
+  const label = (name, y) => tool('build_nodes', { nodes: [{ type: 'Label', name, properties: { text: name, position: [100, y], 'theme_override_font_sizes/font_size': 60 } }] }, true, 'Added');
+  await label('OnScreen', 80);
+  await tool('set_project_settings', { settings: { 'application/run/main_scene': 'res://main.tscn' } });
+  await sleep(2); screen('vk-before');
+  for (const round of [1, 2]) {
+    sh('input keyevent 3'); await sleep(5);
+    await label(`Hidden${round}`, 80 + round * 150);
+    await tool('take_screenshot', { target: 'editor' });
+    await tool('play_game', { wait_seconds: 3 }, true, 'running');
+    await tool('take_screenshot', { target: 'game' });
+    await tool('stop_game');
+    sh(`am start -W -n ${APP}/org.godotengine.editor.ProjectManager`); await sleep(6); screen(`vk-back-${round}`);
+    await label(`Back${round}`, 500 + round * 100);
+  }
+  check('Godot never stopped', mainPid() === pid, `${pid} -> ${mainPid()}`);
 }
 
 // Claude in Chrome as a sheet next to Godot. Needs a phone image with Chrome 120 or newer.
