@@ -23,6 +23,7 @@ mkdir -p "$EDITOR/java/org/godotengine/editor/gmcp" "$EDITOR/assets/gmcp_addon" 
 cp "$REPO"/android/src/*.kt "$EDITOR/java/org/godotengine/editor/gmcp/"
 cp -r "$REPO"/android/res/. "$EDITOR/res/"
 cp "$REPO"/addon/gmcp/* "$EDITOR/assets/gmcp_addon/"
+cp "$REPO"/android/assets/* "$EDITOR/assets/"
 cp LICENSE.txt COPYRIGHT.txt "$EDITOR/assets/licenses/" 2>/dev/null || cp LICENSE.txt "$EDITOR/assets/licenses/"
 cd ..
 

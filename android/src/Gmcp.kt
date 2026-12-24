@@ -107,6 +107,11 @@ internal class Gmcp(internal val activity: BaseGodotEditor) : GmcpRelay.Listener
 		panel.destroy()
 	}
 
+	/** Another window may only cover Godot after its first frame, or its renderer never starts. */
+	fun onMainLoopStarted() {
+		main.postDelayed({ panel.onGodotStarted(project != null) }, 800)
+	}
+
 	fun onConfigurationChanged(config: Configuration) = panel.onConfigurationChanged(config)
 
 	fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) = panel.onActivityResult(requestCode, resultCode, data)
@@ -242,7 +247,7 @@ internal class Gmcp(internal val activity: BaseGodotEditor) : GmcpRelay.Listener
 
 	/** While the user types to Claude the floating game window is hidden behind the editor. */
 	internal fun bringGameToFront() {
-		if (resumed) main.post { activity.gmcpBringGameToFront() }
+		if (resumed || store.useChrome) main.post { activity.gmcpBringGameToFront() }
 	}
 
 	internal fun isPortraitGame() = project?.let { projects.isPortrait(it) } ?: false

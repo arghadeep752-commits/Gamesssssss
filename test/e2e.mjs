@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-const [apk, out] = process.argv.slice(2);
+const [apk, out, mode = 'full'] = process.argv.slice(2);
 const APP = 'com.arghadeep.gmcp';
 const RELAY = 'https://sfiwtrkmyzewdthdztbv.supabase.co/functions/v1/gmcp';
 mkdirSync(out, { recursive: true });
@@ -17,6 +17,30 @@ let shots = 0;
 const screen = (name) => { try { writeFileSync(`${out}/${String(++shots).padStart(2, '0')}-${name}.png`, adb('exec-out', 'screencap', '-p')); } catch (e) { log(`screencap failed: ${e.message}`); } };
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; log(`${ok ? 'PASS' : 'FAIL <<<<'} ${name}${detail ? `\n    ${detail.slice(0, 1500).replaceAll('\n', '\n    ')}` : ''}`); };
+
+/** Taps a view of the app by its text or description. */
+async function tapText(text) {
+  for (let i = 0; i < 4; i++) {
+    sh('uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; true');
+    const xml = sh('cat /sdcard/ui.xml 2>/dev/null || true');
+    const m = xml.match(new RegExp(`(?:text|content-desc)="${text}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`));
+    if (m) { const [x1, y1, x2, y2] = m.slice(1).map(Number); sh(`input tap ${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`); await sleep(1); return true; }
+    await sleep(2);
+  }
+  return false;
+}
+const top = () => sh("dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | head -3");
+const PREFS = `/data/data/${APP}/shared_prefs/gmcp.xml`;
+function setPrefs(changes) {
+  let xml = sh(`cat ${PREFS}`);
+  for (const [name, value] of Object.entries(changes)) {
+    xml = xml.replace(new RegExp(`\\s*<(string|boolean) name="${name}"[^>]*?(/>|>[^<]*</string>)`), '');
+    xml = xml.replace('</map>', `${typeof value === 'boolean' ? `<boolean name="${name}" value="${value}" />` : `<string name="${name}">${value}</string>`}</map>`);
+  }
+  writeFileSync('/tmp/gmcp.xml', xml);
+  adb('push', '/tmp/gmcp.xml', '/data/local/tmp/gmcp.xml');
+  sh(`cat /data/local/tmp/gmcp.xml > ${PREFS}`);
+}
 
 let rpcId = 0;
 async function rpc(url, method, params = {}) {
@@ -64,7 +88,7 @@ async function main() {
   check('tools/list', (await rpc(url, 'tools/list')).result?.tools?.length > 30);
   await tool('get_status', {}, true, 'No project is open');
   await tool('get_scene_tree', {}, false, 'No project');
-  // Look at the panel with claude.ai in it
+  if (mode === 'chrome') return await chromeTest();
   await tool('list_projects', {}, true);
   await tool('create_project', { name: 'Gmcp Runner' }, true, 'Gmcp Runner');
   await sleep(3); screen('project-open');
@@ -110,7 +134,7 @@ async function main() {
   screen('reopened');
   // The Claude side: sign-in page, keyboard, connector page, sizes
   sh('settings put secure show_ime_with_hard_keyboard 1');
-  sh('input tap 336 396'); await sleep(20); screen('sign-in-page');
+  check('start button', await tapText('Start')); await sleep(20); screen('sign-in-page');
   sh('input tap 405 38'); await sleep(14); screen('connect-page');
   await tool('get_status', {}, true, 'ready');
   sh('input tap 1570 38'); await sleep(2); screen('menu'); sh('input keyevent 4'); await sleep(1);
@@ -120,21 +144,47 @@ async function main() {
   sh('input tap 18 360'); await sleep(4); screen('claude-back');
   check('app is still running', sh(`pidof ${APP} || true`) !== '');
   // Keyboard: a page with a text box at the bottom, like a chat. claude.ai itself asks this test machine to prove it is human.
-  const page = "data:text/html,%3Cmeta%20name=viewport%20content='width=device-width'%3E%3Cbody%20style='margin:0;height:100vh;display:flex;flex-direction:column'%3E%3Cdiv%20style='flex:1;background:lightblue'%3Echat%3C/div%3E%3Ctextarea%20style='height:44px'%3E%3C/textarea%3E";
+  const page = "data:text/html,%3Cmeta%20name=viewport%20content='width=device-width'%3E%3Cbody%20style='margin:0;height:100vh;display:flex;flex-direction:column'%3E%3Cbutton%20style='height:80px;font-size:20px'%20onclick=%22window.open('https://accounts.google.com/o/oauth2/v2/auth?client_id=test','g','width=500,height=600')%22%3EContinue%20with%20Google%3C/button%3E%3Cdiv%20style='flex:1;background:lightblue'%3Echat%3C/div%3E%3Ctextarea%20style='height:44px'%3E%3C/textarea%3E";
   sh(`am force-stop ${APP}`); await sleep(2);
-  const file = `/data/data/${APP}/shared_prefs/gmcp.xml`;
-  const xml = sh(`cat ${file}`).replace(/\s*<string name="last_page">[^<]*<\/string>/, '').replace('</map>', `<string name="last_page">${page}</string></map>`);
-  writeFileSync('/tmp/gmcp.xml', xml); adb('push', '/tmp/gmcp.xml', '/data/local/tmp/gmcp.xml');
-  sh(`cat /data/local/tmp/gmcp.xml > ${file}`);
+  setPrefs({ last_page: page.replaceAll("'", '&apos;') });
   sh(`am start -W -n ${APP}/org.godotengine.editor.ProjectManager`); await sleep(20);
   screen('chat-page');
   sh('input tap 330 695'); await sleep(5); screen('keyboard');
   sh('input text hello'); await sleep(2); screen('typed');
   sh('input keyevent 4'); await sleep(3); screen('keyboard-closed');
   await tool('get_status', {}, true, 'No project is open');
+  // Continue with Google: Android's list of the accounts on this phone (this test phone has none)
+  sh('input tap 330 140'); await sleep(8); screen('google-accounts');
+  const now = top();
+  check('Android shows its account list', /gms|account/i.test(now), now);
+  sh('input keyevent 4'); await sleep(3); screen('after-accounts');
+  sh('input keyevent 4'); await sleep(2);
 
   const cfg = sh('cat "/storage/emulated/0/Documents/Gmcp Runner/project.godot"');
   check('project file is clean', cfg.includes('addons/gmcp/plugin.cfg') && !cfg.includes('GmcpRuntime'), cfg);
+}
+
+// Claude in Chrome as a sheet next to Godot. Needs a phone image with Chrome 120 or newer.
+async function chromeTest() {
+  const chrome = sh('dumpsys package com.android.chrome | grep versionName | head -1');
+  log(`Chrome: ${chrome}`);
+  sh(`echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome`);
+  check('choose Chrome', await tapText('Use Claude in Chrome next to Godot')); await sleep(20); screen('chrome-first');
+  await tool('create_project', { name: 'Chrome Test' }, true, 'Chrome Test');
+  await sleep(15); screen('chrome-with-project');
+  const windows = sh("dumpsys activity activities | grep -E 'Hist|ResumedActivity' | head -12");
+  check('Chrome is open next to Godot', /chrome/i.test(windows), windows);
+  await tool('new_scene', { path: 'res://main.tscn', root_type: 'Node2D' }, true, 'is open');
+  await tool('build_nodes', { nodes: [{ type: 'Label', name: 'Hello', properties: { text: 'Hello from Claude', position: [300, 200], 'theme_override_font_sizes/font_size': 60 } }] }, true, 'Added');
+  await sleep(2); screen('chrome-scene');
+  // Godot must still react to touch while the sheet is open
+  sh('input tap 900 100'); await sleep(2); screen('chrome-tap-in-godot');
+  await tool('set_project_settings', { settings: { 'application/run/main_scene': 'res://main.tscn' } });
+  await tool('play_game', { wait_seconds: 4 }, true, 'running'); screen('chrome-game');
+  await tool('take_screenshot', { target: 'game' });
+  await tool('stop_game'); await sleep(2); screen('chrome-stopped');
+  sh('input keyevent 4'); await sleep(3); screen('chrome-closed');
+  check('app is still running', sh(`pidof ${APP} || true`) !== '');
 }
 
 try {

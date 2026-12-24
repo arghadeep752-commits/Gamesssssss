@@ -9,9 +9,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Message
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -37,13 +39,12 @@ import android.widget.Toast
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import org.godotengine.editor.R
-import java.net.URLEncoder
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** The Claude side of the window: a small bar, the claude.ai page and the divider. */
-internal class GmcpPanel(private val gmcp: Gmcp) {
+internal class GmcpPanel(private val gmcp: Gmcp) : GmcpSignIn.Host {
 	private enum class Size { SPLIT, FULL, HIDDEN }
 
 	companion object {
@@ -74,6 +75,8 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 	private lateinit var loadBar: ProgressBar
 
 	private var web: WebView? = null
+	private var banner: View? = null
+	private var chromeCard: View? = null
 	private var intro: View? = null
 	private var files: ValueCallback<Array<Uri>>? = null
 	private var size = Size.SPLIT
@@ -81,6 +84,10 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 	private var keyboard = false
 	private var toolUntil = 0L
 	private var offered = false
+	private var worked = false
+	private var chromeEdge = 0
+	private val signIn by lazy { GmcpSignIn(activity, this) }
+	private val chrome by lazy { GmcpChrome(activity) { edge -> if (edge != chromeEdge) { chromeEdge = edge; applySize() } } }
 
 	private fun dp(value: Int) = (value * density).roundToInt()
 
@@ -118,7 +125,12 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, orr, ob ->
 			if (r - l != orr - ol || b - t != ob - ot) root.post { applySize() }
 		}
-		if (store.introDone) root.postDelayed({ openPage(store.lastPage) }, 1200) else showIntro()
+		activity.window.decorView.viewTreeObserver.addOnWindowFocusChangeListener { focused -> if (focused) root.postDelayed({ useCopiedLink(false) }, 400) }
+		when {
+			!store.introDone -> showIntro()
+			store.useChrome -> showChromeCard()
+			else -> root.postDelayed({ if (web == null) openPage(store.lastPage) }, 1200)
+		}
 		refreshTitle()
 	}
 
@@ -188,7 +200,7 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		expand.setImageResource(if (next == Size.FULL) R.drawable.gmcp_shrink else R.drawable.gmcp_expand)
 		expand.contentDescription = if (next == Size.FULL) "Show Godot next to Claude" else "Make Claude bigger"
 		applySize()
-		if (next != Size.HIDDEN && web == null && intro == null) openPage(store.lastPage)
+		if (next != Size.HIDDEN && web == null && intro == null && !store.useChrome) openPage(store.lastPage)
 		if (next == Size.HIDDEN) web?.onPause() else web?.onResume()
 		root.post { placeGameWindow() }
 	}
@@ -202,7 +214,7 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		val handle = dp(12)
 		val part = when (size) {
 			Size.HIDDEN -> 0
-			Size.SPLIT -> (space * store.split).roundToInt()
+			Size.SPLIT -> if (store.useChrome && chromeEdge > 0 && across) chromeSide(space) else (space * store.split).roundToInt()
 			Size.FULL -> space
 		}
 		fun set(view: View, length: Int, weight: Float) {
@@ -220,6 +232,12 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		set(divider, handle, 0f)
 		// Behind a full Claude page Godot keeps its size, just outside the screen.
 		if (size == Size.FULL) set(editor, (space * (1 - store.split)).roundToInt() - handle, 0f) else set(editor, 0, 1f)
+	}
+
+	/** Godot starts where Chrome ends. */
+	private fun chromeSide(space: Int): Int {
+		val at = IntArray(2).also { root.getLocationOnScreen(it) }
+		return (chromeEdge - at[0] - dp(12)).coerceIn(space / 4, space * 3 / 4)
 	}
 
 	private fun orientationFor(config: Configuration) =
@@ -287,18 +305,19 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		}
 	}
 
+	/** Claude has looked at the connector. It may still be on the page where the user taps Add. */
 	fun setClaudeSeen() {
-		if (!store.claudeSeen) {
-			store.claudeSeen = true
-			Toast.makeText(activity, "Claude is connected to Godot", Toast.LENGTH_LONG).show()
-			if (size == Size.FULL) resize(Size.SPLIT)
-		}
+		store.claudeSeen = true
 		refreshTitle()
 	}
 
 	fun showTool(tool: String) {
 		if (!::root.isInitialized) return
-		if (!store.claudeSeen) setClaudeSeen()
+		if (!worked) {
+			worked = true
+			store.claudeSeen = true
+			if (size == Size.FULL) resize(Size.SPLIT)
+		}
 		toolUntil = System.currentTimeMillis() + 2500
 		title.text = "Claude: ${tool.replace('_', ' ')}"
 		dot.background = box(ACCENT, 5)
@@ -310,7 +329,7 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		val (text, color) = when {
 			!online -> "Connecting..." to BAD
 			!store.claudeSeen -> "Not connected yet" to ACCENT
-			else -> "Claude connected" to GOOD
+			else -> (if (worked) "Claude connected" else "Ready for Claude") to GOOD
 		}
 		title.text = text
 		dot.background = box(color, 5)
@@ -344,14 +363,13 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 			column.addView(this, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
 		}
 		text("Claude and Godot, side by side", 19f, INK, 4, true)
-		text("1. Sign in to Claude", 15f, INK, 16, true)
-		text("Use \"Continue with email\". If you normally sign in with Google, type that Gmail address. Claude mails you a link that shows a code to type here.", 14f, SOFT, 2)
-		action("Sign in", true) { closeIntro("https://claude.ai/login") }
-		text("2. Connect Godot", 15f, INK, 18, true)
-		text("After signing in, tap the link button at the top and confirm the connector.", 14f, SOFT, 2)
-		text("3. Ask Claude", 15f, INK, 14, true)
+		text("1. Sign in and connect", 15f, INK, 16, true)
+		text("Tap \"Continue with Google\" on the next page to see the Google accounts of this phone. After signing in, check the Gmcp connector and tap Add.", 14f, SOFT, 2)
+		action("Start", true) { closeIntro(store.connectPage, true) }
+		text("2. Ask Claude", 15f, INK, 18, true)
 		text("Try: \"Make a simple 3D runner game in Godot.\"", 14f, SOFT, 2)
-		action("I am already signed in", false) { closeIntro("https://claude.ai/new") }
+		action("Use Claude in Chrome next to Godot", false) { chooseChrome() }
+		text("With Chrome the Google login needs no mail, because Chrome already knows your accounts.", 14f, SOFT, 6)
 		intro = ScrollView(activity).apply {
 			setBackgroundColor(BAR)
 			addView(column)
@@ -359,20 +377,168 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		body.addView(intro, FrameLayout.LayoutParams(MATCH, MATCH))
 	}
 
-	private fun closeIntro(page: String) {
+	private fun closeIntro(page: String?, big: Boolean = false) {
 		store.introDone = true
 		intro?.let { body.removeView(it) }
 		intro = null
-		openPage(page)
+		if (big) resize(Size.FULL)
+		if (page != null) openPage(page)
+	}
+
+	// ------------------------------------------------------------ signing in
+
+	private fun googleSignIn() {
+		if (!signIn.pickAccount()) dialog("No Google accounts", "This phone has no Google account list. Use \"Continue with email\" on the page.")
+	}
+
+	override fun page() = web
+
+	override fun open(url: String) = openPage(url)
+
+	override fun onMailSent(email: String) = showBanner(
+		"Claude sent a login mail to $email. Open it, press and hold the login button in the mail and choose Copy link. Then come back here."
+	)
+
+	override fun onMailFailed(email: String) = showBanner(
+		"Type $email under \"Continue with email\". In the mail, press and hold the login button, choose Copy link, and come back here."
+	)
+
+	private fun showBanner(message: String) {
+		hideBanner()
+		val column = LinearLayout(activity).apply {
+			orientation = LinearLayout.VERTICAL
+			setPadding(dp(14), dp(10), dp(14), dp(12))
+			background = box(BAR, 12)
+			isClickable = true
+		}
+		column.addView(TextView(activity).apply {
+			text = message
+			setTextColor(INK)
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+			setLineSpacing(0f, 1.1f)
+		})
+		val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+		fun small(label: String, strong: Boolean, run: () -> Unit) = row.addView(TextView(activity).apply {
+			text = label
+			gravity = Gravity.CENTER
+			minHeight = dp(44)
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+			typeface = android.graphics.Typeface.DEFAULT_BOLD
+			setTextColor(if (strong) BAR else INK)
+			background = box(if (strong) ACCENT else Color.rgb(54, 57, 68), 10)
+			setOnClickListener { run() }
+		}, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginEnd = dp(6); topMargin = dp(8) })
+		small("Open Gmail", true) { signIn.openGmail() }
+		small("Paste link", false) { useCopiedLink(true) }
+		small("Use Chrome", false) { chooseChrome() }
+		small("Close", false) { hideBanner() }
+		column.addView(row)
+		banner = column
+		body.addView(column, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
+	}
+
+	private fun hideBanner() {
+		banner?.let { body.removeView(it) }
+		banner = null
+	}
+
+	/** Opened in this page, the link signs in at once, without a code. */
+	private fun useCopiedLink(asked: Boolean) {
+		val link = signIn.copiedLink(asked)
+		if (link != null) {
+			signIn.finished()
+			hideBanner()
+			openPage(link)
+		} else if (asked) {
+			dialog("No login link copied", "Open the mail from Claude, press and hold the login button and choose Copy link. Then tap Paste link again.")
+		}
+	}
+
+	// ------------------------------------------------------------ Claude in Chrome
+
+	private fun chooseChrome() {
+		val version = chrome.version
+		if (version < 120) {
+			dialog(if (version == 0) "Chrome is not installed" else "Chrome is too old", "Install or update Chrome from the Play Store. Gmcp needs Chrome 120 or newer for this.")
+			return
+		}
+		store.useChrome = true
+		hideBanner()
+		closeIntro(null)
+		web?.let {
+			body.removeView(it)
+			it.destroy()
+		}
+		web = null
+		resize(Size.SPLIT)
+		showChromeCard()
+		openChrome(if (store.claudeSeen) "https://claude.ai/new" else store.connectPage)
+	}
+
+	private fun openChrome(url: String) {
+		if (size != Size.SPLIT) resize(Size.SPLIT)
+		root.post {
+			val at = IntArray(2).also { root.getLocationOnScreen(it) }
+			chrome.open(url, at[0] + side.width + dp(12))
+		}
+	}
+
+	/** What is left on this side when the Chrome sheet is closed. */
+	private fun showChromeCard() {
+		if (chromeCard != null) return
+		val column = LinearLayout(activity).apply {
+			orientation = LinearLayout.VERTICAL
+			setPadding(dp(20), dp(16), dp(20), dp(20))
+			setBackgroundColor(BAR)
+		}
+		column.addView(TextView(activity).apply {
+			text = "Claude runs in Chrome"
+			setTextColor(INK)
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+			typeface = android.graphics.Typeface.DEFAULT_BOLD
+		})
+		fun action(label: String, strong: Boolean, run: () -> Unit) = column.addView(TextView(activity).apply {
+			text = label
+			gravity = Gravity.CENTER
+			minHeight = dp(48)
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+			typeface = android.graphics.Typeface.DEFAULT_BOLD
+			setTextColor(if (strong) BAR else INK)
+			background = box(if (strong) ACCENT else Color.rgb(54, 57, 68), 10)
+			setOnClickListener { run() }
+		}, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
+		action("Open Claude", true) { openChrome("https://claude.ai/recents") }
+		action("Add the Gmcp connector", false) { openChrome(store.connectPage) }
+		action("Use Claude inside Gmcp again", false) { leaveChrome() }
+		chromeCard = column
+		body.addView(column, FrameLayout.LayoutParams(MATCH, MATCH))
+	}
+
+	private fun leaveChrome() {
+		store.useChrome = false
+		chromeEdge = 0
+		chromeCard?.let { body.removeView(it) }
+		chromeCard = null
+		applySize()
+		openPage(store.lastPage)
+	}
+
+	fun onGodotStarted(project: Boolean) {
+		if (!::root.isInitialized || !store.useChrome || !store.introDone || size == Size.HIDDEN) return
+		// Opening a project restarts the app and closes the sheet. The chat goes on and is first in the list.
+		openChrome(if (!store.claudeSeen) store.connectPage else if (project) "https://claude.ai/recents" else "https://claude.ai/new")
 	}
 
 	// ------------------------------------------------------------ actions
 
 	private fun connect() {
-		if (intro != null) closeIntro("https://claude.ai/new")
+		if (store.useChrome) {
+			openChrome(store.connectPage)
+			return
+		}
+		if (intro != null) closeIntro(null)
 		resize(Size.FULL)
-		val url = URLEncoder.encode(store.connectorUrl, "UTF-8")
-		openPage("https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Gmcp&connectorUrl=$url")
+		openPage(store.connectPage)
 	}
 
 	/** Once per start, after signing in, while Claude has never used the connector. */
@@ -395,14 +561,18 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 			menu.add(0, 1, 1, "New chat")
 			menu.add(0, 2, 2, "Reload Claude")
 			menu.add(0, 3, 3, "Copy connector link")
+			if (!store.useChrome) menu.add(0, 8, 4, "Paste login link")
+			menu.add(0, 9, 4, if (store.useChrome) "Use Claude inside Gmcp" else "Use Claude in Chrome")
 			menu.add(0, 4, 4, "Use the Claude app instead")
 			menu.add(0, 5, 5, "Make a new connector link")
 			menu.add(0, 6, 6, "How to start")
 			menu.add(0, 7, 7, "About")
 			setOnMenuItemClickListener {
 				when (it.itemId) {
-					1 -> openPage("https://claude.ai/new")
-					2 -> web?.reload() ?: openPage(store.lastPage)
+					1 -> if (store.useChrome) openChrome("https://claude.ai/new") else openPage("https://claude.ai/new")
+					2 -> if (store.useChrome) openChrome("https://claude.ai/recents") else web?.reload() ?: openPage(store.lastPage)
+					8 -> useCopiedLink(true)
+					9 -> if (store.useChrome) leaveChrome() else chooseChrome()
 					3 -> copyLink()
 					4 -> openClaudeApp()
 					5 -> askNewLink()
@@ -461,7 +631,7 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		view.loadUrl(url)
 	}
 
-	private fun isClaude(uri: Uri): Boolean {
+	override fun isClaude(uri: Uri): Boolean {
 		val host = uri.host ?: return false
 		return uri.scheme == "https" && listOf("claude.ai", "claude.com", "anthropic.com").any { host == it || host.endsWith(".$it") }
 	}
@@ -472,6 +642,7 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		setBackgroundColor(Color.WHITE)
 		settings.javaScriptEnabled = true
 		settings.domStorageEnabled = true
+		settings.setSupportMultipleWindows(true)
 		settings.mediaPlaybackRequiresUserGesture = true
 		settings.allowFileAccess = false
 		settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -479,13 +650,8 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		isFocusableInTouchMode = true
 		webViewClient = object : WebViewClient() {
 			override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-				val uri = request.url
-				if (!request.isForMainFrame || isClaude(uri)) return false
-				if (uri.host == "accounts.google.com" || uri.host == "appleid.apple.com") {
-					dialog("Sign in with your email", "Google and Apple do not allow signing in inside other apps. Go back, type the same email address under \"Continue with email\", and enter the code from the mail Claude sends you.")
-				} else if (uri.scheme == "https" || uri.scheme == "http" || uri.scheme == "mailto") {
-					openOutside(uri)
-				}
+				if (!request.isForMainFrame || isClaude(request.url)) return false
+				leavePage(request.url)
 				return true
 			}
 
@@ -494,6 +660,8 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 				// Remember chats, not the sign-in or connector pages.
 				if (uri.host == "claude.ai" && listOf("/chat/", "/new", "/project/").any { uri.path.orEmpty().startsWith(it) }) {
 					store.lastPage = url
+					signIn.finished()
+					hideBanner()
 					offerConnect()
 				}
 			}
@@ -511,6 +679,35 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 			override fun onProgressChanged(view: WebView, value: Int) {
 				loadBar.progress = value
 				loadBar.isVisible = value < 100
+			}
+
+			/** Links and logins that want a new window, "Continue with Google" for example. */
+			override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, result: Message): Boolean {
+				val probe = WebView(activity)
+				var done = false
+				fun route(uri: Uri) {
+					if (done || uri.scheme == "about") return
+					done = true
+					root.post {
+						probe.destroy()
+						if (isClaude(uri)) view.loadUrl(uri.toString()) else leavePage(uri)
+					}
+				}
+				probe.settings.javaScriptEnabled = false
+				probe.webViewClient = object : WebViewClient() {
+					override fun shouldOverrideUrlLoading(window: WebView, request: WebResourceRequest): Boolean {
+						route(request.url)
+						return true
+					}
+
+					override fun onPageStarted(window: WebView, url: String, favicon: Bitmap?) {
+						if (!url.startsWith("about:")) window.stopLoading()
+						route(Uri.parse(url))
+					}
+				}
+				(result.obj as WebView.WebViewTransport).webView = probe
+				result.sendToTarget()
+				return true
 			}
 
 			override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
@@ -532,6 +729,15 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		body.addView(this, 0, FrameLayout.LayoutParams(MATCH, MATCH))
 	}
 
+	/** An address that does not belong to Claude. */
+	private fun leavePage(uri: Uri) {
+		when {
+			uri.host == "accounts.google.com" -> googleSignIn()
+			uri.host == "appleid.apple.com" -> dialog("Sign in with your email", "Apple does not allow signing in inside other apps. Use \"Continue with email\" with the same address, or choose \"Use Claude in Chrome\" in the menu.")
+			uri.scheme == "https" || uri.scheme == "http" || uri.scheme == "mailto" -> openOutside(uri)
+		}
+	}
+
 	private fun openOutside(uri: Uri) {
 		try {
 			activity.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -541,6 +747,7 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 	}
 
 	fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+		if (requestCode == GmcpSignIn.PICK_REQUEST) signIn.onPicked(resultCode, data)
 		if (requestCode != FILES_REQUEST) return
 		files?.onReceiveValue(if (resultCode == Activity.RESULT_OK) WebChromeClient.FileChooserParams.parseResult(resultCode, data) else null)
 		files = null
@@ -573,6 +780,7 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 			it.destroy()
 		}
 		web = null
+		chrome.destroy()
 	}
 }
 

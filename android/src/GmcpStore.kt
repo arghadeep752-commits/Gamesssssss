@@ -41,6 +41,18 @@ internal class GmcpStore(context: Context) {
 		get() = prefs.getBoolean("intro_done", false)
 		set(value) = prefs.edit().putBoolean("intro_done", value).apply()
 
+	/** Claude runs in Chrome next to Godot instead of inside the panel. */
+	var useChrome: Boolean
+		get() = prefs.getBoolean("use_chrome", false)
+		set(value) {
+			prefs.edit().putBoolean("use_chrome", value).commit()
+		}
+
+	/** Adds the connector with everything filled in. Claude asks for the login first if needed. */
+	val connectPage: String
+		get() = "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Gmcp&connectorUrl=" +
+			java.net.URLEncoder.encode(connectorUrl, "UTF-8")
+
 	/** Share of the screen that Claude gets. */
 	var split: Float
 		get() = prefs.getFloat("split", 0.42f)
