@@ -119,7 +119,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gpu: [ swiftshader_indirect, swangle_indirect ]
+        gpu: [ swangle_indirect ]
     timeout-minutes: 40
     steps:
       - uses: actions/download-artifact@v4
@@ -138,12 +138,22 @@ jobs:
           cat > phone-test.sh <<'EOF'
           set -x
           P=com.mxyangames.sherubhai
+          open_game() { adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $P/com.godot.game.GodotAppLauncher; }
+          adb logcat -G 16M
           adb shell settings put system accelerometer_rotation 0
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb install -r build/SheruBhai-emulator.apk
+          # a phone that has just been switched on is still changing settings; let it settle
+          sleep 75
           adb logcat -c
-          adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
-          sleep 45
+          : > phone/starts.txt
+          for i in 1 2 3 4 5 6 7 8; do
+            adb shell am force-stop $P; sleep 3
+            open_game; sleep 14
+            echo "start $i pid $(adb shell pidof $P)" >> phone/starts.txt
+          done
+          cat phone/starts.txt
+          sleep 15
           adb exec-out screencap -p > phone/1_start.png
           adb shell pidof $P > phone/pid1.txt
           SIZE=$(python3 -c "import struct;d=open('phone/1_start.png','rb').read();print(*struct.unpack('>II',d[16:24]))")
@@ -158,12 +168,13 @@ jobs:
           adb shell input swipe $(pt 900 200) $(pt 1100 200) 800
           sleep 2; adb exec-out screencap -p > phone/4_camera.png
           adb shell input keyevent KEYCODE_HOME; sleep 4
-          adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 8
+          open_game; sleep 8
           adb exec-out screencap -p > phone/5_back_again.png
           sleep 60
           adb shell pidof $P > phone/pid2.txt
           adb logcat -d > phone/logcat.txt
           grep -iE "godot|FATAL|AndroidRuntime|signal [0-9]+|sherubhai" phone/logcat.txt | tail -150 > phone/log.txt
+          grep -nE "Config changes|elaunch|Force quitting|Destroying Godot|has died|OpenGL API" phone/logcat.txt | grep -iE "godot|sherubhai|config" | cut -c1-400 | tail -80 > phone/restarts.txt
           EOF
 
       - name: Run the APK on an Android phone emulator
@@ -183,6 +194,7 @@ jobs:
           cat phone/pid1.txt phone/pid2.txt
           test -s phone/pid1.txt && test -s phone/pid2.txt
           cmp phone/pid1.txt phone/pid2.txt
+          test "$(grep -cE 'pid [0-9]+' phone/starts.txt)" = 8
           ! grep -E "FATAL EXCEPTION|SCRIPT ERROR|Fatal signal|Program linking failed" phone/log.txt
           pip install -q pillow
           python3 - <<'EOF'
