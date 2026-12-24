@@ -1,0 +1,232 @@
+name: Sheru Bhai APK
+
+on:
+  push:
+    branches: [ sheru-bhai ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sheru-bhai-build
+  cancel-in-progress: true
+
+env:
+  V: "4.8"
+  REPO: ${{ github.repository }}
+  BUILD: ${{ github.run_number }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Godot, export templates and a software display
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri mesa-utils > /dev/null
+          cd "$RUNNER_TEMP"
+          base="https://github.com/godotengine/godot/releases/download/$V-stable"
+          curl -fsSL --retry 3 -O "$base/Godot_v$V-stable_linux.x86_64.zip"
+          curl -fsSL --retry 3 -O "$base/Godot_v$V-stable_export_templates.tpz"
+          curl -fsSL --retry 3 -O "$base/SHA512-SUMS.txt"
+          grep -E "Godot_v$V-stable_(linux.x86_64.zip|export_templates.tpz)$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "Godot_v$V-stable_linux.x86_64.zip"
+          sudo mv "Godot_v$V-stable_linux.x86_64" /usr/local/bin/godot
+          mkdir -p "$HOME/.local/share/godot/export_templates/$V.stable"
+          unzip -q "Godot_v$V-stable_export_templates.tpz" 'templates/android_*.apk' 'templates/version.txt'
+          mv templates/* "$HOME/.local/share/godot/export_templates/$V.stable/"
+          godot --version
+
+      - name: Import the project
+        run: |
+          mkdir -p build out/shots logs && touch build/.gdignore out/.gdignore logs/.gdignore
+          timeout 600 godot --headless --import > logs/import1.txt 2>&1 || true
+          timeout 600 godot --headless --import > logs/import2.txt 2>&1 || true
+          tail -n 25 logs/import2.txt
+
+      - name: Play the game with simulated fingers
+        run: |
+          set -o pipefail
+          export SHOTS="$PWD/out/shots" LIBGL_ALWAYS_SOFTWARE=1
+          timeout 1200 xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-method gl_compatibility --rendering-driver opengl3 \
+            --audio-driver Dummy --resolution 1072x480 --fixed-fps 60 res://ci/test_play.tscn 2>&1 | tee logs/play.txt
+          if grep -E "SCRIPT ERROR|Parse Error|^ERROR" logs/play.txt; then echo "::error::errors while playing"; exit 1; fi
+          grep -q "RESULT ALL OK" logs/play.txt
+
+      - name: Release signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p signing && touch signing/.gdignore
+          id=$(gh api "repos/$REPO/releases?per_page=100" -q '.[] | select(.tag_name=="sheru-bhai-signing") | .id' | head -n1)
+          if [ -n "$id" ]; then
+            for name in sheru-bhai.jks signing.env; do
+              asset=$(gh api "repos/$REPO/releases/$id/assets" -q ".[] | select(.name==\"$name\") | .id")
+              gh api -H 'Accept: application/octet-stream' "repos/$REPO/releases/assets/$asset" > "signing/$name"
+            done
+          else
+            PASS=$(openssl rand -hex 24)
+            keytool -genkeypair -keystore signing/sheru-bhai.jks -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 \
+              -alias sherubhai -storepass "$PASS" -keypass "$PASS" -dname "CN=Sheru Bhai, O=Sheru Bhai, C=IN"
+            echo "STORE_PASS=$PASS" > signing/signing.env
+            gh release create sheru-bhai-signing --repo "$REPO" --draft --title "sheru-bhai-signing (private, do not publish)" \
+              --notes "Signing key for the Sheru Bhai APKs. Keep this release as a draft." signing/sheru-bhai.jks signing/signing.env
+          fi
+          source signing/signing.env
+          echo "::add-mask::$STORE_PASS"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$PWD/signing/sheru-bhai.jks" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=sherubhai" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$STORE_PASS" >> "$GITHUB_ENV"
+
+      - name: Export the APKs
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-$V.tres"
+          sed -i "s/^version\/code=.*/version\/code=$BUILD/; s/^version\/name=.*/version\/name=\"1.0.$BUILD\"/" export_presets.cfg
+          godot --headless --export-release Android build/SheruBhai.apk > logs/export.txt 2>&1 || { tail -60 logs/export.txt; exit 1; }
+          godot --headless --export-release Emulator build/SheruBhai-emulator.apk > logs/export2.txt 2>&1 || { tail -60 logs/export2.txt; exit 1; }
+          grep -nE "ERROR|WARNING" logs/export.txt | head -20 || true
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs build/SheruBhai.apk | tee logs/signature.txt
+          "$tools/aapt" dump badging build/SheruBhai.apk | tee logs/badging.txt | head -40
+          unzip -l build/SheruBhai.apk | grep -E "lib/|ci/|sheru" | tee logs/contents.txt
+          ! grep -q "assets/ci/" logs/contents.txt
+          ls -l build
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build
+          path: |
+            build/*.apk
+            out/shots
+            logs
+
+  phone:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: .
+
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Write the emulator test
+        run: |
+          mkdir -p phone
+          cat > phone-test.sh <<'EOF'
+          set -x
+          P=com.mxyangames.sherubhai
+          adb shell settings put system accelerometer_rotation 0
+          adb install -r build/SheruBhai-emulator.apk
+          adb logcat -c
+          adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
+          sleep 45
+          adb exec-out screencap -p > phone/1_start.png
+          adb shell pidof $P > phone/pid1.txt
+          SIZE=$(python3 -c "import struct;d=open('phone/1_start.png','rb').read();print(*struct.unpack('>II',d[16:24]))")
+          set -- $SIZE; W=$1; H=$2
+          pt() { python3 -c "print(int($1*$H/648 if $1>0 else $W+$1*$H/648), int($2*$H/648))"; }
+          J=$(pt 205 449); K=$(pt 205 330)
+          adb shell input swipe $J $K 3000 &
+          sleep 2; adb exec-out screencap -p > phone/2_walk.png; wait
+          adb shell input tap $(pt -125 372)
+          sleep 0.4; adb exec-out screencap -p > phone/3_jump.png
+          sleep 2
+          adb shell input swipe $(pt 900 200) $(pt 1100 200) 800
+          sleep 2; adb exec-out screencap -p > phone/4_camera.png
+          adb shell input keyevent KEYCODE_HOME; sleep 4
+          adb shell monkey -p $P -c android.intent.category.LAUNCHER 1; sleep 8
+          adb exec-out screencap -p > phone/5_back_again.png
+          sleep 60
+          adb shell pidof $P > phone/pid2.txt
+          adb logcat -d > phone/logcat.txt
+          grep -iE "godot|FATAL|AndroidRuntime|signal [0-9]+|sherubhai" phone/logcat.txt | tail -150 > phone/log.txt
+          EOF
+
+      - name: Run the APK on an Android phone emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          arch: x86_64
+          target: google_apis
+          profile: pixel_4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash phone-test.sh
+
+      - name: Check
+        run: |
+          cat phone/pid1.txt phone/pid2.txt
+          test -s phone/pid1.txt && test -s phone/pid2.txt
+          cmp phone/pid1.txt phone/pid2.txt
+          ! grep -E "FATAL EXCEPTION|SCRIPT ERROR|Fatal signal" phone/log.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone
+          path: phone
+
+  report:
+    needs: [ build, phone ]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+        continue-on-error: true
+      - name: Keep logs and pictures for review
+        run: |
+          set -x
+          mkdir -p "$RUNNER_TEMP/r"
+          cp -r art/build/logs art/build/out/shots art/phone "$RUNNER_TEMP/r/" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/r/phone/logcat.txt"
+          echo "run $BUILD build=${{ needs.build.result }} phone=${{ needs.phone.result }}" > "$RUNNER_TEMP/r/result.txt"
+          ls -l art/build/build >> "$RUNNER_TEMP/r/result.txt" || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan sheru-bhai-ci && git rm -rfq . && cp -r "$RUNNER_TEMP/r/." . && rm -rf art
+          git add -Af . && git commit -qm "Test results of build $BUILD" && git push -f origin sheru-bhai-ci
+
+  release:
+    needs: [ build, phone ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: .
+      - name: Publish the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv build/SheruBhai.apk "SheruBhai-1.0.$BUILD.apk"
+          cat > notes.md <<EOF
+          Third person game with Golden Sheru: walk with the joystick, run and jump with the two buttons, drag on the screen to look around.
+
+          Download **SheruBhai-1.0.$BUILD.apk**, open it and allow the installation. Android 7 or newer.
+
+          Player model: ["Golden Sheru"](https://sketchfab.com/3d-models/golden-sheru-c4a8f6cc192140f6b0bd8cfd28e5e077) by [game_developer_](https://sketchfab.com/game_developer_), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Skeleton and animations were added.
+          EOF
+          gh release create "sheru-bhai-v1.0.$BUILD" --repo "$REPO" --target "$GITHUB_SHA" --latest --title "Sheru Bhai 1.0.$BUILD - Android APK" --notes-file notes.md "SheruBhai-1.0.$BUILD.apk"

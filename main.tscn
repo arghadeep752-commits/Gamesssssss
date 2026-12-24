@@ -1,0 +1,138 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://shaders/platform_grid.gdshader" id="1_h2yge"]
+[ext_resource type="Script" path="res://scripts/player.gd" id="2_1bvp3"]
+[ext_resource type="Script" path="res://scripts/camera_arm.gd" id="3_1bvp3"]
+[ext_resource type="PackedScene" path="res://assets/sheru.glb" id="3_7mycd"]
+[ext_resource type="Script" path="res://scripts/joystick.gd" id="3_lquwl"]
+[ext_resource type="Script" path="res://scripts/touch_button.gd" id="6_7mycd"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_7mycd"]
+sky_top_color = Color(0.24705882, 0.49803922, 0.76862746, 1)
+sky_horizon_color = Color(0.7254902, 0.8392157, 0.91764706, 1)
+ground_bottom_color = Color(0.37254903, 0.49803922, 0.5882353, 1)
+ground_horizon_color = Color(0.7254902, 0.8392157, 0.91764706, 1)
+
+[sub_resource type="Sky" id="Sky_272bh"]
+sky_material = SubResource("ProceduralSkyMaterial_7mycd")
+
+[sub_resource type="Environment" id="Environment_5vw27"]
+background_mode = 2
+sky = SubResource("Sky_272bh")
+ambient_light_source = 2
+ambient_light_color = Color(0.8745098, 0.9019608, 0.9411765, 1)
+ambient_light_energy = 0.45
+reflected_light_source = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kek77"]
+render_priority = 0
+shader = ExtResource("1_h2yge")
+shader_parameter/color_a = Color(0.3, 0.52, 0.36, 1)
+shader_parameter/color_b = Color(0.25, 0.45, 0.31, 1)
+shader_parameter/tile_size = 2.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_4c57u"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_efxa6"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_272bh"]
+radius = 0.3
+height = 1.85
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_yaehf"]
+radius = 0.2
+
+[node name="Main" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_5vw27")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.81915206, 0.43938506, -0.36868784, 0, 0.64278764, 0.76604444, 0.57357645, -0.62750685, 0.5265408, 0, 0, 0)
+light_energy = 0.75
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 40.0
+
+[node name="Platform" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Platform"]
+material_override = SubResource("ShaderMaterial_kek77")
+mesh = SubResource("BoxMesh_4c57u")
+
+[node name="Collision" type="CollisionShape3D" parent="Platform"]
+shape = SubResource("BoxShape3D_efxa6")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+script = ExtResource("2_1bvp3")
+
+[node name="Collision" type="CollisionShape3D" parent="Player"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.925, 0)
+shape = SubResource("CapsuleShape3D_272bh")
+
+[node name="Model" type="Node3D" parent="Player"]
+
+[node name="Sheru" parent="Player/Model" instance=ExtResource("3_7mycd")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
+
+[node name="CameraArm" type="SpringArm3D" parent="Player"]
+transform = Transform3D(1, 0, 0, 0, 0.9781476, 0.2079117, 0, -0.2079117, 0.9781476, 0, 1.5, 0)
+shape = SubResource("SphereShape3D_yaehf")
+spring_length = 1.75
+margin = 0.1
+script = ExtResource("3_1bvp3")
+max_pitch = 25.0
+follow_smoothing = 20.0
+
+[node name="Camera" type="Camera3D" parent="Player/CameraArm"]
+h_offset = 0.17
+current = true
+fov = 60.0
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Joystick" type="Control" parent="UI"]
+layout_mode = 3
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 103.5
+offset_top = -300.15
+offset_right = 306.0
+offset_bottom = -97.65
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("3_lquwl")
+
+[node name="JumpButton" type="Control" parent="UI"]
+layout_mode = 3
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -189.4
+offset_top = -340.7
+offset_right = -60.6
+offset_bottom = -211.9
+mouse_filter = 2
+script = ExtResource("6_7mycd")
+
+[node name="RunButton" type="Control" parent="UI"]
+layout_mode = 3
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -189.4
+offset_top = -181.4
+offset_right = -60.6
+offset_bottom = -52.6
+mouse_filter = 2
+script = ExtResource("6_7mycd")
+icon = 1
