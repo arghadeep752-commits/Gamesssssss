@@ -1,0 +1,5 @@
+Player model
+"Golden Sheru" (https://sketchfab.com/3d-models/golden-sheru-c4a8f6cc192140f6b0bd8cfd28e5e077)
+by game_developer_ (https://sketchfab.com/game_developer_)
+Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Changes: added a skeleton and animations, reduced the texture size.
