@@ -72,7 +72,7 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 	private lateinit var title: TextView
 	private lateinit var expand: ImageView
 	private lateinit var body: FrameLayout
-	private lateinit var progress: ProgressBar
+	private lateinit var loadBar: ProgressBar
 
 	private var web: WebView? = null
 	private var intro: View? = null
@@ -102,11 +102,11 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		buildBar()
 		body = FrameLayout(activity)
 		side.addView(body, LinearLayout.LayoutParams(MATCH, 0, 1f))
-		progress = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
+		loadBar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
 			isVisible = false
 			max = 100
 		}
-		body.addView(progress, FrameLayout.LayoutParams(MATCH, dp(3), Gravity.TOP))
+		body.addView(loadBar, FrameLayout.LayoutParams(MATCH, dp(3), Gravity.TOP))
 
 		buildDivider()
 		tab.background = box(BAR, 10)
@@ -478,8 +478,8 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		}
 		webChromeClient = object : WebChromeClient() {
 			override fun onProgressChanged(view: WebView, value: Int) {
-				progress.progress = value
-				progress.isVisible = value < 100
+				loadBar.progress = value
+				loadBar.isVisible = value < 100
 			}
 
 			override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
