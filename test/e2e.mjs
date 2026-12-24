@@ -21,15 +21,16 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; log(`${ok ? 'PASS'
 /** Taps a view of the app by its text or description. */
 async function tapText(text) {
   for (let i = 0; i < 4; i++) {
-    sh('uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; true');
+    const said = sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml 2>&1; true');
     const xml = sh('cat /sdcard/ui.xml 2>/dev/null || true');
+    if (!xml) log(`    no view of the screen: ${said}`);
     const m = xml.match(new RegExp(`(?:text|content-desc)="${text}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`));
     if (m) { const [x1, y1, x2, y2] = m.slice(1).map(Number); sh(`input tap ${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`); await sleep(1); return true; }
     await sleep(2);
   }
   return false;
 }
-const has = (text) => { sh('uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; true'); return sh('cat /sdcard/ui.xml 2>/dev/null || true').includes(text); };
+const has = (text) => { sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; true'); return sh('cat /sdcard/ui.xml 2>/dev/null || true').includes(text); };
 const mainPid = () => sh(`pidof ${APP} || true`);
 const top = () => sh("dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | head -3");
 const PREFS = `/data/data/${APP}/shared_prefs/gmcp.xml`;
@@ -154,15 +155,15 @@ async function main() {
   check('start button', await tapText('Start')); await sleep(20); screen('sign-in-page');
   check('menu', await tapText('More')); await sleep(1); screen('menu');
   check('connection', await tapText('Connection to Claude')); await sleep(1); screen('connection');
-  check('add the connector', await tapText('Add the connector( again)?')); await sleep(14); screen('connect-page');
+  check('add the connector', await tapText('Add the connector(?: again)?')); await sleep(14); screen('connect-page');
   await tool('get_status', {}, true, 'ready');
   check('back to split', await tapText('Show Godot next to Claude')); await sleep(3); screen('back-to-split');
   check('start page over Godot', await tapText('Your games')); await sleep(4); screen('home');
-  check('new game dialog', await tapText('New game')); await sleep(2); screen('new-game'); sh('input keyevent 4'); await sleep(1); sh('input keyevent 4'); await sleep(1);
+  check('new game dialog', await tapText('New game')); await sleep(2); screen('new-game'); check('cancel', await tapText('Cancel')); await sleep(1);
   check('backups', await tapText('Backups')); await sleep(2); screen('backups');
   check('copy now', await tapText('Copy now')); await sleep(6); screen('copied');
-  sh('input keyevent 4'); await sleep(1); sh('input keyevent 4'); await sleep(2);
-  check('about', await tapText('More') && await tapText('About')); await sleep(1); screen('about'); sh('input keyevent 4'); await sleep(1);
+  check('ok', await tapText('OK')); await sleep(1); sh('input keyevent 4'); await sleep(2); screen('home-closed');
+  check('about', await tapText('More') && await tapText('About')); await sleep(1); screen('about'); sh('input keyevent 4'); await sleep(2); screen('about-closed');
   check('hide Claude', await tapText('Hide Claude')); await sleep(3); screen('claude-hidden');
   await tool('take_screenshot', { target: 'editor' });
   check('show Claude', await tapText('Show Claude')); await sleep(4); screen('claude-back');
@@ -172,7 +173,8 @@ async function main() {
   sh(`am force-stop ${APP}`); await sleep(2);
   setPrefs({ last_page: page.replaceAll("'", '&apos;') });
   sh(`am start -W -n ${APP}/org.godotengine.editor.ProjectManager`); await sleep(6); screen('opening-again'); await sleep(24);
-  check('asks once about the background', await tapText('Not now') || true); await sleep(1);
+  screen('asks-about-background');
+  check('asks once about the background', await tapText('Not now')); await sleep(1);
   screen('chat-page');
   sh('input tap 330 690'); await sleep(5); screen('keyboard');
   sh('input text hello'); await sleep(2); screen('typed');
@@ -196,7 +198,7 @@ async function backgroundTest() {
   const testGame = async (where) => {
     await tool('play_game', { wait_seconds: 3 }, true, 'player ready');
     await tool('take_screenshot', { target: 'game' }); log(`    (${where})`);
-    await tool('send_game_input', { steps: [{ type: 'action', name: 'right', seconds: 0.5 }] }, true, 'right');
+    await tool('send_game_input', { steps: [{ type: 'action', name: 'right', seconds: 0.5 }] }, true, 'Done');
     await tool('inspect_game', { node: '/root/Main/Player', names: ['position'] }, true);
     await tool('stop_game');
   };
@@ -354,7 +356,7 @@ try {
   screen('stopped-by-error');
 }
 try {
-  writeFileSync(`${out}/logcat.txt`, adb('logcat', '-d', '-v', 'time', '-t', '6000'));
+  writeFileSync(`${out}/logcat.txt`, adb('logcat', '-d', '-v', 'time', '-t', '20000'));
   writeFileSync(`${out}/memory.txt`, sh(`dumpsys meminfo ${APP} | head -40`));
 } catch (e) { log(`logcat failed: ${e.message}`); }
 log(`DONE, ${failed} failed`);

@@ -106,7 +106,7 @@ internal class GmcpHome(private val activity: Activity, private val kit: GmcpKit
 			}
 			row?.addView(gameCard(game), LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (i % 2 == 1) marginStart = kit.dp(10) })
 		}
-		if (rest.size % 2 == 1) row?.addView(View(activity), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = kit.dp(10) })
+		if (rest.size % 2 == 1) row?.addView(View(activity), LinearLayout.LayoutParams(0, MATCH, 1f).apply { marginStart = kit.dp(10) })
 	}
 
 	private fun ago(time: Long): String =

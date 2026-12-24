@@ -124,6 +124,8 @@ func _dress() -> void:
 	if not Engine.has_singleton("GmcpBridge") or settings.has_setting("gmcp/look"):
 		return
 	settings.set_setting("gmcp/look", 1)
+	# The output panel would take half of a small screen at every start of the game. Claude reads the log anyway.
+	settings.set_setting("run/bottom_panel/action_on_play", 0)
 	if settings.get_setting("interface/theme/color_preset") != "Default":
 		return
 	settings.set_setting("interface/theme/color_preset", "Custom")

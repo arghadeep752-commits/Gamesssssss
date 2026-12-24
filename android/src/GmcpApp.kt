@@ -404,10 +404,12 @@ internal object GmcpApp {
 		Log.i(TAG, "Saving and stopping")
 		CookieManager.getInstance().flush()
 		save {
+			// The user may have opened the app again in the meantime.
+			if (started) return@save
 			stopGame()
 			stopGameWindows()
 			window?.activity?.finishAndRemoveTask()
-			main.postDelayed(::die, 600)
+			main.postDelayed({ if (!started) die() }, 600)
 		}
 	}
 

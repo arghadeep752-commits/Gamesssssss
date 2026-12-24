@@ -2,6 +2,7 @@ package org.godotengine.editor.gmcp
 
 import android.content.Context
 import android.graphics.Color
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -20,11 +21,17 @@ internal class GmcpSheet(private val kit: GmcpKit, private val over: FrameLayout
 
 	fun close(): Boolean {
 		val view = shown ?: return false
+		Log.d("GmcpSheet", "close")
 		shown = null
 		(kit.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(over.windowToken, 0)
-		view.animate().alpha(0f).setDuration(120).withEndAction { over.removeView(view) }.start()
-		// Without animations the end action still comes, but only while the view is attached.
-		over.postDelayed({ if (view.parent != null) over.removeView(view) }, 400)
+		// It must not catch a touch any more while it fades.
+		view.isClickable = false
+		if (kit.moves) {
+			view.animate().alpha(0f).setDuration(120).start()
+			over.postDelayed({ over.removeView(view) }, 130)
+		} else {
+			over.removeView(view)
+		}
 		onClosed?.also { onClosed = null }?.invoke()
 		return true
 	}
@@ -56,9 +63,12 @@ internal class GmcpSheet(private val kit: GmcpKit, private val over: FrameLayout
 		})
 		over.addView(scrim, FrameLayout.LayoutParams(MATCH, MATCH))
 		shown = scrim
-		scrim.alpha = 0f
-		scrim.animate().alpha(1f).setDuration(140).start()
-		kit.appear(card, 10)
+		if (kit.moves) {
+			scrim.alpha = 0f
+			scrim.animate().alpha(1f).setDuration(140).start()
+			kit.appear(card, 10)
+		}
+		Log.d("GmcpSheet", "open")
 	}
 
 	// ------------------------------------------------------------ dialog

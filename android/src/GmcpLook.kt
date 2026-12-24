@@ -254,7 +254,11 @@ internal class GmcpKit(val context: Context) {
 		round(this, radius)
 	}
 
+	/** False when the user has switched animations off. Then everything has to be in its final place at once. */
+	val moves: Boolean get() = android.os.Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
+
 	fun appear(view: View, from: Int = 14) {
+		if (!moves) return
 		view.alpha = 0f
 		view.translationY = dp(from).toFloat()
 		view.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(DecelerateInterpolator()).start()

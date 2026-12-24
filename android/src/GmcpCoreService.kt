@@ -126,6 +126,8 @@ class GmcpCoreService : Service() {
 		unbindHost()
 		if (wakeLock.isHeld) wakeLock.release()
 		super.onDestroy()
+		// Nothing is left to do here. The next start of the app gets a fresh process.
+		if (stopping) Process.killProcess(Process.myPid())
 	}
 
 	// ------------------------------------------------------------ the process with Godot
@@ -349,7 +351,6 @@ class GmcpCoreService : Service() {
 		@Suppress("DEPRECATION")
 		stopForeground(true)
 		stopSelf()
-		main.postDelayed({ if (stopping) Process.killProcess(Process.myPid()) }, 400)
 	}
 
 	// ------------------------------------------------------------ notification
