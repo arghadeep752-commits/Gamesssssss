@@ -13,7 +13,8 @@ enum State { GROUND, JUMP_START, AIR, LAND }
 const WALK_CLIP_SPEED := 1.45
 const RUN_CLIP_SPEED := 4.3
 const TAKE_OFF_TIME := 0.16
-const AIR_CLIP_TIME := 0.87
+## A normal jump lasts 0.87 s. Only a longer fall gets the falling clip.
+const AIR_CLIP_TIME := 1.0
 const LAND_CLIP_TIME := 0.56
 ## With the joystick pushed, landing blends into walking after this time.
 const LAND_MOVING_TIME := 0.12
@@ -24,7 +25,7 @@ const LAND_MOVING_TIME := 0.12
 @export var braking := 16.0
 @export var air_control := 4.0
 @export var body_turn_speed := 10.0
-@export var jump_velocity := 4.26
+@export var jump_velocity := 4.18
 ## Falling below this height puts the player back at the start.
 @export var fall_limit := -12.0
 
