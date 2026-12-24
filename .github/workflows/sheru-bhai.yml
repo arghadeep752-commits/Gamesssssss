@@ -116,6 +116,10 @@ jobs:
   phone:
     needs: build
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [ swiftshader_indirect, swangle_indirect ]
     timeout-minutes: 40
     steps:
       - uses: actions/download-artifact@v4
@@ -135,6 +139,7 @@ jobs:
           set -x
           P=com.mxyangames.sherubhai
           adb shell settings put system accelerometer_rotation 0
+          adb shell settings put secure immersive_mode_confirmations confirmed
           adb install -r build/SheruBhai-emulator.apk
           adb logcat -c
           adb shell monkey -p $P -c android.intent.category.LAUNCHER 1
@@ -170,7 +175,7 @@ jobs:
           profile: pixel_4
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -no-snapshot
           script: bash phone-test.sh
 
       - name: Check
@@ -178,12 +183,26 @@ jobs:
           cat phone/pid1.txt phone/pid2.txt
           test -s phone/pid1.txt && test -s phone/pid2.txt
           cmp phone/pid1.txt phone/pid2.txt
-          ! grep -E "FATAL EXCEPTION|SCRIPT ERROR|Fatal signal" phone/log.txt
+          ! grep -E "FATAL EXCEPTION|SCRIPT ERROR|Fatal signal|Program linking failed" phone/log.txt
+          pip install -q pillow
+          python3 - <<'EOF'
+          # the green floor has to be visible below the player in every picture
+          from PIL import Image
+          import glob, sys
+          bad = 0
+          for name in sorted(glob.glob("phone/*.png")):
+              im = Image.open(name).convert("RGB"); w, h = im.size
+              n = sum(1 for x in range(0, w, 20) for y in range(h * 2 // 3, h, 20) if (lambda c: c[1] > c[0] + 20 and c[1] > c[2] + 10)(im.getpixel((x, y))))
+              part = n / (len(range(0, w, 20)) * len(range(h * 2 // 3, h, 20)))
+              print(name, "floor visible: %.2f" % part)
+              bad += part < 0.3 and "4_" not in name
+          sys.exit(bool(bad))
+          EOF
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phone
+          name: phone-${{ matrix.gpu }}
           path: phone
 
   report:
@@ -200,8 +219,8 @@ jobs:
         run: |
           set -x
           mkdir -p "$RUNNER_TEMP/r"
-          cp -r art/build/logs art/build/out/shots art/phone "$RUNNER_TEMP/r/" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP/r/phone/logcat.txt"
+          cp -r art/build/logs art/build/out/shots art/phone-* "$RUNNER_TEMP/r/" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP"/r/phone-*/logcat.txt
           echo "run $BUILD build=${{ needs.build.result }} phone=${{ needs.phone.result }}" > "$RUNNER_TEMP/r/result.txt"
           ls -l art/build/build >> "$RUNNER_TEMP/r/result.txt" || true
           git config user.name "github-actions[bot]"
@@ -211,6 +230,7 @@ jobs:
 
   release:
     needs: [ build, phone ]
+    if: ${{ !contains(github.event.head_commit.message, '[test]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
