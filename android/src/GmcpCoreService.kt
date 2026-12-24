@@ -96,12 +96,13 @@ class GmcpCoreService : Service() {
 		background = store.background
 		showNote(true)
 		GmcpWire.clean(this)
-		relay = GmcpRelay(store.secret, object : GmcpRelay.Listener {
+		val secret = store.existingSecret
+		relay = GmcpRelay(secret ?: "", object : GmcpRelay.Listener {
 			override fun onOnline(online: Boolean) = main.post { changeOnline(online) }.let { }
 			override fun onClaudeSeen() = main.post { claudeSeen = true; tell("claude") }.let { }
 			override fun onCommand(id: String, tool: String, args: JSONObject) = main.post { command(id, tool, args) }.let { }
 		})
-		relay.start()
+		if (secret != null) relay.start()
 		bindHost()
 		watchNetwork()
 		tickLater()

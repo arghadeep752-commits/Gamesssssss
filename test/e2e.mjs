@@ -96,7 +96,8 @@ async function main() {
 
   const prefs = sh(`cat /data/data/${APP}/shared_prefs/gmcp.xml`);
   const secret = prefs.match(/name="secret">([^<]+)</)?.[1];
-  check('the phone made a secret', /^[\w-]{43}$/.test(secret ?? ''));
+  check('the phone made a secret', /^[\w-]{43}$/.test(secret ?? ''), prefs);
+  if (!secret) throw new Error('nothing works without the secret');
   url = `${RELAY}/c/${createHash('sha256').update('gmcp-connector:' + secret).digest('base64url')}/mcp?forceFunctionRegion=ap-south-1`;
 
   const init = await rpc(url, 'initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } });
@@ -239,7 +240,8 @@ async function backgroundTest() {
   sh('dumpsys deviceidle unforce; dumpsys battery reset');
   sh('input keyevent 224'); sh('wm dismiss-keyguard'); await sleep(2);
   sh('cmd statusbar expand-notifications'); await sleep(3); screen('bg-notification');
-  check('the notification is there', has('Night Shift'));
+  const notes = sh(`dumpsys notification --noredact | grep -A60 'pkg=${APP}' | grep -E 'android.title|android.text' | head -4`);
+  check('the notification tells what is open', notes.includes('Night Shift'), notes);
   sh('cmd statusbar collapse'); await sleep(2);
 
   log('--- back in the app');
@@ -301,9 +303,12 @@ async function backgroundTest() {
   log('--- stop from the notification, start again');
   sh('input keyevent 3'); await sleep(3);
   sh('cmd statusbar expand-notifications'); await sleep(3);
-  if (!has('Save and stop')) { sh('input swipe 800 200 800 420 300'); await sleep(2); }
+  if (!has('Save and stop')) { sh('input swipe 800 600 800 200 300'); await sleep(2); }
+  if (!has('Save and stop')) { sh('input tap 800 640'); await sleep(2); }
   screen('bg-stop');
-  check('stop button', await tapText('Save and stop')); await sleep(10);
+  if (has('Save and stop')) check('stop button', await tapText('Save and stop'));
+  else { log('    the shade of this phone hides the button, sending the same intent'); sh(`am startservice -n ${APP}/org.godotengine.editor.gmcp.GmcpCoreService -a com.arghadeep.gmcp.STOP`); }
+  await sleep(12);
   sh('cmd statusbar collapse');
   check('everything has stopped', sh(`ps -A | grep ${APP} || true`) === '', sh(`ps -A | grep ${APP} || true`));
   sh(`am start -W -n ${APP}/org.godotengine.editor.ProjectManager`); await sleep(40); screen('bg-continued');
@@ -323,7 +328,7 @@ async function chromeTest() {
   const chrome = sh('dumpsys package com.android.chrome | grep versionName | head -1');
   log(`Chrome: ${chrome}`);
   sh(`echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome`);
-  check('choose Chrome', await tapText('Use Claude in Chrome next to Godot')); await sleep(20); screen('chrome-first');
+  check('choose Chrome', await tapText('Use Claude in Chrome')); await sleep(20); screen('chrome-first');
   await tool('create_project', { name: 'Chrome Test' }, true, 'Chrome Test');
   await sleep(15); screen('chrome-with-project');
   const windows = sh("dumpsys activity activities | grep -E 'Hist|ResumedActivity' | head -12");

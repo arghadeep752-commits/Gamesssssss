@@ -114,40 +114,47 @@ internal class GmcpSheet(private val kit: GmcpKit, private val over: FrameLayout
 
 	// ------------------------------------------------------------ menu
 
-	class Item(val icon: Int, val label: String, val note: String? = null, val switch: Boolean? = null, val run: () -> Unit)
+	class Item(val icon: Int, val label: String, val switch: Boolean? = null, val run: () -> Unit)
 
-	/** A menu below the bar. [edge] is the distance of its right side from the right side of the window. */
-	fun menu(items: List<Item?>, edge: Int) {
-		val column = kit.column().apply { setPadding(kit.dp(8), kit.dp(8), kit.dp(8), kit.dp(8)) }
+	private fun rows(items: List<Item>) = kit.column().apply {
 		for (item in items) {
-			if (item == null) {
-				column.addView(View(kit.context).apply { setBackgroundColor(GmcpLook.LINE) }, kit.line(height = 1, top = 6, bottom = 6, left = 12, right = 12))
-				continue
-			}
 			val row = kit.row().apply {
 				minimumHeight = kit.dp(46)
-				setPadding(kit.dp(12), kit.dp(6), kit.dp(12), kit.dp(6))
+				setPadding(kit.dp(12), kit.dp(5), kit.dp(12), kit.dp(5))
 				background = kit.touch(kit.fill(Color.TRANSPARENT, 12), 12)
 				contentDescription = item.label
 			}
-			row.addView(kit.glyph(item.icon, GmcpLook.LILAC), LinearLayout.LayoutParams(kit.dp(21), kit.dp(21)).apply { marginEnd = kit.dp(14) })
-			val words = kit.column()
-			words.addView(kit.text(item.label, 15f, GmcpLook.INK, 1))
-			if (item.note != null) words.addView(kit.text(item.note, 12.5f, GmcpLook.FAINT), kit.line(top = 2))
-			row.addView(words, kit.line(0, weight = 1f))
+			row.addView(kit.glyph(item.icon, GmcpLook.LILAC), LinearLayout.LayoutParams(kit.dp(21), kit.dp(21)).apply { marginEnd = kit.dp(12) })
+			row.addView(kit.text(item.label, 15f, GmcpLook.INK, 1), kit.line(0, weight = 1f))
 			val toggle = item.switch?.let { kit.toggle(it) }
-			if (toggle != null) row.addView(toggle, LinearLayout.LayoutParams(kit.dp(48), kit.dp(28)))
+			if (toggle != null) row.addView(toggle, LinearLayout.LayoutParams(kit.dp(48), kit.dp(28)).apply { marginStart = kit.dp(8) })
 			kit.press(row) {
-				if (toggle != null) {
-					toggle.on = !toggle.on
-					item.run()
-				} else {
-					close()
-					item.run()
-				}
+				if (toggle != null) toggle.on = !toggle.on else close()
+				item.run()
 			}
-			column.addView(row, kit.line())
+			addView(row, kit.line())
 		}
-		show(column, 300, Gravity.TOP or Gravity.END, 0x66050309, true, edge, 50)
+	}
+
+	/**
+	 * A menu below the bar, in two columns when the window is low. [edge] is the distance of its
+	 * right side from the right side of the window.
+	 */
+	fun menu(first: List<Item>, second: List<Item>, edge: Int) {
+		val low = over.height < kit.dp(560)
+		val box = (if (low) kit.row() else kit.column()).apply {
+			gravity = Gravity.TOP
+			setPadding(kit.dp(8), kit.dp(8), kit.dp(8), kit.dp(8))
+		}
+		box.addView(rows(first), if (low) kit.line(0, weight = 1.12f) else kit.line())
+		val gap = View(kit.context).apply { setBackgroundColor(GmcpLook.LINE) }
+		box.addView(gap, if (low) kit.line(1, 206, left = 6, right = 6, top = 12) else kit.line(height = 1, top = 6, bottom = 6, left = 12, right = 12))
+		box.addView(rows(second), if (low) kit.line(0, weight = 1f) else kit.line())
+		if (low) {
+			// Starts at the left side of the window, over the bar's own side.
+			show(box, 580, Gravity.TOP or Gravity.START, 0x66050309, true, 0, 50)
+		} else {
+			show(box, 300, Gravity.TOP or Gravity.END, 0x66050309, true, edge, 50)
+		}
 	}
 }

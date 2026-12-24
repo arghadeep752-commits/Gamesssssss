@@ -23,6 +23,9 @@ internal class GmcpStore(context: Context) {
 	val secret: String
 		@Synchronized get() = prefs.getString("secret", null) ?: newSecret()
 
+	/** For the other process, which must never make or write a secret of its own. */
+	val existingSecret: String? get() = prefs.getString("secret", null)
+
 	/** Several threads ask for the secret on the first start, and all must get the same one. */
 	@Synchronized
 	fun newSecret(): String {

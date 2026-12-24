@@ -100,6 +100,8 @@ internal object GmcpApp {
 	fun init(app: Context) {
 		if (::context.isInitialized) return
 		context = app
+		// Made here, before the other process starts and reads it.
+		store.secret
 		if (store.startOffscreen) {
 			store.startOffscreen = false
 			// Godot was ended to open another project while nobody was looking.

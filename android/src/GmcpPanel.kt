@@ -349,7 +349,7 @@ internal class GmcpPanel(private val gmcp: Gmcp) : GmcpSignIn.Host, GmcpHome.Hos
 		if (!::root.isInitialized) return
 		val (text, color) = when {
 			!online -> "Connecting" to GmcpLook.BAD
-			!store.claudeSeen -> "Not connected to Claude yet" to GmcpLook.GOLD
+			!store.claudeSeen -> "Not connected yet" to GmcpLook.GOLD
 			else -> "Connected to Claude" to GmcpLook.GOOD
 		}
 		title.text = text
@@ -500,8 +500,8 @@ internal class GmcpPanel(private val gmcp: Gmcp) : GmcpSignIn.Host, GmcpHome.Hos
 	// ------------------------------------------------------------ first start
 
 	private fun showIntro() {
-		val column = kit.column().apply { setPadding(dp(22), dp(18), dp(22), dp(24)) }
-		column.addView(kit.text("Your game studio, with Claude inside", 23f, GmcpLook.INK, 2), kit.line())
+		val column = kit.column().apply { setPadding(dp(22), dp(16), dp(22), dp(16)) }
+		column.addView(kit.text("Build games with Claude", 23f, GmcpLook.INK, 2), kit.line())
 		fun point(icon: Int, heading: String, words: String) {
 			val row = kit.row().apply { gravity = Gravity.TOP }
 			row.addView(kit.glyph(icon, GmcpLook.GOLD), LinearLayout.LayoutParams(dp(22), dp(22)).apply { topMargin = dp(1); marginEnd = dp(14) })
@@ -509,20 +509,26 @@ internal class GmcpPanel(private val gmcp: Gmcp) : GmcpSignIn.Host, GmcpHome.Hos
 			text.addView(kit.text(heading, 15.5f, GmcpLook.INK, 1))
 			text.addView(kit.text(words, 13.5f, GmcpLook.SOFT), kit.line(top = 3))
 			row.addView(text, kit.line(0, weight = 1f))
-			column.addView(row, kit.line(top = 16))
+			column.addView(row, kit.line(top = 14))
 		}
 		point(R.drawable.gmcp_link, "Sign in and connect", "Tap \"Continue with Google\" to see the accounts of this phone. Then check the Gmcp connector and tap Add.")
 		point(R.drawable.gmcp_chat, "Tell Claude what to build", "For example: \"Make a simple 3D runner game in Godot.\"")
 		point(R.drawable.gmcp_moon, "Put the phone away", "Claude goes on while the app is closed or the phone is locked.")
-		column.addView(kit.button("Start", GmcpKit.Kind.MAIN, height = 52) { closeIntro(store.connectPage, true) }, kit.line(top = 22))
-		column.addView(kit.button("Use Claude in Chrome next to Godot") { chooseChrome() }, kit.line(top = 10))
-		column.addView(kit.text("In Chrome the Google login needs no mail, because Chrome already knows your accounts.", 13f, GmcpLook.FAINT), kit.line(top = 10))
-		intro = ScrollView(activity).apply {
+		point(R.drawable.gmcp_globe, "Or use Claude in Chrome", "There the Google login needs no mail, because Chrome already knows your accounts.")
+		// The buttons stay in view, however small the screen is.
+		val page = kit.column().apply {
 			background = kit.night()
-			isVerticalScrollBarEnabled = false
 			isClickable = true
-			addView(column)
 		}
+		page.addView(ScrollView(activity).apply {
+			isVerticalFadingEdgeEnabled = true
+			setFadingEdgeLength(dp(28))
+			isVerticalScrollBarEnabled = false
+			addView(column)
+		}, LinearLayout.LayoutParams(MATCH, 0, 1f))
+		page.addView(kit.button("Start", GmcpKit.Kind.MAIN, height = 50) { closeIntro(store.connectPage, true) }, kit.line(left = 18, right = 18, top = 6))
+		page.addView(kit.button("Use Claude in Chrome", GmcpKit.Kind.QUIET, height = 44) { chooseChrome() }, kit.line(left = 18, right = 18, top = 2, bottom = 6))
+		intro = page
 		body.addView(intro, FrameLayout.LayoutParams(MATCH, MATCH))
 	}
 
@@ -689,20 +695,20 @@ internal class GmcpPanel(private val gmcp: Gmcp) : GmcpSignIn.Host, GmcpHome.Hos
 		val zero = IntArray(2).also { root.getLocationOnScreen(it) }
 		val edge = max(root.width - (at[0] - zero[0] + side.width) + dp(6), dp(6))
 		sheet.menu(
-			buildList {
-				add(GmcpSheet.Item(R.drawable.gmcp_projects, "Your games") { showHome() })
-				add(GmcpSheet.Item(R.drawable.gmcp_backup, "Backups") { showBackups() })
-				add(GmcpSheet.Item(R.drawable.gmcp_moon, "Work in the background", "When the app is closed or the phone is locked", store.background) { chooseBackground(!store.background) })
-				add(null)
-				add(GmcpSheet.Item(R.drawable.gmcp_chat, "New chat") { if (store.useChrome) openChrome("https://claude.ai/new") else openPage("https://claude.ai/new") })
-				add(GmcpSheet.Item(R.drawable.gmcp_reload, "Reload Claude") { if (store.useChrome) openChrome("https://claude.ai/recents") else web?.reload() ?: openPage(store.lastPage) })
-				add(GmcpSheet.Item(R.drawable.gmcp_globe, if (store.useChrome) "Use Claude inside Gmcp" else "Use Claude in Chrome") { if (store.useChrome) leaveChrome() else chooseChrome() })
-				if (!store.useChrome) add(GmcpSheet.Item(R.drawable.gmcp_paste, "Paste login link") { useCopiedLink(true) })
-				add(GmcpSheet.Item(R.drawable.gmcp_link, "Connection to Claude") { showConnection() })
-				add(null)
-				add(GmcpSheet.Item(R.drawable.gmcp_help, "How to start") { if (intro == null) showIntro() })
-				add(GmcpSheet.Item(R.drawable.gmcp_info, "About") { about() })
-			}, edge
+			listOf(
+				GmcpSheet.Item(R.drawable.gmcp_projects, "Your games") { showHome() },
+				GmcpSheet.Item(R.drawable.gmcp_backup, "Backups") { showBackups() },
+				GmcpSheet.Item(R.drawable.gmcp_moon, "Work in the background", store.background) { chooseBackground(!store.background) },
+				GmcpSheet.Item(R.drawable.gmcp_help, "How to start") { if (intro == null) showIntro() },
+				GmcpSheet.Item(R.drawable.gmcp_info, "About") { about() },
+			),
+			listOfNotNull(
+				GmcpSheet.Item(R.drawable.gmcp_chat, "New chat") { if (store.useChrome) openChrome("https://claude.ai/new") else openPage("https://claude.ai/new") },
+				GmcpSheet.Item(R.drawable.gmcp_reload, "Reload Claude") { if (store.useChrome) openChrome("https://claude.ai/recents") else web?.reload() ?: openPage(store.lastPage) },
+				GmcpSheet.Item(R.drawable.gmcp_link, "Connection to Claude") { showConnection() },
+				GmcpSheet.Item(R.drawable.gmcp_globe, if (store.useChrome) "Use Claude inside Gmcp" else "Use Claude in Chrome") { if (store.useChrome) leaveChrome() else chooseChrome() },
+				if (store.useChrome) null else GmcpSheet.Item(R.drawable.gmcp_paste, "Paste login link") { useCopiedLink(true) },
+			), edge
 		)
 	}
 
