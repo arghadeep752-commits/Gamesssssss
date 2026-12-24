@@ -494,25 +494,26 @@ index 9938063..f4bd9b9 100644
  		if (host == null) {
  			// Run the destroyRunnable right away as we are about to force quit.
 diff --git a/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotFragment.java b/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotFragment.java
-index d8c8bef..5ab56ab 100644
+index d8c8bef..4c75d16 100644
 --- a/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotFragment.java
 +++ b/platform/android/java/lib/src/main/java/org/godotengine/godot/GodotFragment.java
-@@ -62,6 +62,14 @@ public class GodotFragment extends Fragment implements GodotHost {
+@@ -62,6 +62,15 @@ public class GodotFragment extends Fragment implements GodotHost {
  
  	private FrameLayout godotContainerLayout;
  
-+	// Gmcp: where this window has put the engine's view. A newer window may already have taken it.
++	// Gmcp: this window's own holder for the engine's view. The view moves on to a newer window, and
++	// whatever Android does with the old window then only concerns the empty holder.
 +	@Nullable
-+	private ViewGroup gmcpPlace;
++	private FrameLayout gmcpHolder;
 +
 +	private boolean gmcpHasView() {
-+		return godotContainerLayout != null && godotContainerLayout.getParent() != null && (gmcpPlace == null || godotContainerLayout.getParent() == gmcpPlace);
++		return godotContainerLayout != null && gmcpHolder != null && godotContainerLayout.getParent() == gmcpHolder;
 +	}
 +
  	@Nullable
  	private GodotHost parentHost;
  	private Godot godot;
-@@ -83,7 +91,7 @@ public class GodotFragment extends Fragment implements GodotHost {
+@@ -83,7 +92,7 @@ public class GodotFragment extends Fragment implements GodotHost {
  
  	@Override
  	public void onDetach() {
@@ -521,12 +522,18 @@ index d8c8bef..5ab56ab 100644
  			Log.d(TAG, "Cleaning up Godot container layout during detach.");
  			((ViewGroup)godotContainerLayout.getParent()).removeView(godotContainerLayout);
  		}
-@@ -154,12 +162,13 @@ public class GodotFragment extends Fragment implements GodotHost {
+@@ -154,12 +163,18 @@ public class GodotFragment extends Fragment implements GodotHost {
  			((ViewGroup)godotContainerLayout.getParent()).removeView(godotContainerLayout);
  		}
  
-+		gmcpPlace = container;
- 		return godotContainerLayout;
+-		return godotContainerLayout;
++		if (godotContainerLayout == null) {
++			return null;
++		}
++		gmcpHolder = new FrameLayout(requireContext());
++		gmcpHolder.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
++		gmcpHolder.addView(godotContainerLayout, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
++		return gmcpHolder;
  	}
  
  	@Override
