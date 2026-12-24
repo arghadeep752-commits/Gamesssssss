@@ -1,0 +1,169 @@
+Installing: Performing Streamed Install
+Success
+PASS app is running
+PASS the phone made a secret
+PASS initialize
+PASS tools/list
+PASS get_status (0.6 s)
+    Gmcp 1.0.0 is connected. The app is on screen.
+    No project is open, the project manager is showing.
+PASS get_scene_tree (0.6 s)
+    No project is open. Use list_projects and open_project, or create_project.
+PASS list_projects (0.6 s)
+    No Godot projects found. Use create_project to make one.
+PASS create_project (48.3 s)
+    The project is open in the editor and ready: /storage/emulated/0/Documents/Gmcp Runner
+PASS get_status (0.6 s)
+    Gmcp 1.0.0 is connected. The app is on screen.
+    Open project: /storage/emulated/0/Documents/Gmcp Runner. The editor is ready.
+PASS list_projects (0.7 s)
+    Gmcp Runner: /storage/emulated/0/Documents/Gmcp Runner (Godot 4.8, open now)
+PASS write_file (0.8 s)
+    Created res://player.gd. The script has no errors.
+PASS add_input_action (0.9 s)
+    Saved the action "left" with 2 keys or buttons.
+PASS add_input_action (0.7 s)
+    Saved the action "right" with 2 keys or buttons.
+PASS new_scene (0.8 s)
+    res://main.tscn is open. Root: Main (Node3D).
+PASS build_nodes (0.6 s)
+    Added 11 nodes to res://main.tscn: Sky, Sun, Camera, Floor, Player, UI
+PASS connect_signal (7.5 s)
+    Connected UI/Jump.pressed to Player.jump().
+PASS set_project_settings (0.6 s)
+    Saved: application/run/main_scene.
+PASS take_screenshot (1.2 s)
+    [image 6900] The editor 3d view.
+PASS play_game (7.8 s)
+    The game is running.
+    player ready
+    1:  x2
+    [ERROR] SceneShaderGLES3: Program linking failed:
+    Fragment shader active uniforms exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)
+      (drivers/gles3/shader_gles3.cpp:275 in _display_error_with_code)  x2
+    [ERROR] Method/function failed.  (drivers/gles3/shader_gles3.cpp:477 in _compile_specialization)  x2
+PASS take_screenshot (1.1 s)
+    [image 16972] The game at 851 x 485.
+PASS send_game_input (1.5 s)
+    Done: tap, action.
+PASS get_log (0.7 s)
+    player ready
+    1:  x2
+    [ERROR] SceneShaderGLES3: Program linking failed:
+    Fragment shader active uniforms exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)
+      (drivers/gles3/shader_gles3.cpp:275 in _display_error_with_code)  x2
+    [ERROR] Method/function failed.  (drivers/gles3/shader_gles3.cpp:477 in _compile_specialization)  x2
+    jump
+PASS inspect_game (0.9 s)
+    position = Vector3(2.8335516, 1.0003616, 0)
+PASS take_screenshot (1.2 s)
+    [image 17300] The game at 851 x 485.
+PASS stop_game (0.9 s)
+    The game is stopped.
+PASS open_project (0.6 s)
+    Gmcp Runner is already open.
+PASS create_project (39.1 s)
+    The project is open in the editor and ready: /storage/emulated/0/Documents/Second
+PASS open_project (35.8 s)
+    The project is open in the editor and ready: /storage/emulated/0/Documents/Gmcp Runner
+PASS open_scene (1.2 s)
+    res://main.tscn is open. Root: Main (Node3D).
+PASS get_scene_tree (1.1 s)
+    res://main.tscn
+    Main (Node3D) pos=(0.0, 0.0, 0.0)
+      Sky (WorldEnvironment)
+      Sun (DirectionalLight3D) pos=(0.0, 0.0, 0.0)
+      Camera (Camera3D) pos=(0.0, 3.0, 8.0)
+      Floor (StaticBody3D) pos=(0.0, 0.0, 0.0)
+        Mesh (MeshInstance3D) pos=(0.0, -0.5, 0.0)
+        Shape (CollisionShape3D) pos=(0.0, -0.5, 0.0)
+      Player (CharacterBody3D) script=res://player.gd pos=(0.0, 2.0, 0.0)
+        Body (MeshInstance3D) pos=(0.0, 0.0, 0.0)
+        Shape (CollisionShape3D) pos=(0.0, 0.0, 0.0)
+      UI (CanvasLayer)
+        Jump (Button) pos=(1010.0, 550.0) size=(240.0, 140.0)
+PASS get_status (0.7 s)
+    Gmcp 1.0.0 is connected. The app is on screen.
+    Open project: /storage/emulated/0/Documents/Gmcp Runner. The editor is ready.
+PASS take_screenshot (1.2 s)
+    [image 48864] The editor view.
+PASS app is still running
+PASS get_status (0.6 s)
+    Gmcp 1.0.0 is connected. The app is on screen.
+    No project is open, the project manager is showing.
+PASS project file is clean
+    ; Engine configuration file.
+    ; It's best edited using the editor UI and not directly,
+    ; since the parameters that go here are not all obvious.
+    ;
+    ; Format:
+    ;   [section] ; section goes between []
+    ;   param=value ; assign values to parameters
+    
+    config_version=5
+    
+    [application]
+    
+    config/name="Gmcp Runner"
+    run/main_scene="res://main.tscn"
+    config/features=PackedStringArray("4.8", "GL Compatibility")
+    config/icon="res://icon.svg"
+    
+    [display]
+    
+    window/size/viewport_width=1280
+    window/size/viewport_height=720
+    window/stretch/mode="canvas_items"
+    window/stretch/aspect="expand"
+    window/handheld/orientation=4
+    
+    [editor_plugins]
+    
+    enabled=PackedStringArray("res://addons/gmcp/plugin.cfg")
+    
+    [input]
+    
+    left={
+    "deadzone": 0.2,
+    "events": [Object(InputEventKey,
+    "resource_local_to_scene": false,
+    "resource_name": "",
+    "device": 16,
+    "window_id": 0,
+    "alt_pressed": false,
+    "shift_pressed": false,
+    "ctrl_pressed": false,
+    "meta_pressed": false,
+    "pressed": false,
+    "keycode": 0,
+    "physical_keycode": 4194319,
+    "key_label": 0,
+    "unicode": 0,
+    "location": 0,
+    "echo": false,
+    "script": null
+    ), Object(InputEventKey,
+    "resource_local_to_scene": false,
+    "resource_name": "",
+    "device": 16,
+    "window_id": 0,
+    "alt_pressed": false,
+    "shift_pressed": false,
+    "ctrl_pressed": false,
+    "meta_pressed": false,
+    "pressed": false,
+    "keycode": 0,
+    "physical_keycode": 65,
+    "key_label": 0,
+    "unicode": 0,
+    "location": 0,
+    "echo": false,
+    "script": null
+    )]
+    }
+    right={
+    "deadzone": 0.2,
+    "events": [Object(InputEventKey,
+    "resource_local_to_scene": false,
+    "resource_name": 
+DONE, 0 failed
