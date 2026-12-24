@@ -182,7 +182,7 @@ async function chromeTest() {
   await tool('build_nodes', { nodes: [{ type: 'Label', name: 'Hello', properties: { text: 'Hello from Claude', position: [300, 200], 'theme_override_font_sizes/font_size': 60 } }] }, true, 'Added');
   await sleep(2); screen('chrome-scene');
   // Godot must still react to touch while the sheet is open
-  sh('input tap 900 100'); await sleep(2); screen('chrome-tap-in-godot');
+  sh('input tap 790 22'); await sleep(2); screen('chrome-tap-in-godot'); sh('input tap 1300 400'); await sleep(1);
   await tool('set_project_settings', { settings: { 'application/run/main_scene': 'res://main.tscn' } });
   await tool('play_game', { wait_seconds: 4 }, true, 'running'); screen('chrome-game');
   await tool('take_screenshot', { target: 'game' });

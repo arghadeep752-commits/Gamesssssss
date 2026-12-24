@@ -4,14 +4,17 @@ An Android app with Claude on one side and the Godot 4.8 editor on the other. Cl
 open project through MCP: it builds scenes, writes scripts, runs the game, reads the errors and
 looks at screenshots.
 
-**Download:** the APK is on the [releases page](https://github.com/arghadeep752-commits/Gamesssssss/releases/tag/gmcp-v1.0.0).
+**Download:** the APK is on the [releases page](https://github.com/arghadeep752-commits/Gamesssssss/releases/tag/gmcp-v1.1.0).
 
 ## Start
 
 1. Install the APK and allow "All files access". Godot needs it to open projects in the phone storage.
-2. Tap **Sign in** and choose "Continue with email". Google sign-in does not work inside other apps,
-   so type the same Gmail address and enter the code from the mail.
-3. Tap the link button at the top of the Claude side and confirm the connector (No sign-in).
+2. Tap **Start** and "Continue with Google". Google does not allow its login page inside other apps, so
+   Gmcp shows Android's list of the Google accounts on the phone and uses the chosen address for
+   Claude's login mail. In the mail, press and hold the login button, choose "Copy link" and go back.
+   Or choose **Use Claude in Chrome**: Claude then runs in Chrome next to Godot, where the normal
+   Google login works.
+3. Check the connector page that opens and tap Add (No sign-in).
 4. Ask Claude to make something, for example "Make a simple 3D runner game in Godot".
 
 Keep the connector link private. Anyone who has it can control Godot in the app while it is open.

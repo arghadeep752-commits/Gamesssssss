@@ -18,8 +18,10 @@ internal class GmcpStore(context: Context) {
 
 	/** Known only to this phone. The connector link contains a hash of it, never the secret itself. */
 	val secret: String
-		get() = prefs.getString("secret", null) ?: newSecret()
+		@Synchronized get() = prefs.getString("secret", null) ?: newSecret()
 
+	/** Several threads ask for the secret on the first start, and all must get the same one. */
+	@Synchronized
 	fun newSecret(): String {
 		val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
 		val value = Base64.encodeToString(bytes, B64)
