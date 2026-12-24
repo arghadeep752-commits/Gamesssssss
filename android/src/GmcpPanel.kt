@@ -50,7 +50,6 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		private const val FILES_REQUEST = 4711
 		private const val CLAUDE_APP = "com.anthropic.claude"
 		private val BAR = Color.rgb(32, 34, 41)
-		private val PAGE = Color.rgb(38, 38, 36)
 		private val INK = Color.rgb(236, 236, 240)
 		private val SOFT = Color.rgb(168, 172, 184)
 		private val ACCENT = Color.rgb(255, 209, 102)
@@ -81,6 +80,7 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 	private var online = false
 	private var keyboard = false
 	private var toolUntil = 0L
+	private var offered = false
 
 	private fun dp(value: Int) = (value * density).roundToInt()
 
@@ -375,6 +375,21 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 		openPage("https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Gmcp&connectorUrl=$url")
 	}
 
+	/** Once per start, after signing in, while Claude has never used the connector. */
+	private fun offerConnect() {
+		if (offered || store.claudeSeen) return
+		offered = true
+		root.postDelayed({
+			if (store.claudeSeen || activity.isFinishing) return@postDelayed
+			AlertDialog.Builder(activity)
+				.setTitle("Connect Godot to Claude?")
+				.setMessage("Claude opens the page for a new connector with everything filled in. Check it and tap Add.")
+				.setPositiveButton("Connect") { _, _ -> connect() }
+				.setNegativeButton("Later", null)
+				.show()
+		}, 2500)
+	}
+
 	private fun showMenu(anchor: View) {
 		PopupMenu(activity, anchor).apply {
 			menu.add(0, 1, 1, "New chat")
@@ -453,7 +468,8 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 
 	@SuppressLint("SetJavaScriptEnabled")
 	private fun createWeb(): WebView = WebView(activity).apply {
-		setBackgroundColor(PAGE)
+		// Some pages, like the check before claude.ai, have no background and expect white.
+		setBackgroundColor(Color.WHITE)
 		settings.javaScriptEnabled = true
 		settings.domStorageEnabled = true
 		settings.mediaPlaybackRequiresUserGesture = true
@@ -476,7 +492,10 @@ internal class GmcpPanel(private val gmcp: Gmcp) {
 			override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
 				val uri = Uri.parse(url)
 				// Remember chats, not the sign-in or connector pages.
-				if (uri.host == "claude.ai" && listOf("/chat/", "/new", "/project/").any { uri.path.orEmpty().startsWith(it) }) store.lastPage = url
+				if (uri.host == "claude.ai" && listOf("/chat/", "/new", "/project/").any { uri.path.orEmpty().startsWith(it) }) {
+					store.lastPage = url
+					offerConnect()
+				}
 			}
 
 			override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {

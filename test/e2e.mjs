@@ -111,15 +111,6 @@ async function main() {
   // The Claude side: sign-in page, keyboard, connector page, sizes
   sh('settings put secure show_ime_with_hard_keyboard 1');
   sh('input tap 336 396'); await sleep(20); screen('sign-in-page');
-  sh('uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; true');
-  writeFileSync(`${out}/ui.xml`, sh('cat /sdcard/ui.xml || true'));
-  const field = sh('cat /sdcard/ui.xml || true').match(/class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-  if (field) {
-    const [, x1, y1, x2, y2] = field.map(Number);
-    sh(`input tap ${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`); await sleep(5); screen('keyboard');
-    sh('input text someone'); await sleep(2); screen('typed');
-    sh('input keyevent 4'); await sleep(2);
-  } else log('no text field on the sign-in page');
   sh('input tap 405 38'); await sleep(14); screen('connect-page');
   await tool('get_status', {}, true, 'ready');
   sh('input tap 1570 38'); await sleep(2); screen('menu'); sh('input keyevent 4'); await sleep(1);
@@ -128,6 +119,20 @@ async function main() {
   await tool('take_screenshot', { target: 'editor' });
   sh('input tap 18 360'); await sleep(4); screen('claude-back');
   check('app is still running', sh(`pidof ${APP} || true`) !== '');
+  // Keyboard: a page with a text box at the bottom, like a chat. claude.ai itself asks this test machine to prove it is human.
+  const page = "data:text/html,%3Cmeta%20name=viewport%20content='width=device-width'%3E%3Cbody%20style='margin:0;height:100vh;display:flex;flex-direction:column'%3E%3Cdiv%20style='flex:1;background:lightblue'%3Echat%3C/div%3E%3Ctextarea%20style='height:44px'%3E%3C/textarea%3E";
+  sh(`am force-stop ${APP}`); await sleep(2);
+  const file = `/data/data/${APP}/shared_prefs/gmcp.xml`;
+  const xml = sh(`cat ${file}`).replace(/\s*<string name="last_page">[^<]*<\/string>/, '').replace('</map>', `<string name="last_page">${page}</string></map>`);
+  writeFileSync('/tmp/gmcp.xml', xml); adb('push', '/tmp/gmcp.xml', '/data/local/tmp/gmcp.xml');
+  sh(`cat /data/local/tmp/gmcp.xml > ${file}`);
+  sh(`am start -W -n ${APP}/org.godotengine.editor.ProjectManager`); await sleep(20);
+  screen('chat-page');
+  sh('input tap 330 695'); await sleep(5); screen('keyboard');
+  sh('input text hello'); await sleep(2); screen('typed');
+  sh('input keyevent 4'); await sleep(3); screen('keyboard-closed');
+  await tool('get_status', {}, true, 'No project is open');
+
   const cfg = sh('cat "/storage/emulated/0/Documents/Gmcp Runner/project.godot"');
   check('project file is clean', cfg.includes('addons/gmcp/plugin.cfg') && !cfg.includes('GmcpRuntime'), cfg);
 }
