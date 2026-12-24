@@ -77,8 +77,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 720x1600
           disable-animations: true
           script: node test/e2e.mjs out/Gmcp-x86_64.apk results
-      - name: Keep the results
-        if: always()
+      - name: Keep the results of a failed test in the branch gmcp-ci
+        if: failure()
         run: |
           mkdir -p results
           cd results

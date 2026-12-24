@@ -7,4 +7,6 @@ Claude and the Godot 4.8 editor side by side on an Android phone.
 2. Tap the link button at the top of the Claude side, then **Add**.
 3. Ask Claude: "Make a simple 3D runner game in Godot."
 
+If claude.ai does not let you sign in inside the app, copy the connector link from the menu, add it in the normal Claude app, and choose "Use the Claude app instead" with split screen.
+
 Works on Android 7 and newer, 32-bit and 64-bit phones. Existing Godot 4 projects can be opened too.
