@@ -273,10 +273,11 @@ async function backgroundTest() {
   const gone = () => !/ActivityRecord\{[^}]*GodotEditor/.test(sh('dumpsys activity activities'));
   sh('input keyevent 187'); await sleep(3); screen('bg-recents');
   const [w, h] = sh("dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+'").match(/\d+/g).map(Number);
-  for (let i = 0; i < 3 && !gone(); i++) { sh(`input swipe ${w >> 1} ${(h * 0.6) | 0} ${w >> 1} 2 ${i ? 250 : 150}`); await sleep(5); }
+  sh(`input swipe ${w >> 1} ${h >> 1} ${w >> 1} 5 150`); await sleep(5);
   if (!gone()) {
     const id = sh('am stack list').match(/taskId=(\d+): [^\n]*gmcp/)?.[1];
-    log(`    swiping did not work here, removing task ${id}`);
+    log(`    this launcher did not finish the swipe, removing task ${id} from the home screen`);
+    sh('input keyevent 3'); await sleep(4);
     sh(`am stack remove ${id} 2>/dev/null || am task remove ${id} 2>/dev/null || true`); await sleep(4);
   }
   screen('bg-swiped');
@@ -331,7 +332,6 @@ async function backgroundTest() {
   sh('input keyevent 3'); await sleep(3);
   sh('cmd statusbar expand-notifications'); await sleep(3);
   if (!has('Save and stop')) { sh('input swipe 800 600 800 200 300'); await sleep(2); }
-  if (!has('Save and stop')) { sh('input tap 800 640'); await sleep(2); }
   screen('bg-stop');
   if (has('Save and stop')) check('stop button', await tapText('Save and stop'));
   else { log('    the shade of this phone hides the button, sending the same intent'); sh(`am startservice -n ${APP}/org.godotengine.editor.gmcp.GmcpCoreService -a com.arghadeep.gmcp.STOP`); }
@@ -339,6 +339,10 @@ async function backgroundTest() {
   sh('cmd statusbar collapse');
   check('everything has stopped', sh(`ps -A | grep ${APP} || true`) === '', sh(`ps -A | grep ${APP} || true`));
   sh(`am start -W -n ${APP}/org.godotengine.editor.ProjectManager`); await sleep(40); screen('bg-continued');
+  // Stopping, and opening the app again at once
+  sh('input keyevent 3'); await sleep(3);
+  sh(`am startservice -n ${APP}/org.godotengine.editor.gmcp.GmcpCoreService -a com.arghadeep.gmcp.STOP`);
+  sh(`am start -W -n ${APP}/org.godotengine.editor.ProjectManager`); await sleep(40); screen('bg-stop-and-back');
   await tool('get_status', {}, true, 'Night Shift. The editor is ready');
   await tool('open_scene', { path: 'res://main.tscn' }, true, 'is open');
   await tool('get_scene_tree', {}, true, 'BoxReopened');

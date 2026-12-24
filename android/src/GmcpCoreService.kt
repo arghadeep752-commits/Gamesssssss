@@ -192,6 +192,11 @@ class GmcpCoreService : Service() {
 			"state" -> {
 				greeted = true
 				state = wire.data
+				if (stopping && onScreen) {
+					// The user opened the app again before everything had stopped.
+					stopping = false
+					main.removeCallbacks(finish)
+				}
 				background = wire.data.optBoolean("background", true)
 				relay.sendState(relayState())
 				for (item in waiting) forward(item)
@@ -223,7 +228,7 @@ class GmcpCoreService : Service() {
 			}
 			"bye" -> {
 				stopping = true
-				main.postDelayed(::finishStop, 1500)
+				main.postDelayed(finish, 1500)
 			}
 		}
 	}
@@ -339,8 +344,10 @@ class GmcpCoreService : Service() {
 		if (stopping) return
 		stopping = true
 		Log.i(TAG, "Stopping")
-		if (host != null && tell("quit")) main.postDelayed(::finishStop, 12_000) else finishStop()
+		if (host != null && tell("quit")) main.postDelayed(finish, 12_000) else finishStop()
 	}
+
+	private val finish = Runnable { finishStop() }
 
 	private fun finishStop() {
 		if (!stopping) return

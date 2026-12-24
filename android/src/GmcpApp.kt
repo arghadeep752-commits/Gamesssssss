@@ -374,7 +374,19 @@ internal object GmcpApp {
 
 	fun onCoreMessage(message: Message) {
 		val wire = GmcpWire.read(context, message) ?: return
-		if (message.replyTo != null) core = message.replyTo
+		if (message.replyTo != null && message.replyTo != core) {
+			val next = message.replyTo
+			core = next
+			// Without the other process there is no connection. While the app is on the screen it starts again.
+			runCatching {
+				next.binder.linkToDeath({
+					main.post {
+						if (core == next) core = null
+						if (started) GmcpCoreService.start(context)
+					}
+				}, 0)
+			}
+		}
 		when (wire.type) {
 			"hello" -> {
 				online = wire.data.optBoolean("online")
@@ -418,7 +430,10 @@ internal object GmcpApp {
 		CookieManager.getInstance().flush()
 		save {
 			// The user may have opened the app again in the meantime.
-			if (started) return@save
+			if (started) {
+				sendState()
+				return@save
+			}
 			stopGame()
 			stopGameWindows()
 			window?.activity?.finishAndRemoveTask()
