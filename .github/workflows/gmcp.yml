@@ -92,7 +92,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -qm "Test results of run ${{ github.run_number }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gmcp-ci
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gmcp-ci-${{ matrix.mode }}
 
   release:
     needs: [build, test]
