@@ -84,6 +84,7 @@ internal class GmcpPanel(private val gmcp: Gmcp) : GmcpSignIn.Host {
 	private var keyboard = false
 	private var toolUntil = 0L
 	private var offered = false
+	private var sawLogin = false
 	private var worked = false
 	private var chromeEdge = 0
 	private val signIn by lazy { GmcpSignIn(activity, this) }
@@ -200,7 +201,7 @@ internal class GmcpPanel(private val gmcp: Gmcp) : GmcpSignIn.Host {
 		expand.setImageResource(if (next == Size.FULL) R.drawable.gmcp_shrink else R.drawable.gmcp_expand)
 		expand.contentDescription = if (next == Size.FULL) "Show Godot next to Claude" else "Make Claude bigger"
 		applySize()
-		if (next != Size.HIDDEN && web == null && intro == null && !store.useChrome) openPage(store.lastPage)
+		if (next != Size.HIDDEN && web == null && store.introDone && !store.useChrome) openPage(store.lastPage)
 		if (next == Size.HIDDEN) web?.onPause() else web?.onResume()
 		root.post { placeGameWindow() }
 	}
@@ -543,10 +544,14 @@ internal class GmcpPanel(private val gmcp: Gmcp) : GmcpSignIn.Host {
 
 	/** Once per start, after signing in, while Claude has never used the connector. */
 	private fun offerConnect() {
-		if (offered || store.claudeSeen) return
+		if (offered || !sawLogin || store.claudeSeen) return
 		offered = true
 		root.postDelayed({
-			if (store.claudeSeen || activity.isFinishing) return@postDelayed
+			// Still on the login page means that nobody has signed in yet.
+			if (store.claudeSeen || activity.isFinishing || web?.url.orEmpty().contains("/login")) {
+				offered = store.claudeSeen
+				return@postDelayed
+			}
 			AlertDialog.Builder(activity)
 				.setTitle("Connect Godot to Claude?")
 				.setMessage("Claude opens the page for a new connector with everything filled in. Check it and tap Add.")
@@ -657,6 +662,7 @@ internal class GmcpPanel(private val gmcp: Gmcp) : GmcpSignIn.Host {
 
 			override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
 				val uri = Uri.parse(url)
+				if (uri.host == "claude.ai" && uri.path.orEmpty().startsWith("/login")) sawLogin = true
 				// Remember chats, not the sign-in or connector pages.
 				if (uri.host == "claude.ai" && listOf("/chat/", "/new", "/project/").any { uri.path.orEmpty().startsWith(it) }) {
 					store.lastPage = url

@@ -70,12 +70,16 @@ async function main() {
   adb('root'); await sleep(4); adb('wait-for-device');
   sh('wm size 720x1600'); sh('wm density 300');
   sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1');
+  sh('wm user-rotation lock 1 2>/dev/null || wm set-user-rotation lock 1 2>/dev/null || cmd window user-rotation lock 1 2>/dev/null || true');
   sh('logcat -c');
   log(`Installing: ${adb('install', '-g', apk).toString().trim()}`);
   sh(`appops set ${APP} MANAGE_EXTERNAL_STORAGE allow`);
   sh(`am start -W -n ${APP}/org.godotengine.editor.ProjectManager`);
   await sleep(35);
   screen('first-start');
+  const size = sh("dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+'");
+  check('opens side by side in landscape', size === 'cur=1600x720', size);
+  check('nothing covers the first screen', /GodotEditor|ProjectManager/.test(sh('dumpsys window | grep mCurrentFocus')) && !sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml').includes('Connect Godot to Claude'));
   check('app is running', sh(`pidof ${APP} || true`) !== '');
 
   const prefs = sh(`cat /data/data/${APP}/shared_prefs/gmcp.xml`);

@@ -85,7 +85,7 @@ index 4c6c13d..d9fded9 100644
      <application>
          <meta-data android:name="com.google.ar.core" android:value="optional" />
 diff --git a/platform/android/java/editor/src/main/AndroidManifest.xml b/platform/android/java/editor/src/main/AndroidManifest.xml
-index 56915ac..16742d2 100644
+index 56915ac..7169344 100644
 --- a/platform/android/java/editor/src/main/AndroidManifest.xml
 +++ b/platform/android/java/editor/src/main/AndroidManifest.xml
 @@ -5,6 +5,12 @@
@@ -118,7 +118,7 @@ index 56915ac..16742d2 100644
 +            android:icon="@mipmap/gmcp_icon"
              android:launchMode="singleInstancePerTask"
 -            android:screenOrientation="user">
-+            android:screenOrientation="user"
++            android:screenOrientation="userLandscape"
 +            android:windowSoftInputMode="adjustResize">
              <layout
                  android:defaultWidth="@dimen/editor_default_window_width"
