@@ -26,7 +26,7 @@ void fragment() {
 	// Small slow waves.
 	float t = TIME * 0.7;
 	vec2 at = world.xz * 5.0;
-	normal = normalize(normal + 0.018 * vec3(sin(at.x * 1.3 + at.y * 2.1 + t) + sin(at.y * 3.7 - t * 1.4), 0.0,
+	normal = normalize(normal + 0.005 * vec3(sin(at.x * 1.3 + at.y * 2.1 + t) + sin(at.y * 3.7 - t * 1.4), 0.0,
 			cos(at.y * 1.1 - at.x * 1.9 + t * 1.2) + sin(at.x * 3.1 + t * 0.8)));
 	float mirror = 0.05 + 0.95 * pow(1.0 - max(dot(-view, normal), 0.0), 4.0);
 	vec3 result = vec3(0.004, 0.007, 0.009);

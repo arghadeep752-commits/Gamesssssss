@@ -30,15 +30,16 @@ const BETWEEN := {
 	"DoorKitchen": ["kit", "lib"], "DoorLibrary": ["lib"], "DoorRestaurant": ["rest", "kit"],
 	"DoorLounge": ["lib", "lounge"], "DoorEntrance": ["lobby", "out"],
 }
-## What cannot be seen from an area while this door is shut.
+## What cannot be seen from an area while this door is shut. The room that owns
+## the frame around the door has to stay, or there would be a gap.
 const HIDDEN_BEHIND := {
-	"Door101": {"r101": ["cor", "r106"], "cor": ["r101"], "r106": ["r101"]},
-	"Door103": {"r103": ["cor", "lobby"], "cor": ["r103"], "stairs": ["r103"], "r107": ["r103"], "lift": ["r103"]},
-	"Door106": {"r106": ["cor", "r101"], "cor": ["r106"], "stairs": ["r106"], "r101": ["r106"]},
-	"Door107": {"r107": ["cor", "r103"], "cor": ["r107"]},
-	"DoorKitchen": {"kit": ["lib"], "lib": ["kit"]},
-	"DoorRestaurant": {"rest": ["kit"], "kit": ["rest"]},
-	"DoorLounge": {"lib": ["lounge", "lobby"], "lounge": ["lib"]},
+	"Door101": {"r101": ["r106"], "cor": ["r101"], "r106": ["r101"]},
+	"Door103": {"r103": ["lobby"], "cor": ["r103"], "stairs": ["r103"], "r107": ["r103"], "lift": ["r103"]},
+	"Door106": {"r106": ["r101"], "cor": ["r106"], "stairs": ["r106"], "r101": ["r106"]},
+	"Door107": {"r107": ["r103"], "cor": ["r107"]},
+	"DoorKitchen": {"kit": ["lib"]},
+	"DoorRestaurant": {"rest": ["kit"]},
+	"DoorLounge": {"lib": ["lounge", "lobby"]},
 	"DoorEntrance": {"out": ["lobby", "rest", "lounge"]},
 }
 

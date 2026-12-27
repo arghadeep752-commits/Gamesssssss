@@ -14,10 +14,10 @@ vec2 night_photo_uv(vec3 way) {
 	return vec2(fract(NIGHT_MOON_AT - turn / TAU), min(down / NIGHT_COVERS, 0.999));
 }
 
-// The photo is much too bright for the night in the game. The dim parts of the
-// sky sink further than the moon and the stars.
+// The photo is much too bright for the night in the game. Only the moon and the
+// brightest stars keep their light, sky and clouds stay dark.
 vec3 night_photo_light(vec3 seen) {
 	float bright = dot(seen, vec3(0.3, 0.5, 0.2));
 	vec3 blue = mix(vec3(bright), seen, 0.80) * vec3(0.92, 0.98, 1.06);
-	return blue * (0.055 + 0.16 * bright + 5.0 * pow(bright, 5.0));
+	return blue * (0.050 + 0.03 * bright + 8.0 * pow(bright, 20.0));
 }
