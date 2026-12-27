@@ -79,6 +79,26 @@ await mcp({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
 await phone;
 assert.ok(events.includes('hello') && events.includes('claude') && events.at(-1) === 'again', events.join());
 
+// a phone that changes its network: the old stream is dead, but the relay does not know it yet
+const third = 'U'.repeat(43), thirdLink = await linkId(third);
+const listen = async () => {
+  const s = await handle(new Request(`${base}/phone/stream`, { headers: { 'x-taar-secret': third } }), '/phone/stream', bus, opt);
+  const got: string[] = []; let ended = false;
+  (async () => { const dec = new TextDecoder(); for await (const c of s.body!) got.push(...[...dec.decode(c as Uint8Array).matchAll(/"id":"([^"]+)"/g)].map((m) => m[1])); ended = true; })();
+  return { got, ended: () => ended };
+};
+const before = await listen();
+await new Promise((r) => setTimeout(r, 30));
+const pending = mcp({ jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'get_status' } }, {}, thirdLink).then((x) => x.json());
+await new Promise((r) => setTimeout(r, 50));
+assert.equal(before.got.length, 1);
+const after = await listen();
+await new Promise((r) => setTimeout(r, 50));
+assert.deepEqual(after.got, before.got, 'a lost command goes out again on the new stream');
+assert.ok(before.ended(), 'the old stream ends');
+await phonePost('result', { id: after.got[0], result: { ok: true, content: [{ type: 'text', text: 'late' }] } }, third);
+assert.equal((await pending).result.content[0].text, 'late');
+
 // another phone never sees or answers the commands of this one
 const other = 'T'.repeat(43);
 assert.notEqual(await linkId(other), link);

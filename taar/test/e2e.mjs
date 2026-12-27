@@ -120,7 +120,10 @@ async function main() {
   await tool('get_status', {}, true, 'No phone is on the cable');
   await tool('take_screenshot', {}, false, 'No phone is on the cable');
 
-  start('--es adb 127.0.0.1:5555');
+  // Old emulators have no port of their own for debugging, only the one on the host.
+  const debugPort = /[:.]5555\s/.test(sh('ss -ltn 2>/dev/null; netstat -ltn 2>/dev/null; true')) ? '127.0.0.1:5555' : '10.0.2.2:5555';
+  log(`Debugging at ${debugPort}`);
+  start(`--es adb ${debugPort}`);
   await sleep(5);
   if (ui().match(/Allow USB debugging|USB debugging\?/)) {
     screen('allow-question');
@@ -168,7 +171,7 @@ async function main() {
 
   // The key is remembered: a new start of the app must not ask again.
   sh(`am force-stop ${APP}`); await sleep(1);
-  start(); await sleep(3); start('--es adb 127.0.0.1:5555'); await sleep(6);
+  start(); await sleep(3); start(`--es adb ${debugPort}`); await sleep(6);
   await tool('get_status', {}, true, 'Connected to');
   if (process.env.MUST_ASK === '1') check('it did not ask a second time', !ui().match(/Allow USB debugging/));
 

@@ -39,6 +39,15 @@ class Store(private val context: Context) {
         get() = prefs.getBoolean("ask_first", true)
         set(value) = prefs.edit().putBoolean("ask_first", value).apply()
 
+    /** True when the command [id] was never received before. Written down at once, so that nothing runs twice. */
+    @Synchronized
+    fun firstTime(id: String): Boolean {
+        val known = prefs.getString("commands", "").orEmpty().split(' ')
+        if (id in known) return false
+        prefs.edit().putString("commands", (known.takeLast(39) + id).joinToString(" ").trim()).commit()
+        return true
+    }
+
     val keyFile: File get() = File(context.filesDir, "adbkey")
 
     /** Downloads and backups. Outside of the private folder, because system images are large. */

@@ -23,7 +23,7 @@ class Hub private constructor(private val context: Context) : Relay.Listener {
     val asker = Asker(store, ::changed)
     val cable = Cable(context, store, ::cableChanged)
     private val tools = Tools(this)
-    private val relay = Relay(store.secret, this)
+    private val relay = Relay(store.secret, store::firstTime, this)
     private val workers = Executors.newCachedThreadPool()
     private val wake = (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "taar:cable").apply { setReferenceCounted(false) }
@@ -84,7 +84,7 @@ class Hub private constructor(private val context: Context) : Relay.Listener {
                 tools.run(tool, args)
             } catch (e: Throwable) {
                 Log.e("Taar", "$tool failed", e)
-                JSONObject().put("ok", false).put("content", org.json.JSONArray().put(JSONObject().put("type", "text").put("text", "Taar had a problem: $e")))
+                Tools.failed("Taar had a problem: $e")
             }
             if (!stopped) relay.sendResult(id, result)
             if (!quiet) finish(id, result.optBoolean("ok"))

@@ -45,8 +45,8 @@ async function ready(): Promise<void> {
 }
 
 const bus: Bus = {
-  async hello(link) {
-    const [row] = await sql`select taar.hello(${link}) as ok`;
+  async hello(link, stream) {
+    const [row] = await sql`select taar.hello(${link}, ${stream}) as ok`;
     return row.ok === true;
   },
   async touch(link) {
@@ -63,12 +63,19 @@ const bus: Bus = {
   async push(link, call) {
     await sql`insert into taar.calls (id, link, request) values (${call.id}, ${link}, ${sql.json(call as never)})`;
   },
-  async take(link): Promise<Call[]> {
-    const rows = await sql`
-      update taar.calls set taken_at = now()
-      where link = ${link} and taken_at is null and created_at > now() - interval '70 seconds'
-      returning request, created_at`;
-    return rows.sort((a, b) => +a.created_at - +b.created_at).map((r) => r.request as Call);
+  async take(link, stream): Promise<Call[] | null> {
+    // The lock makes a new connection of the phone wait until this one has taken its commands.
+    const [row] = await sql`
+      with mine as (
+        select link from taar.phones where link = ${link} and stream = ${stream} for share
+      ), taken as (
+        update taar.calls c set taken_at = now() from mine
+        where c.link = mine.link and c.taken_at is null and c.created_at > now() - interval '70 seconds'
+        returning c.request, c.created_at
+      )
+      select exists (select 1 from mine) as mine,
+        (select coalesce(jsonb_agg(request order by created_at), '[]'::jsonb) from taken) as calls`;
+    return row.mine ? (row.calls as Call[]) : null;
   },
   async answer(link, id, result) {
     if (!/^[0-9a-f-]{36}$/.test(id)) return;

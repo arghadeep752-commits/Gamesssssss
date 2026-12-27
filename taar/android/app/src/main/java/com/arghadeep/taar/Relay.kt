@@ -6,10 +6,14 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
-/** Keeps a connection to the relay open and passes Claude's commands to the app. */
-class Relay(@Volatile var secret: String, private val listener: Listener) {
+/**
+ * Keeps a connection to the relay open and passes Claude's commands to the app. The relay may send a
+ * command again after the connection was lost. [firstTime] tells whether it is new, also after a restart.
+ */
+class Relay(@Volatile var secret: String, private val firstTime: (String) -> Boolean, private val listener: Listener) {
     interface Listener {
         fun onOnline(online: Boolean)
         fun onClaudeSeen()
@@ -17,6 +21,8 @@ class Relay(@Volatile var secret: String, private val listener: Listener) {
     }
 
     private val sender = Executors.newFixedThreadPool(2)
+    /** Commands that are being carried out or answered right now. */
+    private val active: MutableSet<String> = ConcurrentHashMap.newKeySet()
     @Volatile private var running = false
     @Volatile private var connection: HttpURLConnection? = null
     @Volatile private var thread: Thread? = null
@@ -124,32 +130,39 @@ class Relay(@Volatile var secret: String, private val listener: Listener) {
             "claude" -> listener.onClaudeSeen()
             "command" -> {
                 val json = JSONObject(data)
-                listener.onCommand(json.getString("id"), json.getString("tool"), json.optJSONObject("args") ?: JSONObject())
+                val id = json.getString("id")
+                if (!active.add(id)) return
+                if (firstTime(id)) listener.onCommand(id, json.getString("tool"), json.optJSONObject("args") ?: JSONObject())
+                else sendResult(id, Tools.failed("Taar was interrupted while it did this, so the result is not known. Check with get_status before you repeat it."))
             }
         }
     }
 
     fun sendResult(id: String, result: JSONObject) {
         sender.execute {
-            val bytes = JSONObject().put("id", id).put("result", result).toString().toByteArray()
-            for (attempt in 1..3) {
+            try { send(id, result) } finally { active.remove(id) }
+        }
+    }
+
+    private fun send(id: String, result: JSONObject) {
+        val bytes = JSONObject().put("id", id).put("result", result).toString().toByteArray()
+        for (attempt in 1..3) {
+            try {
+                val http = open("/phone/result")
                 try {
-                    val http = open("/phone/result")
-                    try {
-                        http.requestMethod = "POST"
-                        http.doOutput = true
-                        http.setRequestProperty("Content-Type", "application/json")
-                        http.setFixedLengthStreamingMode(bytes.size)
-                        http.outputStream.use { it.write(bytes) }
-                        if (http.responseCode < 500) return@execute
-                    } finally {
-                        http.disconnect()
-                    }
-                } catch (e: IOException) {
-                    Log.w(TAG, "Sending an answer failed: $e")
+                    http.requestMethod = "POST"
+                    http.doOutput = true
+                    http.setRequestProperty("Content-Type", "application/json")
+                    http.setFixedLengthStreamingMode(bytes.size)
+                    http.outputStream.use { it.write(bytes) }
+                    if (http.responseCode < 500) return
+                } finally {
+                    http.disconnect()
                 }
-                SystemClock.sleep(attempt * 700L)
+            } catch (e: IOException) {
+                Log.w(TAG, "Sending an answer failed: $e")
             }
+            SystemClock.sleep(attempt * 700L)
         }
     }
 

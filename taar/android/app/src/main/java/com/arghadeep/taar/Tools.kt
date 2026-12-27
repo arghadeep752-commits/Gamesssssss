@@ -493,6 +493,9 @@ class Tools(private val hub: Hub) {
             "up" to 19, "down" to 20, "left" to 21, "right" to 22, "volume_up" to 24, "volume_down" to 25, "play_pause" to 85, "camera" to 27, "space" to 62, "escape" to 111,
         )
 
+        fun failed(why: String): JSONObject =
+            JSONObject().put("ok", false).put("content", JSONArray().put(JSONObject().put("type", "text").put("text", why)))
+
         /** A short sentence for the list of what Claude did. */
         fun describe(tool: String, a: JSONObject): String = when (tool) {
             "get_status" -> "Checked the phone"

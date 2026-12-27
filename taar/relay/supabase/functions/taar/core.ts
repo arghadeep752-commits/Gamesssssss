@@ -20,13 +20,14 @@ export interface Phone {
   state: PhoneState;
 }
 export interface Bus {
-  /** Registers the phone. False when the relay is full. */
-  hello(link: string): Promise<boolean>;
+  /** Registers the phone and its newest stream. Calls without an answer go out again. False when the relay is full. */
+  hello(link: string, stream: string): Promise<boolean>;
   touch(link: string): Promise<void>;
   phone(link: string): Promise<Phone | null>;
   setState(link: string, state: PhoneState): Promise<void>;
   push(link: string, call: Call): Promise<void>;
-  take(link: string): Promise<Call[]>;
+  /** The waiting calls, or null when the phone has a newer stream. */
+  take(link: string, stream: string): Promise<Call[] | null>;
   answer(link: string, id: string, result: unknown): Promise<void>;
   result(link: string, id: string): Promise<unknown | undefined>;
   drop(link: string, id: string): Promise<void>;
@@ -89,10 +90,13 @@ async function handlePhone(req: Request, path: string, bus: Bus, opt: Options): 
   const link = await linkId(secret);
 
   if (path === '/phone/stream' && req.method === 'GET') {
-    if (!(await bus.hello(link))) return json({ error: 'relay_full' }, 503);
+    const id = crypto.randomUUID();
+    if (!(await bus.hello(link, id))) return json({ error: 'relay_full' }, 503);
+    // Wakes an older stream of this phone, so that it ends.
+    await bus.signal(`c:${link}`);
     // A phone with nothing to do sleeps longer when it hears less often from the relay.
     const beatMs = new URL(req.url).searchParams.get('idle') === '1' ? 50_000 : 12_000;
-    return phoneStream(req, link, bus, opt, beatMs);
+    return phoneStream(req, link, id, bus, opt, beatMs);
   }
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
   let body: Record<string, unknown>;
@@ -115,7 +119,7 @@ async function handlePhone(req: Request, path: string, bus: Bus, opt: Options): 
   return json({ error: 'not_found' }, 404);
 }
 
-function phoneStream(req: Request, link: string, bus: Bus, opt: Options, beatMs: number): Response {
+function phoneStream(req: Request, link: string, id: string, bus: Bus, opt: Options, beatMs: number): Response {
   const enc = new TextEncoder();
   let open = true;
   let wake: (() => void) | null = null;
@@ -142,7 +146,13 @@ function phoneStream(req: Request, link: string, bus: Bus, opt: Options, beatMs:
             cmd.cancel();
             seen.cancel();
           };
-          for (const call of await bus.take(link)) send('command', call);
+          const calls = await bus.take(link, id);
+          if (!calls) {
+            wake();
+            open = false;
+            break;
+          }
+          for (const call of calls) send('command', call);
           await Promise.race([cmd.done, seen.done]);
           cmd.cancel();
           seen.cancel();
