@@ -16,8 +16,8 @@ vec2 night_photo_uv(vec3 way) {
 
 // The photo is much too bright for the night in the game. The dim parts of the
 // sky sink further than the moon and the stars.
-vec3 night_photo_light(vec3 photo) {
-	float bright = dot(photo, vec3(0.3, 0.5, 0.2));
-	vec3 blue = mix(vec3(bright), photo, 0.80) * vec3(0.92, 0.98, 1.06);
+vec3 night_photo_light(vec3 seen) {
+	float bright = dot(seen, vec3(0.3, 0.5, 0.2));
+	vec3 blue = mix(vec3(bright), seen, 0.80) * vec3(0.92, 0.98, 1.06);
 	return blue * (0.055 + 0.16 * bright + 5.0 * pow(bright, 5.0));
 }
