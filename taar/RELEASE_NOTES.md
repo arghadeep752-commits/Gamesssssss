@@ -2,7 +2,7 @@ Taar lets Claude use another Android phone through a USB cable.
 
 **Set it up**
 
-1. Download `Taar-1.0.0.apk` below on the phone that will hold the cable, and install it.
+1. Download [`Taar-1.0.0.apk`](download/Taar-1.0.0.apk) on the phone that will hold the cable, and install it.
 2. Open Taar and tap **Add to Claude**, then **Add** on the page that opens. You do this once.
 3. On the other phone, switch on USB debugging: Settings, About phone, tap "Build number" seven times, go back, Developer options, USB debugging.
 4. Plug an OTG adapter into the phone with Taar and connect the other phone with a cable that carries data. Tap **OK**, then **Allow** on the other phone.

@@ -10,6 +10,8 @@ copy files, run commands, and install a new Android version if one exists for th
 Claude  --MCP over https-->  relay  --events-->  Taar on phone A  --USB cable-->  phone B
 ```
 
+Download: [`Taar-1.0.0.apk`](download/Taar-1.0.0.apk)
+
 | Folder | What it is |
 | - | - |
 | `android/` | The app in Kotlin. `engine/` speaks ADB and fastboot, `Cable.kt` finds the phone, `Tools.kt` carries out what Claude asks for |
