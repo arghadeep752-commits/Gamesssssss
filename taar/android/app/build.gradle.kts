@@ -29,6 +29,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // CI tests the shrunken code, because that is what people install.
+            isMinifyEnabled = providers.environmentVariable("TAAR_SHRINK_TEST").orNull == "1"
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

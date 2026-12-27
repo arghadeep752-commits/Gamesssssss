@@ -36,7 +36,14 @@ jobs:
         working-directory: taar/android
         env:
           TAAR_RELAY: http://10.0.2.2:8787/functions/v1/taar
+          TAAR_SHRINK_TEST: "1"
         run: gradle -q assembleDebug && mkdir -p ../out && cp app/build/outputs/apk/debug/app-debug.apk ../out/taar-test.apk
+      - name: Build the release, signed with a throwaway key
+        working-directory: taar/android
+        run: |
+          export TAAR_KEYSTORE="$RUNNER_TEMP/throwaway.jks" TAAR_KEYSTORE_PASSWORD=throwaway
+          keytool -genkeypair -keystore "$TAAR_KEYSTORE" -alias taar -keyalg RSA -storepass throwaway -keypass throwaway -dname CN=test -validity 100
+          gradle -q assembleRelease && cp app/build/outputs/apk/release/app-release.apk ../out/taar-release-test.apk
       - name: Build a very small app to install
         working-directory: taar/out
         run: |
@@ -55,7 +62,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [28, 35]
+        include:
+          - { api: 28, target: google_apis }
+          - { api: 35, target: google_apis, release: out/taar-release-test.apk }
+          # Like a phone from a shop: it asks "Allow USB debugging?".
+          - { api: 34, target: playstore, ask: "1" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,15 +80,18 @@ jobs:
           sudo apt-get install -y -q android-sdk-libsparse-utils >/dev/null
       - name: Use Taar like Claude does
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MUST_ASK: ${{ matrix.ask }}
+          LIVE_RELAY: https://sfiwtrkmyzewdthdztbv.supabase.co/functions/v1/taar
         with:
           api-level: ${{ matrix.api }}
-          target: google_apis
+          target: ${{ matrix.target }}
           arch: x86_64
           cores: 4
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 1080x2280
           disable-animations: true
-          script: node --experimental-strip-types --no-warnings taar/test/e2e.mjs out/taar-test.apk out/small.apk results
+          script: node --experimental-strip-types --no-warnings taar/test/e2e.mjs out/taar-test.apk out/small.apk results ${{ matrix.release }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "results-${{ matrix.api }}", path: results, retention-days: 5 }

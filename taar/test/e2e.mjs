@@ -1,7 +1,8 @@
 // Runs the real app on an Android emulator and uses it like Claude does. The emulator plays both
 // phones: the app connects to the debugging service of the same Android. A small server here plays
 // the relay, a download page and a bootloader.
-// node --experimental-strip-types test/e2e.mjs <app.apk> <small test.apk> <results folder>
+// node --experimental-strip-types test/e2e.mjs <app.apk> <small test.apk> <results folder> [release.apk]
+// MUST_ASK=1 when this Android has to ask "Allow USB debugging?".
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ import { Readable } from 'node:stream';
 import { handle } from '../relay/supabase/functions/taar/core.ts';
 import { memoryBus } from './memory_bus.ts';
 
-const [apk, testApk, out] = process.argv.slice(2);
+const [apk, testApk, out, releaseApk] = process.argv.slice(2);
 const APP = 'com.arghadeep.taar';
 mkdirSync(out, { recursive: true });
 const lines = [];
@@ -103,9 +104,8 @@ const start = (extra = '') => sh(`am start -n ${APP}/.MainActivity ${extra}`);
 
 async function main() {
   adb('wait-for-device');
-  adb('root'); await sleep(3); adb('wait-for-device');
   log(`Android ${sh('getprop ro.build.version.release')}, adbd asks: ro.adb.secure=${sh('getprop ro.adb.secure')}`);
-  sh('settings put global hide_error_dialogs 1; settings put system accelerometer_rotation 0; logcat -c');
+  sh('settings put global hide_error_dialogs 1; settings put global verifier_verify_adb_installs 0; settings put system accelerometer_rotation 0; wm density 420; logcat -c');
   log(sh('ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null || true'));
   log(adb('install', '-g', apk).toString().trim());
   start(); await sleep(8);
@@ -113,7 +113,7 @@ async function main() {
   check('explains what to do', ui().includes('Connect the other phone'));
   check('the service is running', sh(`dumpsys activity services ${APP}`).includes('isForeground=true'));
 
-  const secret = sh(`cat /data/data/${APP}/shared_prefs/taar.xml`).match(/name="secret">([^<]+)</)?.[1];
+  const secret = sh(`run-as ${APP} cat shared_prefs/taar.xml`).match(/name="secret">([^<]+)</)?.[1];
   check('has a secret', /^[\w-]{43}$/.test(secret ?? ''));
   url = `http://127.0.0.1:8787/functions/v1/taar/c/${createHash('sha256').update('taar-connector:' + secret).digest('base64url')}/mcp`;
   check('tools/list', (await rpc('tools/list')).result?.tools?.length === 26);
@@ -127,7 +127,7 @@ async function main() {
     await tool('get_status', {}, true, 'Allow USB debugging');
     await tapText('Always allow from this computer');
     check('Allow was tapped', await tapText('Allow|OK'));
-  } else log('This emulator does not ask for debugging.');
+  } else check('this Android does not ask for debugging', process.env.MUST_ASK !== '1');
   let status = '';
   for (let i = 0; i < 15 && !status.includes('Connected to'); i++) { await sleep(1); status = (await rpc('tools/call', { name: 'get_status', arguments: {} })).result.content[0].text; }
   check('connected', status.includes('Connected to') && status.includes('Code name') && status.includes('Battery:'), status);
@@ -170,6 +170,7 @@ async function main() {
   sh(`am force-stop ${APP}`); await sleep(1);
   start(); await sleep(3); start('--es adb 127.0.0.1:5555'); await sleep(6);
   await tool('get_status', {}, true, 'Connected to');
+  if (process.env.MUST_ASK === '1') check('it did not ask a second time', !ui().match(/Allow USB debugging/));
 
   // Flashing, with the question on the screen.
   start('--es fastboot 10.0.2.2:8788'); await sleep(3);
@@ -202,6 +203,27 @@ async function main() {
   sh('cmd uimode night yes'); await sleep(3); screen('dark'); sh('cmd uimode night no');
   const crash = sh(`logcat -d -b crash | grep -A12 ${APP} || true`);
   check('no crash', !crash, crash);
+  if (releaseApk) await release();
+}
+
+// The build that people install, with the real relay on the internet.
+async function release() {
+  sh(`am force-stop ${APP}`);
+  adb('uninstall', APP);
+  adb('root'); await sleep(3); adb('wait-for-device');
+  sh('logcat -c');
+  log(adb('install', '-g', releaseApk).toString().trim());
+  start(); await sleep(8);
+  const secret = sh(`cat /data/data/${APP}/shared_prefs/taar.xml`).match(/name="secret">([^<]+)</)?.[1];
+  url = `${process.env.LIVE_RELAY}/c/${createHash('sha256').update('taar-connector:' + secret).digest('base64url')}/mcp`;
+  check('live relay: tools/list', (await rpc('tools/list')).result?.tools?.length === 26);
+  await tool('get_status', {}, true, 'No phone is on the cable');
+  await tool('download_file', { url: 'https://raw.githubusercontent.com/git/git/v2.43.0/COPYING', sha256: '5b2198d1645f767585e8a88ac0499b04472164c0d2da22e75ecf97ef443ab32e' }, true, 'as expected');
+  await tool('list_saved_files', {}, true, 'COPYING');
+  screen('release');
+  check('the release shows that Claude is there', ui().includes('Ready for Claude'));
+  const crash = sh(`logcat -d -b crash | grep -A12 ${APP} || true`);
+  check('the release does not crash', !crash, crash);
 }
 main().catch((e) => { failed++; log(`BROKEN ${e.stack}`); screen('broken'); }).finally(() => {
   try { writeFileSync(`${out}/logcat.txt`, sh(`logcat -d | grep -i -E 'taar|AndroidRuntime' | tail -300 || true`)); } catch { /* emulator gone */ }
