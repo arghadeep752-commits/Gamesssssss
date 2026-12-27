@@ -16,7 +16,12 @@ def nodes():
 def find(label, wait=12, exact=True):
     end = time.time() + wait
     while True:
-        for d, b in nodes():
+        ns = nodes()
+        if any("isn't responding" in d for d, _ in ns):  # the emulator's own launcher being slow
+            for d, b in ns:
+                if d == 'Wait': sh(f'input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}'); time.sleep(2)
+            ns = nodes()
+        for d, b in ns:
             f = d.split('\n')[0].strip()
             if f == label or (not exact and label.lower() in d.lower()): return b
         if time.time() > end: return None
@@ -42,13 +47,17 @@ def send(name, mime):
     print(sh(f'am start -a android.intent.action.VIEW -d content://media/external/images/media/{m[1]} -t {mime} --grant-read-uri-permission -n app.ujaas/.MainActivity'))
 
 w, h = 1080, 2400
-sh('am start -n app.ujaas/.MainActivity'); time.sleep(7); shot('library-empty')
-send('p1027.jpg', 'image/jpeg'); ok = find('Adjust', 60); time.sleep(4); shot('editor')
+sh('settings put global hide_error_dialogs 1'); sh('settings put secure show_first_crash_dialog 0')
+time.sleep(20); sh('am start -n app.ujaas/.MainActivity'); time.sleep(9); shot('library-empty')
+send('p1027.jpg', 'image/jpeg'); ok = find('Adjust', 40)
+if not ok:  # hand the file over directly instead
+    print('no editor yet:', [d for d, _ in nodes()][:12]); d = '/sdcard/Android/data/app.ujaas/files'; sh(f'mkdir -p {d}'); adb('push', 'kit/photos/p1027.jpg', d + '/p1027.jpg'); print(sh(f'am start -a android.intent.action.VIEW -d file://{d}/p1027.jpg -t image/jpeg -n app.ujaas/.MainActivity')); ok = find('Adjust', 60)
+time.sleep(4); shot('editor')
 if not ok: print('the editor did not open:', [d for d, _ in nodes()][:20]); sys.exit(1)
 if '--quick' not in sys.argv:
     slide('Exposure', 120); slide('Shadows', 200); shot('light'); tap('Auto'); shot('auto')
     for t in ('Colour', 'Curve', 'Mixer', 'Point colour'): tap(t); shot(t.lower().replace(' ', '-'))
-    drag(900, h - 760, 300, h - 760)
+    b = find('Mixer', 8); b and drag(900, (b[1] + b[3]) // 2, 250, (b[1] + b[3]) // 2)
     for t in ('Grade', 'Effects', 'Detail', 'Lens blur'): tap(t); shot(t.lower().replace(' ', '-'))
     tap('Blur the background', exact=False); gone('Measuring depth', 150); time.sleep(3); shot('lens-blur-on')
     tap('Crop'); time.sleep(2); shot('crop'); slide('Straighten', 60); shot('crop-turned')
