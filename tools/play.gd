@@ -156,7 +156,7 @@ func places() -> void:
 		await seconds(3.2)
 		check("hide %s out" % place.name, player.hiding_place == null and player.is_physics_processing(), player.global_position.snapped(Vector3.ONE * 0.01))
 
-func fetch(kind: String) -> void:
+func fetch(kind: String, show := false) -> void:
 	var item: Node3D = null
 	for node in hotel.find_children("*", "RigidBody3D", true, false):
 		if "kind" in node and node.kind == kind and not node.carried:
@@ -181,6 +181,9 @@ func fetch(kind: String) -> void:
 		await at(Vector3(feet.x, level + 0.05, feet.z), mid)
 		if controls.hand_shown and controls.aimed_title == item.title:
 			controls.hand_pressed.emit()
+			if show:
+				await seconds(0.35)
+				await call("picture", kind + "_take")
 			await seconds(1.3)
 			check("take " + kind, hand.item == item, item.global_position.snapped(Vector3.ONE * 0.01))
 			return

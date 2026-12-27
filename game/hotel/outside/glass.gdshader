@@ -42,7 +42,7 @@ void fragment() {
 		vec2 cell = vec2(8.0, 6.0);
 		vec2 corner = floor(UV * cell * 0.99999);
 		vec2 inside = clamp(fract(UV * cell) + clamp(shift, vec2(-0.6), vec2(0.6)) * 0.07, vec2(0.012), vec2(0.988));
-		result = textureLod(rooms, (corner + inside) / cell, 0.0).rgb;
+		result = textureLod(rooms, (corner + inside) / cell, 0.0).rgb * 1.7;
 	}
 #endif
 	vec3 bounced = reflect(view, normal);
