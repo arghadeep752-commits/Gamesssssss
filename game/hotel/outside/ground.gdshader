@@ -27,7 +27,7 @@ void fragment() {
 	vec3 large = texture(grass, vec2(UV.y, -UV.x) / 9.7).rgb;
 	lawn = mix(lawn, lawn * large * 3.4, 0.55) * vec3(0.52, 0.60, 0.50);
 	vec3 stones = texture(gravel, UV / 1.7).rgb;
-	stones = mix(stones, stones * texture(gravel, UV.yx / 7.3).rgb * 2.4, 0.4) * vec3(0.66, 0.65, 0.64);
+	stones = mix(stones, stones * texture(gravel, UV.yx / 7.3).rgb * 2.4, 0.4) * vec3(0.54, 0.555, 0.58);
 #ifdef FAR
 	vec3 color = mix(lawn * 0.75, stones * 0.8, road);
 	// The wood keeps most of the moonlight away.

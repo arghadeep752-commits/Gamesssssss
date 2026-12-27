@@ -19,5 +19,7 @@ vec2 night_photo_uv(vec3 way) {
 vec3 night_photo_light(vec3 seen) {
 	float bright = dot(seen, vec3(0.3, 0.5, 0.2));
 	vec3 blue = mix(vec3(bright), seen, 0.80) * vec3(0.92, 0.98, 1.06);
+	// The hills are only a black shape.
+	blue *= smoothstep(0.004, 0.045, bright);
 	return blue * (0.050 + 0.03 * bright + 8.0 * pow(bright, 20.0));
 }
