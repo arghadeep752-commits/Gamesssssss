@@ -68,3 +68,11 @@ API int uj_merge_hdr(const uint8_t** im, int n, int w, int h, const float* ev, c
 static vector<uint8_t> gPano;
 API int uj_panorama(const uint8_t** im, int n, const int* w, const int* h, int* W, int* H) { return panorama(vector<const uint8_t*>(im, im + n), vector<int>(w, w + n), vector<int>(h, h + n), gPano, *W, *H) ? (int)gPano.size() : -1; }
 API void uj_panorama_take(uint8_t* o) { std::memcpy(o, gPano.data(), gPano.size()); vector<uint8_t>().swap(gPano); }
+// Full-size 16-bit TIFF, written strip by strip so large photos stay light on memory.
+API int uj_export_tiff(Engine* e, const char* path, int W, int H, float sharp) {
+  FILE* f = fopen(path, "wb"); if (!f) return -1; uint32_t row = (uint32_t)W * 6, data = 8 + 2 + 12 * 12 + 4 + 6 + 16; vector<uint8_t> h(data, 0); auto p16 = [&](size_t o, int v) { h[o] = v & 255; h[o + 1] = v >> 8; }; auto p32 = [&](size_t o, uint32_t v) { for (int i = 0; i < 4; i++) h[o + i] = v >> (8 * i); };
+  h[0] = h[1] = 'I'; p16(2, 42); p32(4, 8); p16(8, 12); size_t o = 10; uint32_t ex = 8 + 2 + 12 * 12 + 4; auto tag = [&](int t, int ty, uint32_t n, uint32_t v) { p16(o, t); p16(o + 2, ty); p32(o + 4, n); if (ty == 3 && n == 1) p16(o + 8, v); else p32(o + 8, v); o += 12; };
+  tag(256, 4, 1, W); tag(257, 4, 1, H); tag(258, 3, 3, ex); tag(259, 3, 1, 1); tag(262, 3, 1, 2); tag(273, 4, 1, data); tag(277, 3, 1, 3); tag(278, 4, 1, H); tag(279, 4, 1, row * H); tag(282, 5, 1, ex + 6); tag(283, 5, 1, ex + 14); tag(296, 3, 1, 2); p16(ex, 16); p16(ex + 2, 16); p16(ex + 4, 16); p32(ex + 6, 300); p32(ex + 10, 1); p32(ex + 14, 300); p32(ex + 18, 1); fwrite(h.data(), 1, h.size(), f);
+  const int S = 384; vector<uint8_t> buf((size_t)row * S); int rc = 0; for (int y = 0; y < H && !rc; y += S) { int n = std::min(S, H - y); rc = uj_render(e, W, n, 0, y / (float)H, 1, (y + n) / (float)H, 0, -1, 16, 0, sharp, buf.data(), row, nullptr); if (!rc && fwrite(buf.data(), row, n, f) != (size_t)n) rc = -2; } fclose(f); return rc;
+}
+API int uj_version() { return 1; }

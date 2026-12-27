@@ -192,7 +192,7 @@ void bakeCube(const ColorCtx& c, Cube& out, int n) {
         float t[3] = {L, a * lo, b * lo}; labToLin(t, c.outSpace, o);
       }
       float* d = &out.d[((size_t)z * n * n + y * n + x) * 3];
-      for (int i = 0; i < 3; i++) { float v = clampf(o[i], 0, 1); d[i] = v <= 0.0031308f ? 12.92f * v : 1.055f * std::pow(v, 1 / 2.4f) - 0.055f; }
+      for (int i = 0; i < 3; i++) { float v = clampf(o[i], 0, 1); d[i] = c.outSpace == 2 ? std::pow(v, 256.f / 563.f) : v <= 0.0031308f ? 12.92f * v : 1.055f * std::pow(v, 1 / 2.4f) - 0.055f; }
     }
   }, 1);
 }

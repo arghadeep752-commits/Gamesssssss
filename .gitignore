@@ -1,9 +1,9 @@
 .dart_tool/
-build/
-android/
+/build/
+/android/
 .idea/
 *.iml
 .flutter-plugins*
-kit/
-logs/
-shots/
+/kit/
+/logs/
+/shots/
