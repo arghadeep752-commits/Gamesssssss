@@ -12,7 +12,7 @@ s = s.replace('defaultConfig {', 'defaultConfig {\n        externalNativeBuild {
 s = s.replace('buildTypes {', '''buildFeatures { buildConfig = true }
     androidResources { noCompress += "onnx" }
     externalNativeBuild { cmake { path = file("../../native/CMakeLists.txt") } }
-    val keys = java.util.Properties().apply { val f = rootProject.file("key.properties"); if (f.exists()) f.inputStream().use { load(it) } }
+    val keys = Properties().apply { val f = rootProject.file("key.properties"); if (f.exists()) f.inputStream().use { load(it) } }
     signingConfigs { if (keys.containsKey("storeFile")) create("release") { storeFile = file(keys.getProperty("storeFile")); storePassword = keys.getProperty("storePassword"); keyAlias = keys.getProperty("keyAlias"); keyPassword = keys.getProperty("keyPassword") } }
     buildTypes {''', 1)
 s = re.sub(r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)', 'signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")', s)
@@ -24,7 +24,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
 }
 '''
-open(p, 'w').write(s); open(f'{A}/proguard-rules.pro', 'w').write('-keep class ai.onnxruntime.** { *; }\n-keep class app.ujaas.Engine { *; }\n-dontwarn com.google.**\n')
+open(p, 'w').write('import java.util.Properties\n\n' + s); open(f'{A}/proguard-rules.pro', 'w').write('-keep class ai.onnxruntime.** { *; }\n-keep class app.ujaas.Engine { *; }\n-dontwarn com.google.**\n')
 os.makedirs(f'{A}/src/main/assets/models', exist_ok=True)
 for f in glob.glob('kit/*.onnx'): shutil.copy(f, f'{A}/src/main/assets/models/')
 print(open(p).read())
