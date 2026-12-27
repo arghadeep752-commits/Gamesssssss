@@ -14,7 +14,7 @@ detect_3d/compress_to=0
 '''
 def glb(solid,script,tangents=False):
     return f'''nodes/use_name_suffixes={str(solid).lower()}
-nodes/use_node_type_suffixes=false
+nodes/use_node_type_suffixes={str(solid).lower()}
 meshes/ensure_tangents={str(tangents).lower()}
 meshes/generate_lods=false
 meshes/create_shadow_meshes=false

@@ -32,7 +32,7 @@ func _physics_process(_delta: float) -> bool:
 	var source := NavigationMeshSourceGeometryData3D.new()
 	var count := 0
 	for body in hotel.find_children("*", "StaticBody3D", true, false):
-		if body is AnimatableBody3D or body.collision_layer & 1 == 0:
+		if body is AnimatableBody3D or (body.collision_layer & 1) == 0:
 			continue
 		for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
 			var faces := PackedVector3Array()
