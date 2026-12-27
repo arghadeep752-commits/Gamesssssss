@@ -39,11 +39,12 @@ def gone(label, wait):  # waits for a job line to disappear
 def send(name, mime):
     sh('content call --uri content://media --method scan_volume --arg external_primary'); time.sleep(2); q = sh('content query --uri content://media/external/images/media --projection _id:_display_name'); m = re.search(r'_id=(\d+), _display_name=' + re.escape(name), q)
     if not m: bad.append('mediastore ' + name); print(q[:800]); return
-    print(sh(f'am start -a android.intent.action.SEND -t {mime} --eu android.intent.extra.STREAM content://media/external/images/media/{m[1]} --grant-read-uri-permission -n app.ujaas/.MainActivity'))
+    print(sh(f'am start -a android.intent.action.VIEW -d content://media/external/images/media/{m[1]} -t {mime} --grant-read-uri-permission -n app.ujaas/.MainActivity'))
 
 w, h = 1080, 2400
 sh('am start -n app.ujaas/.MainActivity'); time.sleep(7); shot('library-empty')
-send('p1027.jpg', 'image/jpeg'); find('Adjust', 60) or bad.append('editor'); time.sleep(4); shot('editor')
+send('p1027.jpg', 'image/jpeg'); ok = find('Adjust', 60); time.sleep(4); shot('editor')
+if not ok: print('the editor did not open:', [d for d, _ in nodes()][:20]); sys.exit(1)
 if '--quick' not in sys.argv:
     slide('Exposure', 120); slide('Shadows', 200); shot('light'); tap('Auto'); shot('auto')
     for t in ('Colour', 'Curve', 'Mixer', 'Point colour'): tap(t); shot(t.lower().replace(' ', '-'))

@@ -24,7 +24,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
 }
 '''
-open(p, 'w').write('import java.util.Properties\n\n' + s); open(f'{A}/proguard-rules.pro', 'w').write('-keep class ai.onnxruntime.** { *; }\n-keep class app.ujaas.Engine { *; }\n-dontwarn com.google.**\n')
+open(p, 'w').write('import java.util.Properties\n\n' + s); open(f'{A}/proguard-rules.pro', 'w').write('-keep class ai.onnxruntime.** { *; }\n-keep class app.ujaas.Engine { *; }\n-keep class com.google.mlkit.** { *; }\n-keep class com.google.android.gms.internal.mlkit_** { *; }\n-keep class * implements com.google.firebase.components.ComponentRegistrar { *; }\n-dontwarn com.google.**\n')
 os.makedirs(f'{A}/src/main/assets/models', exist_ok=True)
 for f in glob.glob('kit/*.onnx'): shutil.copy(f, f'{A}/src/main/assets/models/')
 print(open(p).read())
