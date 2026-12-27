@@ -1,4 +1,5 @@
-# Builds the Granny4 test APK from the project and puts both on the release page.
+# Builds the Granny4 test APK from the project zip and puts both on the release page.
+# release.txt: first line the address of the zip, second line its SHA-256, third line the version.
 name: horror
 on:
   push:
@@ -6,9 +7,80 @@ on:
     paths: ['release.txt']
 permissions:
   contents: write
+concurrency:
+  group: horror
+env:
+  V: "4.8"
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: echo "nothing to release yet"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Get the project
+        run: |
+          set -e
+          mkdir -p out project
+          curl -fsSL --retry 3 -o out/Granny4_test_source.zip "$(sed -n 1p release.txt)"
+          echo "$(sed -n 2p release.txt)  out/Granny4_test_source.zip" | sha256sum -c
+          unzip -q out/Granny4_test_source.zip -d project
+          ls -la project; find project -name project.godot
+      - name: Get Godot
+        run: |
+          set -e
+          cd "$RUNNER_TEMP"
+          B=https://github.com/godotengine/godot/releases/download/${V}-stable
+          curl -fsSL -o g.zip $B/Godot_v${V}-stable_linux.x86_64.zip && unzip -q g.zip
+          sudo mv Godot_v${V}-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL -o t.tpz $B/Godot_v${V}-stable_export_templates.tpz
+          D="$HOME/.local/share/godot/export_templates/${V}.stable"; mkdir -p "$D"
+          unzip -q -j t.tpz 'templates/android_*.apk' 'templates/version.txt' -d "$D"; rm t.tpz
+          godot --version; cat "$D/version.txt"
+      - name: The same signature as in Gmcp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release download gmcp-v1.2.0 -p Gmcp.apk -D "$RUNNER_TEMP"
+          unzip -q -j "$RUNNER_TEMP/Gmcp.apk" assets/keystores/debug.keystore -d "$RUNNER_TEMP"
+          mkdir -p "$HOME/.config/godot"
+          printf '%s\n' '[gd_resource type="EditorSettings" format=3]' '' '[resource]' \
+            "export/android/android_sdk_path = \"$ANDROID_HOME\"" "export/android/java_sdk_path = \"$JAVA_HOME\"" \
+            "export/android/debug_keystore = \"$RUNNER_TEMP/debug.keystore\"" 'export/android/debug_keystore_user = "androiddebugkey"' 'export/android/debug_keystore_pass = "android"' \
+            > "$HOME/.config/godot/editor_settings-${V}.tres"
+      - name: Import
+        run: |
+          cd "$(dirname "$(find project -name project.godot | head -1)")"
+          timeout 1800 godot --headless --import 2>&1 | tail -n 40
+      - name: Play it once without a screen
+        run: |
+          T="$PWD/tools"; cd "$(dirname "$(find project -name project.godot | head -1)")"
+          timeout 900 godot --headless --audio-driver Dummy --fixed-fps 60 -s "$T/play.gd" > "$RUNNER_TEMP/play.log" 2>&1 || true
+          cat "$RUNNER_TEMP/play.log"
+          grep -q "END bad=0" "$RUNNER_TEMP/play.log"
+          ! grep -E "SCRIPT ERROR|Parse Error" "$RUNNER_TEMP/play.log"
+      - name: Export
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          set -e
+          O="$PWD/out"; cd "$(dirname "$(find project -name project.godot | head -1)")"
+          godot --headless --export-release "Android" "$O/Granny4_test.apk" 2>&1 | tail -n 60
+          cd "$O"; ls -la; sha256sum *
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/apksigner verify --print-certs -v Granny4_test.apk | head -20
+          $BT/aapt2 dump badging Granny4_test.apk | grep -E "^package|application-label:|native-code|sdkVersion|targetSdk|uses-permission" || true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          N="$(sed -n 3p release.txt)"
+          gh release create "granny4-test-v$N" out/Granny4_test.apk out/Granny4_test_source.zip --target "$GITHUB_SHA" --latest=false \
+            --title "Granny4 test $N" --notes-file notes.md
