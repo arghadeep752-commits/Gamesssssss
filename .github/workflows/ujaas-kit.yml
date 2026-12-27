@@ -1,0 +1,47 @@
+# Collects what the app build needs but does not belong in git: the offline AI
+# models, the LibRaw source, the Lensfun lens database, fonts, icons and a few
+# photos for testing. Kept in a private draft release called "ujaas-kit".
+name: Ujaas kit
+on:
+  workflow_dispatch:
+  push:
+    branches: [ujaas]
+    paths: ['tool/kit/**', '.github/workflows/ujaas-kit.yml']
+permissions:
+  contents: write
+concurrency:
+  group: ujaas-kit
+  cancel-in-progress: true
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Python tools
+        run: |
+          pip install -q "numpy<2" onnx==1.16.2 onnxruntime==1.20.1 onnxconverter-common sympy tensorflow-cpu==2.15.1 tf2onnx fonttools pillow "protobuf<5"
+          pip install -q torch==2.4.1 --index-url https://download.pytorch.org/whl/cpu
+      - name: Collect
+        run: |
+          mkdir -p out logs
+          set +e
+          python tool/kit/collect.py > logs/kit.txt 2>&1
+          code=$?
+          tail -n 150 logs/kit.txt
+          ls -la out
+          exit $code
+      - name: Keep in the draft release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for id in $(gh api "repos/$REPO/releases?per_page=100" -q '.[] | select(.tag_name=="ujaas-kit" and .draft) | .id'); do
+            gh api -X DELETE "repos/$REPO/releases/$id" || true
+          done
+          gh release create ujaas-kit --repo "$REPO" --draft --title "ujaas-kit (private build kit, do not publish)" \
+            --notes "Models, LibRaw source, lens database, fonts and test photos for the Ujaas build." logs/kit.txt out/*
