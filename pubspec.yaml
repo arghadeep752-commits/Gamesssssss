@@ -1,0 +1,30 @@
+name: ujaas
+description: Ujaas photo editor
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  ffi: ^2.1.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: false
+  assets:
+    - assets/lenses.json
+  fonts:
+    - family: Anek
+      fonts:
+        - asset: assets/fonts/AnekLatin-Regular.ttf
+        - asset: assets/fonts/AnekLatin-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/AnekLatin-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/AnekLatin-Bold.ttf
+          weight: 700
+    - family: Tabler
+      fonts:
+        - asset: assets/fonts/tabler-icons.ttf

@@ -94,7 +94,9 @@ def denoise():  # FFDNet colour (KAIR, MIT)
             y = nn.functional.pixel_unshuffle(x, 2); m = sigma.view(1, 1, 1, 1).expand(1, 1, y.shape[2], y.shape[3])
             return nn.functional.pixel_shuffle(self.model(torch.cat((y, m), 1)), 2)
     net = FFDNet(); sd = torch.load(get(HF % ('deepinv/FFDNet', 'ffdnet_color.pth'), 'ffdnet.pth'), map_location='cpu')
-    print({k: tuple(v.shape) for k, v in list(sd.items())[:4]}); net.load_state_dict(sd, strict=True); net.eval()
+    print({k: tuple(v.shape) for k, v in list(sd.items())[:4]}); keys = sorted({int(k.split('.')[1]) for k in sd}); print('layers', keys)
+    sd = {f'model.{2 * i}.{w}': sd[f'blocks.{k}.0.{w}'] if f'blocks.{k}.0.{w}' in sd else sd[f'blocks.{k}.{w}'] for i, k in enumerate(keys) for w in ('weight', 'bias')}
+    net.load_state_dict(sd, strict=True); net.eval()
     torch.onnx.export(net, (torch.rand(1, 3, 64, 64), torch.tensor([0.1])), f'{OUT}/denoise.onnx', input_names=['image', 'sigma'],
                       output_names=['output'], opset_version=17, dynamic_axes={'image': {2: 'h', 3: 'w'}, 'output': {2: 'h', 3: 'w'}})
     describe(f'{OUT}/denoise.onnx')

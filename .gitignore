@@ -5,5 +5,10 @@
 *.iml
 .flutter-plugins*
 /kit/
+/native/libraw/
+/lib/ui/icons.dart
+/assets/fonts/
+/assets/lenses.json
+/signing/
 /logs/
 /shots/

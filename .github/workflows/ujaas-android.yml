@@ -1,0 +1,71 @@
+# Tests the engine and app, builds the signed APKs, tries the app on an Android
+# emulator, and publishes the APKs on the Releases page if all of that passes.
+name: Ujaas Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [ujaas]
+    paths: ['lib/**', 'native/**', 'test/**', 'android_overlay/**', 'tool/ci/**', 'pubspec.yaml', '.github/workflows/ujaas-android.yml']
+permissions:
+  contents: write
+concurrency:
+  group: ujaas-android
+  cancel-in-progress: true
+env:
+  REPO: ${{ github.repository }}
+  BUILD: ${{ github.run_number }}
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: 3.47.9, cache: true }
+      - name: Kit
+        run: |
+          mkdir -p kit logs shots assets/fonts
+          gh release download ujaas-kit --repo "$REPO" --dir kit --pattern '*'
+          tar xzf kit/libraw-0.21.4.tar.gz -C native && tar xzf kit/test-photos.tar.gz -C kit
+          cp kit/AnekLatin-*.ttf kit/tabler-icons.ttf assets/fonts/ && cp kit/lenses.json assets/ && python3 tool/ci/icons.py kit/tabler-icons.json
+      - name: Android project
+        run: |
+          flutter create --platforms=android --org app --project-name ujaas --no-pub . > logs/create.txt 2>&1
+          git clean -fq -- test/; git checkout -- lib pubspec.yaml
+          python3 tool/ci/icons.py kit/tabler-icons.json; python3 tool/ci/patch_android.py > logs/patch.txt; flutter pub get
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee logs/analyze.txt; exit ${PIPESTATUS[0]}
+      - name: Engine and app tests
+        run: |
+          cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build build/native -j4 2>&1 | tail -5
+          UJAAS_LIB=$PWD/build/native/libujaas.so flutter test 2>&1 | tee logs/test.txt; exit ${PIPESTATUS[0]}
+      - name: Signing key
+        run: |
+          set -euo pipefail; mkdir -p signing
+          id=$(gh api "repos/$REPO/releases?per_page=100" -q '.[] | select(.tag_name=="ujaas-signing") | .id' | head -n1)
+          if [ -n "$id" ]; then gh release download ujaas-signing --repo "$REPO" --dir signing
+          else
+            PASS=$(openssl rand -hex 24); keytool -genkeypair -keystore signing/ujaas.jks -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 -alias ujaas -storepass "$PASS" -keypass "$PASS" -dname "CN=Ujaas, O=Ujaas, C=IN"
+            echo "PASS=$PASS" > signing/signing.env; gh release create ujaas-signing --repo "$REPO" --draft --title "ujaas-signing (private, do not publish)" --notes "Release signing key for Ujaas. Keep this release as a draft." signing/ujaas.jks signing/signing.env
+          fi
+          source signing/signing.env; echo "::add-mask::$PASS"; cp signing/ujaas.jks android/app/
+          printf 'storeFile=ujaas.jks\nstorePassword=%s\nkeyAlias=ujaas\nkeyPassword=%s\n' "$PASS" "$PASS" > android/key.properties
+      - name: Build
+        run: set -o pipefail; flutter build apk --release --split-per-abi --build-number "$BUILD" --build-name "1.0.$BUILD" 2>&1 | tee logs/build.txt
+      - name: Try it on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, arch: x86_64, profile: pixel_6, target: google_apis, ram-size: 4096M, disable-animations: true, script: bash tool/ci/emulator.sh }
+      - name: Publish
+        if: ${{ !contains(github.event.head_commit.message, '[test]') }}
+        run: |
+          cd build/app/outputs/flutter-apk; for a in arm64-v8a armeabi-v7a; do mv app-$a-release.apk Ujaas-1.0.$BUILD-$a.apk; done; sha256sum Ujaas-*.apk > SHA256SUMS.txt
+          gh release create "ujaas-v1.0.$BUILD" --repo "$REPO" --target "$GITHUB_SHA" --latest --title "Ujaas 1.0.$BUILD - photo editor APK" --notes "arm64-v8a is for almost every phone. armeabi-v7a is for older 32-bit phones." Ujaas-*.apk SHA256SUMS.txt
+      - name: Keep logs and screenshots
+        if: always()
+        run: |
+          for id in $(gh api "repos/$REPO/releases?per_page=100" -q '.[] | select(.name=="ujaas-ci" and .draft) | .id'); do gh api -X DELETE "repos/$REPO/releases/$id" || true; done
+          gh release create "ujaas-ci-$BUILD" --repo "$REPO" --draft --title ujaas-ci --notes "Logs and screenshots of build $BUILD (${{ job.status }})" $(ls logs/*.txt shots/*.png 2>/dev/null) || true

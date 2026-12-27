@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><color name="canvas">#1D1D1D</color>
+<style name="UjaasLaunch" parent="@android:style/Theme.Black.NoTitleBar"><item name="android:windowBackground">@color/canvas</item><item name="android:forceDarkAllowed" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="29">false</item></style></resources>
