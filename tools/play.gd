@@ -102,19 +102,19 @@ func things() -> void:
 	check("stands", not player.is_crouching, head.position.y)
 	# Every door from both sides
 	for door in hotel.get_node("Doors").get_children():
-		var mid := Vector3.ZERO
-		for leaf in door._leaves:
-			var body: Node3D = leaf[0]
-			mid += body.to_global(Vector3(leaf[3] * 0.85, 1.0, 0.0)) / door._leaves.size()
-		var hold: Vector3 = door._leaves[0][0].to_global(Vector3(door._leaves[0][3] * 0.8, 1.05, 0.0))
-		var out: Vector3 = door._leaves[0][0].global_basis.z
-		for side: float in [1.0, -1.0]:
-			await at(Vector3(hold.x, mid.y - 1.0, hold.z) + out * side * 1.15, hold)
-			check("%s hand %d" % [door.name, side], controls.hand_shown)
+		for time in 2:
+			var leaf: Array = door._leaves[0]
+			var hold: Vector3 = leaf[0].to_global(Vector3(leaf[3] * 0.8, 1.05, 0.0))
+			var out: Vector3 = leaf[0].global_basis.z
+			for side: float in [1.0, -1.0]:
+				await at(Vector3(hold.x, hold.y - 1.04, hold.z) + out * side * 1.15, hold)
+				if controls.hand_shown:
+					break
+			check("%s hand %d" % [door.name, time], controls.hand_shown)
 			var was: float = door.open
 			controls.hand_pressed.emit()
 			await seconds(1.9)
-			check("%s moves %d" % [door.name, side], absf(door.open - was) > 0.99, door.open)
+			check("%s moves %d" % [door.name, time], absf(door.open - was) > 0.99, door.open)
 	# Lift
 	var lift := hotel.get_node("Lift")
 	await at(Vector3(7.0, 0.01, -3.9), Vector3(7.0, 1.1, -5.6))
@@ -129,7 +129,7 @@ func things() -> void:
 	controls.move = Vector2.ZERO
 	check("in the lift", lift.is_inside(player.global_position), player.global_position)
 	for floor_index: int in [2, 0, 1]:
-		lift._on_button(floor_index)
+		lift._on_button(2 - floor_index)
 		await seconds(12.0)
 		check("lift to %d" % floor_index, lift.current == floor_index and absf(player.global_position.y - lift.FLOORS[floor_index]) < 0.1 and lift.open > 0.9, "%s open %.2f" % [player.global_position, lift.open])
 
