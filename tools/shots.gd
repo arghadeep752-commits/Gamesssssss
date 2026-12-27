@@ -21,6 +21,7 @@ func _process(_delta: float) -> bool:
 	var enemies := hotel.get_node("Enemies")
 	if n < 0:
 		enemies.process_mode = Node.PROCESS_MODE_DISABLED
+		enemies._wake._head = Node3D.new()
 		for child in enemies.get_children():
 			if child is CanvasLayer:
 				child.hide()
