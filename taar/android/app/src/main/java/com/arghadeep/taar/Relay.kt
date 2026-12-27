@@ -150,6 +150,8 @@ class Relay(@Volatile var secret: String, private val firstTime: (String) -> Boo
             try {
                 val http = open("/phone/result")
                 try {
+                    // A connection that got lost is noticed sooner, and there are more attempts.
+                    http.readTimeout = 15_000
                     http.requestMethod = "POST"
                     http.doOutput = true
                     http.setRequestProperty("Content-Type", "application/json")

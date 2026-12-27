@@ -143,7 +143,7 @@ private fun Wire(state: Cable.State, modifier: Modifier) {
     val move by rememberInfiniteTransition(label = "wire").animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "pulse")
     val words = if (linked) "The phones are connected" else "The phones are not connected yet"
     Canvas(modifier.semantics { contentDescription = words }) {
-        val h = size.height * 0.62f
+        val h = size.height * 0.60f
         val w = h * 0.52f
         val gap = minOf(size.width * 0.34f, 150.dp.toPx())
         val left = Offset(size.width / 2 - gap / 2 - w, size.height * 0.08f)
@@ -153,7 +153,7 @@ private fun Wire(state: Cable.State, modifier: Modifier) {
 
         val a = Offset(left.x + w / 2, left.y + h)
         val b = Offset(right.x + w / 2, right.y + h)
-        val drop = size.height * 0.26f
+        val drop = size.height * 0.20f
         val path = Path().apply {
             moveTo(a.x, a.y)
             cubicTo(a.x, a.y + drop * 1.7f, b.x - gap * 0.55f, b.y + drop * 0.9f, b.x, b.y)
