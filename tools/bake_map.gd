@@ -85,6 +85,13 @@ func keep_reachable(map: NavigationMesh) -> void:
 		var r: int = find.call(i)
 		area[r] = area.get(r, 0.0) + a
 		middle[r] = points[p[0]]
+	for i in polygons.size():
+		var c := Vector3.ZERO
+		for v in polygons[i]:
+			c += points[v]
+		c /= polygons[i].size()
+		if absf(c.x) < 4.8 and c.z > -11.2 and c.z < -3.8 and c.y > 0.15 and area[find.call(i)] > 20.0:
+			print("stairs ", c.snapped(Vector3.ONE * 0.05), " in piece ", snappedf(area[find.call(i)], 0.1))
 	map.clear_polygons()
 	for r: int in area:
 		if area[r] > 20.0:
