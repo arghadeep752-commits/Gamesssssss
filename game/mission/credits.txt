@@ -1,0 +1,7 @@
+The tools, keys, locks, planks and the gate were modelled in Blender for this game.
+
+Photos on their surfaces: polyhaven.com (CC0)
+  weathered_brown_planks, rust_coarse_01, rusty_metal_04, metal_plate_02,
+  blue_metal_plate, green_metal_rust, knitted_fleece (sleeve of the arm)
+The sounds in mission/sounds were made for this game with a computer.
+Fonts: Crimson Text Italic (SIL Open Font License), Rock Salt (Apache License 2.0)

@@ -45,6 +45,8 @@ func _process(_delta: float) -> bool:
 		hotel.get_node("Outside").hide()
 		hotel.get_node("Player").hide()
 		hotel.get_node("Player/HUD").hide()
+		for item in hotel.find_children("*", "RigidBody3D", true, false):
+			item.hide()
 		for part: String in hotel._parts:
 			hotel._parts[part].visible = true
 		for door: Node3D in hotel.get_node("Doors").get_children():

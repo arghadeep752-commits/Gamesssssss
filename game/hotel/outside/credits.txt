@@ -1,0 +1,9 @@
+The hotel, the garden and all furniture were modelled in Blender for this game.
+
+Photos on the surfaces, the plants and the night sky: polyhaven.com (CC0)
+  sky: rogland_moonlit_night
+  plants: fir_sapling_medium, fern_02, grass_medium_01, periwinkle_plant
+Sounds
+  lift: "Elevator(Clean).wav" by LeCASUAL, freesound.org/s/442414 (CC0)
+  footsteps: Footstep01-04 from the Unity Standard Assets
+  doors and landing things: from a video given by the maker of this game
