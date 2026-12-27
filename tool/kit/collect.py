@@ -46,13 +46,25 @@ def half(src, dst, tol=0.03):
     except Exception as e: print('fp16 failed for', src, repr(e)[:400])
     shutil.copy(src, dst); return describe(dst)
 
+def slim(src, dst):
+    """Stores big weights as fp16 and widens them on load, so the maths stays float32."""
+    from onnx import TensorProto, helper, numpy_helper
+    m = onnx.load(src); g = m.graph; casts = []
+    for i, t in enumerate(list(g.initializer)):
+        if t.data_type != TensorProto.FLOAT: continue
+        a = numpy_helper.to_array(t)
+        if a.size < 512 or np.abs(a).max() > 6e4: continue
+        h = numpy_helper.from_array(a.astype(np.float16), t.name + '_h'); g.initializer.remove(t); g.initializer.append(h)
+        casts.append(helper.make_node('Cast', [h.name], [t.name], to=TensorProto.FLOAT, name=f'widen_{i}'))
+        for v in list(g.input):
+            if v.name == t.name: g.input.remove(v)
+    nodes = casts + list(g.node); del g.node[:]; g.node.extend(nodes); onnx.save(m, dst); return describe(dst)
+
 HF = 'https://huggingface.co/%s/resolve/main/%s'
 
 @step
 def subject():  # IS-Net general use (DIS, Apache-2.0); picks the smallest version that still matches the original
     from PIL import Image
-    from onnxruntime.quantization import quantize_dynamic, QuantType
-    from onnxconverter_common import float16
     p = get('https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx', 'isnet.onnx')
     X = [np.asarray(Image.open(get(f'https://picsum.photos/id/{i}/1200/800.jpg', f's{i}.jpg')).convert('RGB').resize((1024, 1024)), np.float32).transpose(2, 0, 1)[None] / 255 - .5 for i in (1062, 64, 1025)]
     def run(m):
@@ -60,20 +72,12 @@ def subject():  # IS-Net general use (DIS, Apache-2.0); picks the smallest versi
         for x in X:
             y = s.run([s.get_outputs()[0].name], {s.get_inputs()[0].name: x})[0][0, 0]; out.append((y - y.min()) / (y.max() - y.min()))
         return out
-    ref = run(p); a, b = f'{TMP}/subject_q.onnx', f'{TMP}/subject_h.onnx'
-    quantize_dynamic(p, a, weight_type=QuantType.QUInt8, per_channel=True)
-    onnx.save(float16.convert_float_to_float16(onnx.load(p), keep_io_types=True), b)
-    err = {}
-    for f in (a, b):
-        try: err[f] = max(float(np.abs(x - y).mean()) for x, y in zip(ref, run(f)))
-        except Exception as e: err[f] = 9.0; print(f, repr(e)[:300])
-        print(f, os.path.getsize(f), 'mean difference', err[f])
-    best = a if err[a] < .006 else b if err[b] < .006 else p
-    print('subject uses', best); shutil.copy(best, f'{OUT}/subject.onnx')
+    ref = run(p); a = f'{OUT}/subject.onnx'; slim(p, a)
+    print('subject', os.path.getsize(a), 'mean difference', max(float(np.abs(x - y).mean()) for x, y in zip(ref, run(a))))
 
 @step
 def scene():  # PP-MobileSeg base, ADE20K classes (Apache-2.0)
-    half(get(HF % ('srom5/pp-mobileseg-base-ade20k-onnx', 'pp-mobileseg-base.onnx'), 'scene.onnx'), f'{OUT}/scene.onnx')
+    slim(get(HF % ('srom5/pp-mobileseg-base-ade20k-onnx', 'pp-mobileseg-base.onnx'), 'scene.onnx'), f'{OUT}/scene.onnx')
 
 @step
 def objects():  # SlimSAM-77 (Apache-2.0)
@@ -86,7 +90,7 @@ def depth():  # Depth Anything V2 small (Apache-2.0)
 
 @step
 def remove():  # MI-GAN (MIT)
-    shutil.copy(get(HF % ('andraniksargsyan/migan', 'migan_pipeline_v2.onnx'), 'migan_pipeline.onnx'), f'{OUT}/remove.onnx'); describe(f'{OUT}/remove.onnx')
+    slim(get(HF % ('andraniksargsyan/migan', 'migan_pipeline_v2.onnx'), 'migan_pipeline.onnx'), f'{OUT}/remove.onnx')
 
 @step
 def upscale():  # realesr-general-x4v3 (BSD-3)
