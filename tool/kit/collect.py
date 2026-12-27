@@ -49,10 +49,27 @@ def half(src, dst, tol=0.03):
 HF = 'https://huggingface.co/%s/resolve/main/%s'
 
 @step
-def subject():  # IS-Net general use (DIS, Apache-2.0)
+def subject():  # IS-Net general use (DIS, Apache-2.0); picks the smallest version that still matches the original
+    from PIL import Image
     from onnxruntime.quantization import quantize_dynamic, QuantType
-    p = get('https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx', 'isnet.onnx'); describe(p)
-    quantize_dynamic(p, f'{OUT}/subject.onnx', weight_type=QuantType.QUInt8); describe(f'{OUT}/subject.onnx')
+    from onnxconverter_common import float16
+    p = get('https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx', 'isnet.onnx')
+    X = [np.asarray(Image.open(get(f'https://picsum.photos/id/{i}/1200/800.jpg', f's{i}.jpg')).convert('RGB').resize((1024, 1024)), np.float32).transpose(2, 0, 1)[None] / 255 - .5 for i in (1062, 64, 1025)]
+    def run(m):
+        s = session(m); out = []
+        for x in X:
+            y = s.run([s.get_outputs()[0].name], {s.get_inputs()[0].name: x})[0][0, 0]; out.append((y - y.min()) / (y.max() - y.min()))
+        return out
+    ref = run(p); a, b = f'{TMP}/subject_q.onnx', f'{TMP}/subject_h.onnx'
+    quantize_dynamic(p, a, weight_type=QuantType.QUInt8, per_channel=True)
+    onnx.save(float16.convert_float_to_float16(onnx.load(p), keep_io_types=True), b)
+    err = {}
+    for f in (a, b):
+        try: err[f] = max(float(np.abs(x - y).mean()) for x, y in zip(ref, run(f)))
+        except Exception as e: err[f] = 9.0; print(f, repr(e)[:300])
+        print(f, os.path.getsize(f), 'mean difference', err[f])
+    best = a if err[a] < .006 else b if err[b] < .006 else p
+    print('subject uses', best); shutil.copy(best, f'{OUT}/subject.onnx')
 
 @step
 def scene():  # PP-MobileSeg base, ADE20K classes (Apache-2.0)
@@ -93,10 +110,8 @@ def denoise():  # FFDNet colour (KAIR, MIT)
         def forward(self, x, sigma):
             y = nn.functional.pixel_unshuffle(x, 2); m = sigma.view(1, 1, 1, 1).expand(1, 1, y.shape[2], y.shape[3])
             return nn.functional.pixel_shuffle(self.model(torch.cat((y, m), 1)), 2)
-    net = FFDNet(); sd = torch.load(get(HF % ('deepinv/FFDNet', 'ffdnet_color.pth'), 'ffdnet.pth'), map_location='cpu')
-    print({k: tuple(v.shape) for k, v in list(sd.items())[:4]}); keys = sorted({int(k.split('.')[1]) for k in sd}); print('layers', keys)
-    sd = {f'model.{2 * i}.{w}': sd[f'blocks.{k}.0.{w}'] if f'blocks.{k}.0.{w}' in sd else sd[f'blocks.{k}.{w}'] for i, k in enumerate(keys) for w in ('weight', 'bias')}
-    net.load_state_dict(sd, strict=True); net.eval()
+    net = FFDNet(); sd = torch.load(get('https://github.com/cszn/KAIR/releases/download/v1.0/ffdnet_color.pth', 'ffdnet.pth'), map_location='cpu')
+    print({k: tuple(v.shape) for k, v in list(sd.items())[:4]}); net.load_state_dict(sd, strict=True); net.eval()
     torch.onnx.export(net, (torch.rand(1, 3, 64, 64), torch.tensor([0.1])), f'{OUT}/denoise.onnx', input_names=['image', 'sigma'],
                       output_names=['output'], opset_version=17, dynamic_axes={'image': {2: 'h', 3: 'w'}, 'output': {2: 'h', 3: 'w'}})
     describe(f'{OUT}/denoise.onnx')
