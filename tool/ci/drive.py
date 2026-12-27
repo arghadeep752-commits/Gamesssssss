@@ -55,7 +55,7 @@ if not ok:  # hand the file over directly instead
 time.sleep(4); shot('editor')
 if not ok: print('the editor did not open:', [d for d, _ in nodes()][:20]); sys.exit(1)
 if '--quick' not in sys.argv:
-    slide('Exposure', 120); slide('Shadows', 200); shot('light'); tap('Auto'); shot('auto')
+    slide('Exposure', 120); slide('Shadows', 200); shot('light'); before = [d for d, _ in nodes() if 'Exposure' in d]; tap('Auto', after=4); shot('auto'); now = [d for d, _ in nodes() if 'Exposure' in d]; print('exposure', before, '->', now); before != now or bad.append('Auto changed nothing')
     for t in ('Colour', 'Curve', 'Mixer', 'Point colour'): tap(t); shot(t.lower().replace(' ', '-'))
     b = find('Mixer', 8); b and drag(900, (b[1] + b[3]) // 2, 250, (b[1] + b[3]) // 2)
     for t in ('Grade', 'Effects', 'Detail', 'Lens blur'): tap(t); shot(t.lower().replace(' ', '-'))

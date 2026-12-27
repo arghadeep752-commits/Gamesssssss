@@ -1,10 +1,10 @@
 import 'dart:collection';
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import '../core/editor.dart';
-import '../core/library.dart';
 import '../core/looks.dart';
-import '../core/native.dart';
 import '../core/recipe.dart';
 import '../ui/icons.dart';
 import '../ui/theme.dart';
@@ -76,9 +76,16 @@ class _PointState extends State<PointPanel> { int i = 0; @override Widget build(
 Color labColour(double l, double c, double h) { final a = c * math.cos(h * math.pi / 180), b = c * math.sin(h * math.pi / 180); double q(double v) => v * v * v; final x = q(l + .3963377774 * a + .2158037573 * b), y = q(l - .1055613458 * a - .0638541728 * b), z = q(l - .0894841775 * a - 1.2914855480 * b); double g(double v) { v = v.clamp(0.0, 1.0); return v <= .0031308 ? 12.92 * v : 1.055 * math.pow(v, 1 / 2.4) - .055; } return Color.from(alpha: 1, red: g(4.0767416621 * x - 3.3077115913 * y + .2309699292 * z), green: g(-1.2684380046 * x + 2.6097574011 * y - .3413193965 * z), blue: g(-.0041960863 * x - .7034186147 * y + 1.7076147010 * z)); }
 class GradePanel extends StatefulWidget { final Editor e; final ColourBlock b; const GradePanel(this.e, this.b, {super.key}); @override State<GradePanel> createState() => _GradeState(); }
 class _GradeState extends State<GradePanel> { int k = 0; @override Widget build(BuildContext c) { final e = widget.e, g = widget.b.grade; return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Chips(const ['Shadows', 'Midtones', 'Highlights', 'Everything'], k, (i) => setState(() => k = i)), Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: _Wheel(g[k * 3], g[k * 3 + 1], (h, s) { g[k * 3] = h; g[k * 3 + 1] = s; e.touch(draft: true); setState(() {}); }, () => e.commit('Colour grading')))), Scale('Hue', g[k * 3], (v) { g[k * 3] = v; e.touch(draft: true); setState(() {}); }, min: 0, max: 360, track: _hueTrack, onEnd: () => e.commit('Colour grading')), _BlockScale(e, g, k * 3 + 1, 'Strength', null, 0), _BlockScale(e, g, k * 3 + 2, 'Lightness'), _BlockScale(e, g, 12, 'Blending', null, 0, 100, 50), _BlockScale(e, g, 13, 'Balance')]); } }
-class _Wheel extends StatelessWidget { final double h, s; final void Function(double, double) f; final VoidCallback done; const _Wheel(this.h, this.s, this.f, this.done); static const d = 168.0;
-  @override Widget build(BuildContext c) { void at(Offset p) { final q = p - const Offset(d / 2, d / 2); f(((math.atan2(-q.dy, q.dx) * 180 / math.pi) + 360) % 360, (q.distance / (d / 2 - 8) * 100).clamp(0, 100).toDouble()); } return Listener(behavior: HitTestBehavior.opaque, onPointerDown: (e) => at(e.localPosition), onPointerMove: (e) => at(e.localPosition), onPointerUp: (_) => done(), child: GestureDetector(onVerticalDragUpdate: (_) {}, onHorizontalDragUpdate: (_) {}, onDoubleTap: () { f(h, 0); done(); }, child: CustomPaint(size: const Size(d, d), painter: _WheelPaint(h, s)))); } }
-class _WheelPaint extends CustomPainter { final double h, s; _WheelPaint(this.h, this.s); static final _cols = [for (var i = 0; i <= 24; i++) labColour(.68, .13, 360 - i * 15.0)]; @override void paint(Canvas c, Size z) { final o = z.center(Offset.zero), r = z.width / 2 - 8; c.drawCircle(o, r, Paint()..shader = SweepGradient(colors: _cols).createShader(Rect.fromCircle(center: o, radius: r))); c.drawCircle(o, r, Paint()..shader = const RadialGradient(colors: [Color(0xFF8E8E8E), Color(0x008E8E8E)]).createShader(Rect.fromCircle(center: o, radius: r))); final a = h * math.pi / 180, p = o + Offset(math.cos(a), -math.sin(a)) * (r * s / 100); c.drawCircle(p, 9, Paint()..color = const Color(0x88000000)); c.drawCircle(p, 7, Paint()..color = C.text); } @override bool shouldRepaint(_WheelPaint o) => o.h != h || o.s != s; }
+class _Wheel extends StatefulWidget { final double h, s; final void Function(double, double) f; final VoidCallback done; const _Wheel(this.h, this.s, this.f, this.done); static const d = 168.0; @override State<_Wheel> createState() => _WheelState(); }
+class _WheelState extends State<_Wheel> {
+  static ui.Image? _img; static const d = _Wheel.d;
+  @override void initState() { super.initState(); if (_img == null) _draw(); }
+  /// Every pixel is worked out in the same colour space the grading uses, so the wheel shows the true tint.
+  void _draw() { const n = 360, r = n / 2; final px = Uint8List(n * n * 4); for (var y = 0; y < n; y++) { for (var x = 0; x < n; x++) { final dx = x + .5 - r, dy = r - y - .5, q = math.sqrt(dx * dx + dy * dy); if (q > r) continue; final c = labColour(.68, .13 * q / r, math.atan2(dy, dx) * 180 / math.pi), a = (r - q).clamp(0.0, 1.0), i = (y * n + x) * 4; px[i] = (c.r * a * 255).round(); px[i + 1] = (c.g * a * 255).round(); px[i + 2] = (c.b * a * 255).round(); px[i + 3] = (a * 255).round(); } } ui.decodeImageFromPixels(px, n, n, ui.PixelFormat.rgba8888, (i) { _img = i; if (mounted) setState(() {}); }); }
+  void _at(Offset p) { final q = p - const Offset(d / 2, d / 2); widget.f(((math.atan2(-q.dy, q.dx) * 180 / math.pi) + 360) % 360, (q.distance / (d / 2 - 8) * 100).clamp(0, 100).toDouble()); }
+  @override Widget build(BuildContext c) => Listener(behavior: HitTestBehavior.opaque, onPointerDown: (e) => _at(e.localPosition), onPointerMove: (e) => _at(e.localPosition), onPointerUp: (_) => widget.done(), child: GestureDetector(onVerticalDragUpdate: (_) {}, onHorizontalDragUpdate: (_) {}, child: CustomPaint(size: const Size(d, d), painter: _WheelPaint(_img, widget.h, widget.s))));
+}
+class _WheelPaint extends CustomPainter { final ui.Image? img; final double h, s; _WheelPaint(this.img, this.h, this.s); @override void paint(Canvas c, Size z) { final o = z.center(Offset.zero), r = z.width / 2 - 8, i = img; if (i != null) c.drawImageRect(i, Offset.zero & Size(i.width.toDouble(), i.height.toDouble()), Rect.fromCircle(center: o, radius: r), Paint()..filterQuality = FilterQuality.medium); final a = h * math.pi / 180, p = o + Offset(math.cos(a), -math.sin(a)) * (r * s / 100); c.drawCircle(p, 9, Paint()..color = const Color(0x88000000)); c.drawCircle(p, 7, Paint()..color = C.text); } @override bool shouldRepaint(_WheelPaint o) => true; }
 
 class _LensPanel extends StatefulWidget { final Editor e; final Guard guard; const _LensPanel(this.e, this.guard); @override State<_LensPanel> createState() => _LensState(); }
 class _LensState extends State<_LensPanel> { static final _name = <String, String>{}; Editor get e => widget.e;
