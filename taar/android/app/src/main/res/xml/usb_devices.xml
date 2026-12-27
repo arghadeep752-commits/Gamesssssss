@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- USB debugging -->
+    <usb-device class="255" subclass="66" protocol="1" />
+    <!-- Bootloader (fastboot) -->
+    <usb-device class="255" subclass="66" protocol="3" />
+</resources>
