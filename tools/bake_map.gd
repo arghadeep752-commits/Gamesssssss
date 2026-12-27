@@ -38,6 +38,13 @@ func _physics_process(_delta: float) -> bool:
 			var faces := PackedVector3Array()
 			if shape.shape is ConcavePolygonShape3D:
 				faces = shape.shape.get_faces()
+				# The slopes of the upper stairs look down in the model, but are walked on.
+				for i in range(0, faces.size(), 3):
+					var normal := (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).normalized()
+					var at := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+					if absf(at.x) < 4.8 and at.z > -9.5 and at.z < -4.8 and at.y > 2.0 and at.y < 4.5 and normal.y < -0.5 and normal.y > -0.97:
+						faces.append_array([faces[i], faces[i + 2], faces[i + 1]])
+						print("turned ", at.snapped(Vector3.ONE * 0.01), " ", snappedf(normal.y, 0.01))
 			elif shape.shape is BoxShape3D:
 				var box := BoxMesh.new()
 				box.size = shape.shape.size
