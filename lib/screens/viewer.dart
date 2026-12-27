@@ -8,6 +8,7 @@ import '../core/recipe.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'editor_screen.dart';
+import 'panels.dart';
 
 class Viewer extends StatefulWidget { final Editor e; final EditorState s; final Future<void> Function(Future<void> Function()) guard; const Viewer(this.e, this.s, this.guard, {super.key}); @override State<Viewer> createState() => _ViewerState(); }
 class _ViewerState extends State<Viewer> {
