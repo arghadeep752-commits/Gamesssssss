@@ -1,0 +1,14 @@
+# Builds the Granny4 test APK from the project and puts both on the release page.
+name: horror
+on:
+  push:
+    branches: [granny4-test]
+    paths: ['release.txt']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "nothing to release yet"

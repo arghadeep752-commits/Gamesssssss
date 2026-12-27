@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://player/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://player/reach.gd" id="2_reach"]
+[ext_resource type="Script" path="res://player/hand.gd" id="3_hand"]
+[ext_resource type="Script" path="res://player/turn_blur.gd" id="4_blur"]
+[ext_resource type="Script" path="res://player/arm/arm.gd" id="5_arm"]
+[ext_resource type="Script" path="res://player/touch_controls.gd" id="6_touch"]
+[ext_resource type="Script" path="res://player/footsteps.gd" id="7_steps"]
+[ext_resource type="AudioStream" path="res://player/sounds/Footstep01.wav" id="8_step"]
+[ext_resource type="AudioStream" path="res://player/sounds/Footstep02.wav" id="9_step"]
+[ext_resource type="AudioStream" path="res://player/sounds/Footstep03.wav" id="10_step"]
+[ext_resource type="AudioStream" path="res://player/sounds/Footstep04.wav" id="11_step"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule"]
+radius = 0.28
+height = 1.7
+
+[node name="Player" type="CharacterBody3D"]
+floor_snap_length = 0.2
+script = ExtResource("1_player")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+shape = SubResource("Capsule")
+
+[node name="Head" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.58, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Head"]
+current = true
+fov = 55.0
+far = 170.0
+
+[node name="Reach" type="RayCast3D" parent="Head/Camera3D"]
+target_position = Vector3(0, 0, -1.68)
+collision_mask = 3
+script = ExtResource("2_reach")
+
+[node name="Hand" type="Node3D" parent="Head/Camera3D"]
+script = ExtResource("3_hand")
+
+[node name="TurnBlur" type="CanvasLayer" parent="Head/Camera3D"]
+layer = 0
+script = ExtResource("4_blur")
+
+[node name="Arm" type="Node3D" parent="Head/Camera3D"]
+script = ExtResource("5_arm")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="TouchControls" type="Control" parent="HUD"]
+modulate = Color(1, 1, 1, 0.75)
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("6_touch")
+
+[node name="Footsteps" type="AudioStreamPlayer" parent="."]
+volume_db = -4.0
+script = ExtResource("7_steps")
+sounds = Array[AudioStream]([ExtResource("8_step"), ExtResource("9_step"), ExtResource("10_step"), ExtResource("11_step")])

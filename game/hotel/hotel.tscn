@@ -1,0 +1,106 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://hotel/hotel.gd" id="1_hotel"]
+[ext_resource type="PackedScene" path="res://hotel/hotel.glb" id="2_model"]
+[ext_resource type="Script" path="res://hotel/outside/outside.gd" id="3_outside"]
+[ext_resource type="PackedScene" path="res://hotel/outside/outside.glb" id="4_garden"]
+[ext_resource type="Shader" path="res://sky/night_sky.gdshader" id="5_sky"]
+[ext_resource type="Texture2D" path="res://sky/night_photo.png" id="6_photo"]
+[ext_resource type="Script" path="res://hotel/night_lights.gd" id="7_lights"]
+[ext_resource type="Script" path="res://hotel/doors.gd" id="8_doors"]
+[ext_resource type="Script" path="res://hotel/lift.gd" id="9_lift"]
+[ext_resource type="Script" path="res://hotel/lift_buttons.gd" id="10_buttons"]
+[ext_resource type="PackedScene" path="res://player/player.tscn" id="11_player"]
+[ext_resource type="Script" path="res://enemies/hunt.gd" id="12_hunt"]
+[ext_resource type="Script" path="res://enemies/enemy.gd" id="13_enemy"]
+[ext_resource type="PackedScene" path="res://enemies/granny_model.scn" id="14_granny"]
+[ext_resource type="PackedScene" path="res://enemies/grandpa_model.scn" id="15_grandpa"]
+[ext_resource type="Script" path="res://hotel/hiding.gd" id="16_hiding"]
+[ext_resource type="Script" path="res://mission/mission.gd" id="17_mission"]
+
+[sub_resource type="ShaderMaterial" id="SkyMaterial"]
+shader = ExtResource("5_sky")
+shader_parameter/photo = ExtResource("6_photo")
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMaterial")
+process_mode = 1
+radiance_size = 0
+
+[sub_resource type="Environment" id="Night"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 1
+reflected_light_source = 1
+
+[node name="Hotel" type="Node3D" node_paths=PackedStringArray("player")]
+script = ExtResource("1_hotel")
+player = NodePath("Player")
+
+[node name="Model" parent="." instance=ExtResource("2_model")]
+
+[node name="Outside" type="Node3D" parent="." node_paths=PackedStringArray("player")]
+script = ExtResource("3_outside")
+player = NodePath("../Player")
+
+[node name="Model" parent="Outside" instance=ExtResource("4_garden")]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Night")
+
+[node name="NightLights" type="Node3D" parent="." groups=["night_lights"]]
+script = ExtResource("7_lights")
+
+[node name="Doors" type="Node3D" parent="."]
+script = ExtResource("8_doors")
+
+[node name="Lift" type="Node3D" parent="."]
+script = ExtResource("9_lift")
+
+[node name="Screen" type="CanvasLayer" parent="Lift"]
+
+[node name="Buttons" type="Control" parent="Lift/Screen"]
+modulate = Color(1, 1, 1, 0.75)
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("10_buttons")
+
+[node name="Player" parent="." instance=ExtResource("11_player")]
+transform = Transform3D(0.829038, 0, -0.559193, 0, 1, 0, 0.559193, 0, 0.829038, 1.4, 4.41, 1.92)
+
+[node name="Enemies" type="Node3D" parent="."]
+script = ExtResource("12_hunt")
+
+[node name="Granny" type="Node3D" parent="Enemies"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 4.5, -3.4)
+script = ExtResource("13_enemy")
+model = ExtResource("14_granny")
+stride = 0.62
+fastest_steps = 2.4
+
+[node name="Grandpa" type="Node3D" parent="Enemies"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.5, 0.1, -6)
+script = ExtResource("13_enemy")
+model = ExtResource("15_grandpa")
+patrol_speed = 1.0
+chase_speed = 1.88
+eye_height = 1.55
+hit_moment = 0.67
+walk_clip = "walk"
+look_clip = "search"
+hit_clip = "attack"
+stride = 0.75
+fastest_steps = 2.6
+
+[node name="Bed" type="Marker3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.7, 5.49, 2.95)
+
+[node name="Hiding" type="Node3D" parent="."]
+script = ExtResource("16_hiding")
+
+[node name="Mission" type="Node3D" parent="."]
+script = ExtResource("17_mission")
