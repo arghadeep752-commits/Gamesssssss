@@ -52,7 +52,7 @@ void main(){float r=length(u);if(r>1.)discard;float t=a.z;vec2 o=vec2(a.y*1.7,a.
 float body=smoothstep(1.,.15,r+(d-.5)*.9);
 if(c.a<0.){ // fire: white-hot, orange, then soot
  float e=smoothstep(t*1.15-.16,t*1.15+.2,d+.28*(1.-r));float h=clamp(e*(1.35-t*1.7)*body+(1.-r)*.35*(1.-t*2.),0.,1.);
- vec3 f=vec3(1.,.28,.05)*h*1.7+vec3(1.,.72,.3)*smoothstep(.45,1.,h)*1.5;float soot=body*e*smoothstep(.12,.5,t)*(1.-t)*.85;
+ vec3 f=vec3(1.,.26,.045)*h*1.15+vec3(1.,.66,.26)*smoothstep(.55,1.,h)*.62;float soot=body*e*smoothstep(.12,.5,t)*(1.-t)*.85;
  gl_FragColor=vec4(f*step(.01,h)+vec3(.05,.045,.04)*soot,soot);}
 else{float e=smoothstep(t*.9-.1,t*.9+.35,d+.15);float al=body*e*c.a*(1.-t)*min(1.,t*14.);vec3 l=c.rgb*(.62+.55*d+.18*u.y);gl_FragColor=vec4(l*al,al);}}` });
     const pmesh = new T.Mesh(q, pm); pmesh.frustumCulled = false; pmesh.renderOrder = 6; scene.add(pmesh);
@@ -62,7 +62,7 @@ else{float e=smoothstep(t*.9-.1,t*.9+.35,d+.15);float al=body*e*c.a*(1.-t)*min(1
     this.flashTex = [0, 1, 2].map(() => canvas(128, 128, (c, w) => { const m = w / 2; c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 13; i++) { const a = R(0, 6.283), l = R(0.35, 1) * m, b = R(0.05, 0.16); const g3 = c.createRadialGradient(m, m, 0, m, m, l); g3.addColorStop(0, 'rgba(255,240,205,.95)'); g3.addColorStop(0.5, 'rgba(255,170,70,.55)'); g3.addColorStop(1, 'rgba(255,90,20,0)'); c.fillStyle = g3; c.beginPath(); c.moveTo(m, m); c.arc(m, m, l, a - b, a + b); c.fill(); } }));
     this.shadowTex = canvas(64, 64, (c, w) => { const g4 = c.createRadialGradient(32, 32, 0, 32, 32, 32); g4.addColorStop(0, 'rgba(0,0,0,.55)'); g4.addColorStop(0.5, 'rgba(0,0,0,.25)'); g4.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g4; c.fillRect(0, 0, w, w); });
     this.tr = Array.from({ length: 8 }, () => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), glowMat({ color: 0xffb060, side: T.DoubleSide })); m.visible = false; m.frustumCulled = false; scene.add(m); return { m, t: 1 }; }); this.ti = 0;
-    this.ring = new T.Mesh(new T.RingGeometry(0.86, 1, 48), glowMat({ color: 0xffc890, side: T.DoubleSide })); this.ring.visible = false; scene.add(this.ring); this.rt = 1;
+    this.ring = new T.Mesh(new T.RingGeometry(0.955, 1, 72), glowMat({ color: 0xffc890, side: T.DoubleSide })); this.ring.visible = false; scene.add(this.ring); this.rt = 1;
     this.light = new T.PointLight(0xffa050, 0, 7, 1.6); scene.add(this.light); this.lp = 0;
   }
   spark(p, n, speed, color, dir, spread = 1, life = 0.5) {
@@ -95,7 +95,7 @@ else{float e=smoothstep(t*.9-.1,t*.9+.35,d+.15);float al=body*e*c.a*(1.-t)*min(1
     const P = this.pp; for (let i = 0; i < this.NP; i++) { P.t[i] += dt / P.d[i]; const t = P.t[i], o = i * 3, a = i * 4; P.a[a + 2] = Math.min(1, t); if (t >= 1) continue; const e = 1 - Math.pow(1 - t, 3); P.a[a] = P.s0[i] + (P.s1[i] - P.s0[i]) * e; P.a[a + 1] += P.sp[i] * dt; const dr = Math.exp(-2.6 * dt); for (let k = 0; k < 3; k++) { P.v[o + k] *= dr; P.pos[o + k] += P.v[o + k] * dt; } P.pos[o + 1] += P.up[i] * dt; }
     for (const n of ['iP', 'iA', 'iC']) this.pg.attributes[n].needsUpdate = true;
     for (const t of this.tr) { if (t.t >= 1) continue; t.t += dt / 0.075; if (t.t >= 1) { t.m.visible = false; continue; } const A = V.lerpVectors(t.a, t.b, Math.min(0.9, t.t * 0.8)), C = W.lerpVectors(t.a, t.b, Math.min(1, t.t * 0.8 + 0.4)), m = t.m, d = C.clone().sub(A), L = d.length(); d.normalize(); const mid = A.clone().add(C).multiplyScalar(0.5), sd = d.clone().cross(eye.clone().sub(mid)).normalize(), nn = sd.clone().cross(d); m.matrixAutoUpdate = false; m.matrix.makeBasis(sd.multiplyScalar(t.w), d.multiplyScalar(L), nn).setPosition(mid); m.material.opacity = 1 - t.t; }
-    if (this.rt < 1) { this.rt += dt / 0.28; this.ring.lookAt(eye); this.ring.scale.setScalar(this.rs * (0.15 + this.rt * 0.95)); this.ring.material.opacity = Math.max(0, 0.5 * (1 - this.rt)); if (this.rt >= 1) this.ring.visible = false; }
+    if (this.rt < 1) { this.rt += dt / 0.28; this.ring.lookAt(eye); this.ring.scale.setScalar(this.rs * (0.15 + this.rt * 0.95)); this.ring.material.opacity = Math.max(0, 0.42 * (1 - this.rt) * (1 - this.rt)); if (this.rt >= 1) this.ring.visible = false; }
     this.light.intensity *= Math.exp(-dt * 15);
     for (const m of this.decals) { const u = m.userData; u.t += dt; m.material.opacity = Math.min(1, (u.life - u.t) / 1.5); if (u.big) m.scale.setScalar(u.s * Math.min(1, 0.4 + u.t * 7)); } while (this.decals.length && this.decals[0].userData.t > this.decals[0].userData.life) { const o = this.decals.shift(); this.scene.remove(o); o.material.dispose(); }
   }
