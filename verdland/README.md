@@ -2,10 +2,11 @@
 
 Windows 11 on an Android phone: a complete ARM64 virtual machine that runs on the phone itself, without root, a cloud server or a second computer.
 
-- **No hard setup.** Pick a name, an edition and a size. Verdland downloads Windows 11 from Microsoft, installs it and starts it.
+- **One tap, once.** Verdland downloads Windows 11 from Microsoft (about 8.5 GB), installs it and opens it. Name, edition and size can be chosen, but need not be.
+- **Any connection.** The setup runs in the background, continues after interruptions and restarts of the phone, renews Microsoft's links, which are valid for one day, and waits for Wi-Fi unless mobile data is allowed.
 - **A real PC.** UEFI with Secure Boot, TPM 2.0, NVMe disk, network and sound. Windows 11 for ARM runs ARM64, x64 and x86 programs.
 - **On your phone's storage.** The PC's disk is a file on the phone, and the phone's own files appear inside Windows as drive **P:**.
-- **Ready when you come back.** Leaving the PC can save its state to storage; it continues where it was.
+- **Opens with the app.** While the PC runs in the background it is there at once. After two minutes it is suspended to storage, and continues where it was in seconds.
 
 Windows is not part of this repository or of the app. Each user downloads it from Microsoft, accepts Microsoft's licence terms, and needs their own licence to activate it.
 
