@@ -35,6 +35,7 @@ var _home: Transform3D
 var _touching := false
 var _speed := 0.0
 var _light_wait := 0.0
+var _look_wait := 0.0
 ## Light now and light wanted: [direction, colour, colour from all around]
 var _light: Array[Vector3] = []
 var _light_goal: Array[Vector3] = []
@@ -66,6 +67,7 @@ func _ready() -> void:
 ## From the world into the hand.
 func pick_up(hand: Node3D) -> void:
 	carried = true
+	$Mesh.visible = true
 	freeze = true
 	collision_layer = 0
 	collision_mask = 0
@@ -100,6 +102,11 @@ func _physics_process(delta: float) -> void:
 		global_transform = _home
 		linear_velocity = Vector3.ZERO
 	_update_light(delta)
+	# Behind walls only its bright line is seen.
+	_look_wait -= delta
+	if _look_wait <= 0.0 and _lamps != null:
+		_look_wait = 0.2
+		$Mesh.visible = carried or _lamps.get_parent().may_see(global_position)
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:

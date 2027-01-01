@@ -153,6 +153,8 @@ func _part(title: String, leaf: String, atlas := "locks") -> MeshInstance3D:
 	node.material_override = _material(atlas)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var home: Node3D = _leaves[leaf] if leaf != "" else _gate
+	# Too small to be seen from far away.
+	node.visibility_range_end = 9.0 if title.begins_with("key_") else (60.0 if atlas == "planks" else 26.0)
 	home.add_child(node)
 	node.transform = _meshes["Lock_" + title][1]
 	if leaf != "":
@@ -166,6 +168,7 @@ func _build_gate() -> void:
 	var outside := _hotel.get_node("Outside")
 	outside.piece("ws").add_child(_gate)
 	_gate.global_transform = Transform3D(Basis.IDENTITY, GATE_AT)
+	_hotel.show_with_pieces(_gate, "ws", GATE_AT + Vector3.UP)
 	var iron: ShaderMaterial = outside.iron()
 	var model := GATE.instantiate()
 	for leaf: String in ["a", "b"]:

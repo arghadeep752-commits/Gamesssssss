@@ -7,6 +7,8 @@ extends CanvasLayer
 const FONT: FontFile = preload("res://ui/game_text.ttf")
 const WIDE := 300.0
 
+## For tests: says how long everything takes.
+var tell := false
 var _share := 0.0
 var _picture := Control.new()
 
@@ -52,6 +54,7 @@ func prepare(game: Node) -> void:
 		# The bar is seen before the phone is busy with the next one.
 		await get_tree().process_frame
 		var sample: Node = samples[i]
+		var start := Time.get_ticks_msec()
 		if sample is Control:
 			_picture.add_sibling(sample)
 			move_child(_picture, -1)
@@ -59,6 +62,9 @@ func prepare(game: Node) -> void:
 			view.add_child(sample)
 			sample.global_transform = Transform3D.IDENTITY
 		await RenderingServer.frame_post_draw
+		if tell:
+			var material: ShaderMaterial = sample.material if sample is Control else sample.material_override
+			print("%5d ms %s" % [Time.get_ticks_msec() - start, material.shader.resource_path])
 		sample.queue_free()
 	view.queue_free()
 	main.disable_3d = false

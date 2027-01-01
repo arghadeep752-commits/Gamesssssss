@@ -16,10 +16,14 @@ vec2 night_photo_uv(vec3 way) {
 
 // The photo is much too bright for the night in the game. Only the moon and the
 // brightest stars keep their light, sky and clouds stay dark.
-vec3 night_photo_light(vec3 seen) {
-	float bright = dot(seen, vec3(0.3, 0.5, 0.2));
-	vec3 blue = mix(vec3(bright), seen, 0.80) * vec3(0.92, 0.98, 1.06);
+mediump vec3 night_photo_light(mediump vec3 seen) {
+	mediump float bright = dot(seen, vec3(0.3, 0.5, 0.2));
+	mediump vec3 blue = mix(vec3(bright), seen, 0.80) * vec3(0.92, 0.98, 1.06);
 	// The hills are only a black shape.
 	blue *= smoothstep(0.004, 0.045, bright);
-	return blue * (0.050 + 0.03 * bright + 8.0 * pow(bright, 20.0));
+	// The twentieth power.
+	mediump float much = bright * bright;
+	much *= much;
+	mediump float more = much * much;
+	return blue * (0.050 + 0.03 * bright + 8.0 * more * more * much);
 }

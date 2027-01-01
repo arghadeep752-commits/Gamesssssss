@@ -18,6 +18,7 @@ uniform mediump float bark = 0.0;
 #include "res://hotel/outside/night_lit.gdshaderinc"
 
 varying mediump vec3 lit;
+varying mediump float clear_;
 
 void vertex() {
 	UV /= photo_size;
@@ -27,6 +28,7 @@ void vertex() {
 		vec3 up = CUSTOM0.xyz;
 		VERTEX -= up * smoothstep(reach * 0.72, reach, distance(VERTEX - up, CAMERA_POSITION_WORLD));
 	}
+	clear_ = night_clear(-(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z);
 }
 
 void fragment() {
@@ -39,6 +41,6 @@ void fragment() {
 			discard;
 		}
 	}
-	vec3 color = picture.rgb * tint * mix(1.0, 0.55 + 1.2 * dot(picture.rgb, vec3(1.3)), bark);
-	ALBEDO = night_result(color, night_light(lit), -VERTEX.z, SCREEN_UV, OUTPUT_IS_SRGB);
+	mediump vec3 color = picture.rgb * tint * mix(1.0, 0.55 + 1.2 * dot(picture.rgb, vec3(1.3)), bark);
+	ALBEDO = night_result(color, night_light(lit), clear_, SCREEN_UV, OUTPUT_IS_SRGB);
 }

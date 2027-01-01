@@ -53,7 +53,7 @@ func by_kind() -> void:
 	var planes := root.get_camera_3d().get_frustum()
 	var sums := {}
 	for node: GeometryInstance3D in hotel.find_children("*", "GeometryInstance3D", true, false):
-		if not node.is_visible_in_tree():
+		if not node.is_visible_in_tree() or node.layers == 0:
 			continue
 		var box: AABB = node.global_transform * node.get_aabb()
 		var out := false
@@ -86,6 +86,6 @@ func by_kind() -> void:
 		sum[0] += draws
 		sum[1] += tris
 	var keys := sums.keys()
-	keys.sort_custom(func(a: String, b: String) -> bool: return sums[a][0] > sums[b][0])
-	for key: String in keys.slice(0, 22):
+	keys.sort_custom(func(a: String, b: String) -> bool: return sums[a][1] > sums[b][1])
+	for key: String in keys.slice(0, 26):
 		print("      draws %-46s %3d  %6d" % [key, sums[key][0], sums[key][1]])

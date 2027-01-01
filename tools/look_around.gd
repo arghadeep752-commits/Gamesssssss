@@ -202,6 +202,23 @@ func _join(parts: int) -> void:
 		found.merge(part.get_meta("found"))
 	var size_of := (count + 7) >> 3
 	var hotel_script: GDScript = load("res://hotel/hotel.gd")
+	# Only places the player can walk to, not those in hollow walls or on tables.
+	var map: RID = hotel.get_node("Enemies")._map
+	while NavigationServer3D.map_get_iteration_id(map) == 0:
+		await physics_frame
+	for i in 5:
+		await physics_frame
+	var space: PhysicsDirectSpaceState3D = hotel.get_world_3d().direct_space_state
+	var all := found.size()
+	for spot: Vector3 in found.keys():
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(spot, spot - Vector3.UP * 2.0, 1))
+		if hit.is_empty():
+			found.erase(spot)
+			continue
+		var near := NavigationServer3D.map_get_closest_point(map, hit.position)
+		if absf(near.y - hit.position.y) > 0.5 or Vector2(near.x - hit.position.x, near.z - hit.position.z).length() > 1.3:
+			found.erase(spot)
+	print("places ", found.size(), " of ", all)
 	# Places just beside a cell count as well, and those on stairs for both floors.
 	for spot: Vector3 in found:
 		var mine := {}

@@ -274,6 +274,21 @@ func pieces() -> Array[GeometryInstance3D]:
 	return all
 
 
+## Other things that are only seen together with the pieces around them: [node, numbers
+## of the pieces]
+var _followers: Array[Array] = []
+
+
+## at: a place in the world next to some pieces of the same part of the building.
+func show_with_pieces(node: Node3D, part: String, at: Vector3) -> void:
+	var near: Array[int] = []
+	for i in _pieces.size():
+		var piece := _pieces[i]
+		if _parts["out"].piece(part).is_ancestor_of(piece) and (piece.global_transform * piece.get_aabb()).grow(3.0).has_point(at):
+			near.append(i)
+	_followers.append([node, near])
+
+
 ## Tells whether the list is still the one that seen.res was made for.
 func names_of(list: Array[GeometryInstance3D]) -> int:
 	var names := PackedStringArray()
@@ -292,6 +307,8 @@ func _show_pieces() -> void:
 	var seen: PackedByteArray = _seen.get(cell, PackedByteArray())
 	for i in _pieces.size():
 		_pieces[i].layers = 1 if seen.is_empty() or seen[i >> 3] & (1 << (i & 7)) != 0 else 0
+	for follower: Array in _followers:
+		follower[0].visible = follower[1].any(func(i: int) -> bool: return _pieces[i].layers == 1)
 
 
 static func cell_at(head: Vector3) -> Vector3i:
