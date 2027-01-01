@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>AR PLAYBOY</title>
+<meta name="description" content="Your room is the map. Drones break through your walls. Shoot them, or smash them with your bare hand.">
+<meta name="theme-color" content="#0c0b0a">
+<meta property="og:title" content="AR PLAYBOY"><meta property="og:description" content="Your room is the map. Shoot the drones, or smash them with your bare hand."><meta property="og:image" content="/cover.jpg">
+<link rel="icon" href="icon.svg"><link rel="manifest" href="site.webmanifest"><link rel="preload" href="fonts/display.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="menu">
+<div id="stage"><video id="cam" playsinline muted autoplay></video><canvas id="gl"></canvas></div>
+<div id="hurt"></div>
+<section id="home">
+  <div class="art"></div>
+  <div class="card">
+    <h1>AR<br>PLAYBOY</h1>
+    <p class="lead">Your room is the map. Drones break in through your walls.</p>
+    <button id="go" class="primary" disabled><span>Loading</span><i></i></button>
+    <div class="row"><div id="best"></div><button id="size" class="link">Room: Medium</button></div>
+    <p id="note" class="note">The camera picture stays on your phone.</p>
+  </div>
+</section>
+<section id="scan"><div class="msg"><b>Turn around slowly</b><span>Let the camera see the whole room</span><div class="bar"><i></i></div></div><button id="skip" class="link">Skip</button></section>
+<section id="hud">
+  <div class="tl"><div class="hp"><i></i></div><span id="hpn">100</span></div>
+  <div class="tr"><b id="score">0</b><span id="combo"></span></div>
+  <div class="tc"><span id="wave">Wave 1</span><div id="boss"><i></i></div></div>
+  <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  <div id="ret"><u></u><u></u><u></u><u></u><em></em></div><div id="mark"></div>
+  <div id="arrows"></div><div id="pops"></div>
+  <div id="say"><b></b><span></span></div>
+  <div id="hint"></div>
+  <div class="ammo"><b id="mag">12</b><span id="gun">K9 Widow</span></div>
+  <div class="left"><button id="bhand"><svg viewBox="0 0 24 24"><path d="M7 12V6.2a1.4 1.4 0 0 1 2.8 0V11M9.8 10.6V4.4a1.4 1.4 0 0 1 2.8 0v6.2M12.600 10.800V5.400a1.400 1.400 0 0 1 2.800 0V12M15.400 11.800V8.200a1.400 1.400 0 0 1 2.800 0V14.500c0 3.900-2.300 6.300-5.800 6.300-2.700 0-4.300-1.200-5.600-3.400L4.300 13.300c-.9-1.600 1-2.900 2.200-1.600L7 12.300"/></svg><span>Hand</span></button><button id="bswap"><svg viewBox="0 0 24 24"><path d="M3 8h15l-3.500-3.500M21 16H6l3.500 3.500"/></svg><span>Swap</span></button></div>
+  <div class="right"><button id="baim"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/><path d="M12 2.500v5M12 16.500v5M2.500 12h5M16.500 12h5"/></svg><span>Aim</span></button><button id="brel"><svg viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500M19.500 3v4.500H15"/></svg></button><button id="bfire"><svg viewBox="0 0 24 24"><path d="M12 3.500c1.900 2 2.800 4.300 2.800 7V17H9.200v-6.500c0-2.700.9-5 2.800-7ZM8.500 20.500h7"/></svg><span>Fire</span></button></div>
+</section>
+<section id="over"><div class="card"><h2 id="ot">Down</h2><div class="stats" id="stats"></div><button id="again" class="primary"><span>Play again</span></button><div class="row"><button id="share" class="link">Share score</button><button id="menu" class="link">Menu</button></div></div></section>
+<section id="paused"><div class="card"><h2>Paused</h2><button id="resume" class="primary"><span>Resume</span></button><div class="row"><button id="snd" class="link">Sound: On</button><button id="quit" class="link">Quit</button></div></div></section>
+<script type="module" src="game.js"></script>
+</body>
+</html>

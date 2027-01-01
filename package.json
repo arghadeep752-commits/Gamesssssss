@@ -3,5 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs" }
+  "scripts": { "build": "node build.mjs", "test": "node test/tracker.test.mjs" },
+  "dependencies": { "three": "0.188.0", "@mediapipe/tasks-vision": "1.5.0" },
+  "devDependencies": { "esbuild": "0.28.2" }
 }

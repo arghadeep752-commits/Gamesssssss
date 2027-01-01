@@ -1,0 +1,7 @@
+{
+  "buildCommand": "node build.mjs", "outputDirectory": "dist", "framework": null,
+  "headers": [
+    { "source": "/(.*)", "headers": [ { "key": "Permissions-Policy", "value": "camera=(self), gyroscope=(self), accelerometer=(self), screen-wake-lock=(self), fullscreen=(self)" }, { "key": "X-Content-Type-Options", "value": "nosniff" } ] },
+    { "source": "/(models|hand|fonts)/(.*)", "headers": [ { "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=86400" } ] }
+  ]
+}
