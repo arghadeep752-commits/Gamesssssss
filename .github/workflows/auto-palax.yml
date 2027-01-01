@@ -33,9 +33,11 @@ jobs:
         working-directory: android
         run: |
           mkdir -p ../results && export ADB="$ANDROID_HOME/platform-tools/adb"
-          set -o pipefail
-          gradle -q :app:testDebugUnitTest 2>&1 | tee ../results/unit.txt
+          ok=0; gradle --console=plain :app:testDebugUnitTest > unit.log 2>&1 || ok=1
+          grep -v -E "^> Task|^$" unit.log | tee ../results/unit.txt
+          exit $ok
       - name: Build the test apps
+        if: ${{ !cancelled() }}
         working-directory: android
         env:
           PALAX_RELAY: http://10.0.2.2:8787/functions/v1/palax
@@ -47,6 +49,7 @@ jobs:
           PALAX_VERSION_CODE=2 gradle -q :app:assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../out/test-newer.apk ) 2>&1 | tee ../results/debug.txt
       - name: Build the APK
+        if: ${{ !cancelled() }}
         working-directory: android
         run: |
           set -o pipefail
