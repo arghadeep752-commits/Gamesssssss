@@ -16,7 +16,7 @@ if (await has(mp)) {
   await writeFile(out + '/hand/hand_landmarker.task', Buffer.from(await r.arrayBuffer()));
 }
 const { url } = JSON.parse(await readFile('models.json', 'utf8'));
-if (url && !(await has('public/models'))) {
+if (url && !process.env.SKIP_MODELS) {
   const r = await fetch(url); if (!r.ok) throw new Error('models ' + r.status);
   await writeFile('/tmp/models.tar', Buffer.from(await r.arrayBuffer())); execFileSync('tar', ['xf', '/tmp/models.tar', '-C', out]);
 }

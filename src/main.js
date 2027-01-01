@@ -228,6 +228,7 @@ function tick(now) {
   const z = 1 + ads * (gun && gun.k === 'rifle' ? 0.75 : 0.5); zoom = z; camera.fov = screenFov(video.videoWidth, video.videoHeight, SW, SH, z); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
   video.style.transform = z > 1.002 ? `scale(${z.toFixed(4)})` : '';
   if ((lightT -= dt) < 0 && video.videoWidth) { lightT = 0.4; if (pose.mode !== 'camera') { if (pose.mode === 'gyro') pose._grab(); } const L = clamp((pose.light ?? 120) / 125, 0.3, 1.5); scene.environmentIntensity += (0.55 + 0.75 * L - scene.environmentIntensity) * 0.4; sun.intensity += (0.5 + 1.7 * L - sun.intensity) * 0.4; }
+  arm.visible = game.on;
   if (body.classList.contains('scan')) { scanT += dt; if ((tick.p = (tick.p || 0) - dt) < 0) { tick.p = 0.12; panoPaint(); } const k = Math.max(pose.turned / 3.6, scanT / 14); $('scan').querySelector('i').style.width = Math.min(100, k * 100) + '%'; if (k >= 1) { panoUse(); start(); } }
   if (game.on) step(dt, now); if (scanOrPlay) { if (!game.on) for (const f of foes) f.update(dt * 0.3); rest(dt); hand.update(dt, handOn && game.on, mapPx, SW, SH); renderer.render(scene, camera); }
   // keep it smooth on weak phones by lowering sharpness first

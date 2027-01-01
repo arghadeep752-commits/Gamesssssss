@@ -1,0 +1,23 @@
+// Plays the built game in headless Chrome with a recorded room as the camera.
+import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const require = createRequire(import.meta.url); let pw; try { pw = require('playwright'); } catch { pw = require('/opt/npm-tools/node_modules/playwright'); }
+const [, , out = '/tmp/shots', site = '', cam = '/tmp/room.mjpeg', size = '360x800', mode = ''] = process.argv; fs.mkdirSync(out, { recursive: true });
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.woff': 'font/woff' };
+let url = site; if (!url) { const s = http.createServer((q, r) => { const f = path.join('dist', decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(b); }); }).listen(8123); url = 'http://localhost:8123/'; s.unref(); }
+const [w, h] = size.split('x').map(Number), exe = process.env.CHROME || undefined;
+const b = await pw.chromium.launch({ executablePath: exe, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + cam, '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, permissions: ['camera'] }), p = await c.newPage(); const errs = [];
+p.on('pageerror', e => errs.push('PAGE ' + e.message + ' ' + (e.stack || '').split('\n')[1])); p.on('console', m => { if (m.type() === 'error') errs.push('LOG ' + m.text()); });
+const snap = n => p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 82 }), wait = ms => p.waitForTimeout(ms), ev = (f, a) => p.evaluate(f, a);
+await p.goto(url + '?m=' + (process.env.M || 'm1') + (mode.startsWith('wave') ? '&wave=' + mode.slice(4) : '')); await p.waitForFunction(() => document.getElementById('go').textContent.trim() === 'Play' || /not load/i.test(document.getElementById('note').textContent), null, { timeout: 90000 }); await wait(400); await snap('1-home');
+await p.click('#go'); await p.waitForSelector('body.scan', { timeout: 20000 }); await wait(2500); await snap('2-scan'); await p.click('#skip'); await wait(4800); await snap('3-first');
+console.log(JSON.stringify(await ev(() => ({ mode: __arp.pose.mode, light: __arp.pose.light, foes: __arp.foes.map(f => [f.kind, f.state, +f.dist.toFixed(2), Math.round(f.sx), Math.round(f.sy)]), fps: +__arp.fps.toFixed(1), pr: __arp.pr, err: __arp.pose.tr && +__arp.pose.tr.err.toFixed(1), calls: __arp.renderer.info.render.calls, tris: __arp.renderer.info.render.triangles }))));
+const face = () => ev(() => { const a = __arp, f = a.foes[0]; if (!f) return; f.goal.copy(a.camera.position).add(new a.T.Vector3(0, 0, -1.9).applyQuaternion(a.camera.quaternion)); f.hold = 9; f.pos.lerp(f.goal, 0.95); });
+if (mode !== 'hand') {
+  await face(); await wait(500); await snap('4-facing'); await ev(() => { __arp.foes.forEach(f => f.hp = 9999); __arp.trig = true; }); await wait(260); await snap('5-fire'); await wait(1200); await ev(() => { __arp.trig = false; __arp.ads = true; }); await wait(900); await face(); await wait(300); await snap('6-aim');
+  await ev(() => { __arp.ads = false; __arp.setGun('rifle'); }); await wait(900); await face(); await wait(200); await snap('7-rifle'); await ev(() => { __arp.ads = true; }); await wait(800); await face(); await wait(250); await snap('8-rifle-aim'); await ev(() => { __arp.ads = false; const f = __arp.foes[0]; if (f) { f.hp = 1; f.hit(50, f.pos, true, 'gun'); } }); await wait(160); await snap('9-boom'); await wait(500); await snap('10-debris');
+} else {
+  await ev(() => __arp.setHand(true)); for (let i = 0; i < 40; i++) { await wait(1000); if (await ev(() => __arp.hand.state !== 'loading')) break; } await wait(3000); await face(); await wait(300); await snap('h1'); console.log('hand', JSON.stringify(await ev(() => ({ s: __arp.hand.state, why: __arp.hand.why, pose: __arp.hand.pose, ms: __arp.hand.ms, px: !!__arp.hand.px, size: __arp.hand.size }))));
+  for (let i = 0; i < 4; i++) { await wait(900); await face(); await wait(260); await snap('h' + (i + 2)); } console.log(JSON.stringify(await ev(() => ({ smashed: __arp.game.smashed, score: __arp.game.score, kills: __arp.game.kills }))));
+}
+console.log('errors', errs.length, errs.slice(0, 8)); await b.close();
