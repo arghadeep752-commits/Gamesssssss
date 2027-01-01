@@ -22,7 +22,7 @@ class SetupKeeper : JobService() {
             val jobs = context.getSystemService(JobScheduler::class.java)
             if (!on) jobs.cancel(ID)
             else if (jobs.getPendingJob(ID) == null) jobs.schedule(
-                JobInfo.Builder(ID, ComponentName(context, SetupKeeper::class.java)).setPeriodic(15 * 60_000L).setPersisted(true).build(),
+                JobInfo.Builder(ID, ComponentName(context, SetupKeeper::class.java)).setPeriodic(15 * 60_000L, 5 * 60_000L).setPersisted(true).build(),
             )
         }
     }

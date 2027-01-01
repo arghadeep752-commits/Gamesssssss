@@ -1,7 +1,7 @@
 // Fills in the two lists on Microsoft's download page for Windows 11 on ARM, the same way a
 // visitor would, and hands the resulting link to the app. "stuck" lets the visitor take over.
 (function () {
-  if (window.verdlandAuto) return;
+  if (window.verdlandAuto || location.host !== "www.microsoft.com") return;
   window.verdlandAuto = true;
   var wanted = "@LANGUAGE@", step = 0, waited = 0;
   function pick(list, match) {
@@ -15,8 +15,8 @@
   var timer = setInterval(function () {
     var iso = Array.prototype.find.call(document.links, function (a) { return /\.iso(\?|$)/i.test(a.href); });
     if (iso) { clearInterval(timer); Verdland.link(iso.href); return; }
-    // Each step gets a minute and a half, for slow connections.
-    if (++waited > 180) { clearInterval(timer); Verdland.stuck(); return; }
+    // Each step gets a minute and a half, not counting the time a slow connection needs for the page.
+    if (document.readyState === "complete" && ++waited > 180) { clearInterval(timer); Verdland.stuck(); return; }
     var edition = document.querySelector("#product-edition"), language = document.querySelector("#product-languages");
     var next = document.querySelector("#submit-product-edition"), confirm = document.querySelector("#submit-sku");
     if (step === 0 && edition && next && edition.options.length > 1) {

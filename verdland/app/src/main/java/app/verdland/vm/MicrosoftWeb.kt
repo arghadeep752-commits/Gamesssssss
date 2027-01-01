@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -39,6 +40,11 @@ object MicrosoftWeb {
             @JavascriptInterface fun link(link: String) { post { take(link) } }
             @JavascriptInterface fun stuck() { post { onAnswer(Answer.Stuck) } }
         }, "Verdland")
+        val script = context.assets.open("web/microsoft.js").bufferedReader().use { it.readText() }.replace("@LANGUAGE@", language)
+        // On a slow connection the lists are there long before the page is complete. The script runs only once per page.
+        webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView, percent: Int) { if (percent > 20) view.evaluateJavascript(script, null) }
+        }
         setDownloadListener { url, _, _, _, _ -> take(url) }
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -46,11 +52,7 @@ object MicrosoftWeb {
                 return take(request.url.toString()) || request.url.host?.endsWith("microsoft.com") != true
             }
 
-            override fun onPageFinished(view: WebView, url: String) {
-                if (!url.startsWith("https://www.microsoft.com/")) return
-                val script = context.assets.open("web/microsoft.js").bufferedReader().use { it.readText() }
-                view.evaluateJavascript(script.replace("@LANGUAGE@", language), null)
-            }
+            override fun onPageFinished(view: WebView, url: String) = view.evaluateJavascript(script, null)
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) onAnswer(Answer.Offline)
@@ -70,7 +72,7 @@ object MicrosoftWeb {
         // A page without a size may leave out what it thinks nobody sees.
         page.layout(0, 0, 1080, 1920)
         try {
-            withTimeoutOrNull(300_000) { answer.await() } ?: Answer.Offline
+            withTimeoutOrNull(600_000) { answer.await() } ?: Answer.Offline
         } finally {
             page.destroy()
         }

@@ -129,7 +129,7 @@ class PcService : Service() {
                     setContentText("${gigabytes(s.done)} of ${gigabytes(s.total)}" + (s.waiting?.let { " · " + explain(it) } ?: ""))
                     setProgress(1000, (s.done * 1000 / s.total).toInt(), false)
                 } else {
-                    s.waiting?.let { setContentText(explain(it)) }
+                    s.waiting?.let { w -> setContentText(explain(w).replaceFirstChar { it.uppercase() }) }
                     setProgress(0, 0, true)
                 }
             }

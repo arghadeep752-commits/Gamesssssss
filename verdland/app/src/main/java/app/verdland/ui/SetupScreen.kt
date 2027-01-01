@@ -80,7 +80,7 @@ fun SetupScreen(config: PcConfig, state: PcState, onNewLink: () -> Unit) {
                     ProgressLine(if (state.total > 0) state.done.toFloat() / state.total else null)
                     val amount = if (state.total > 0) "${gigabytes(state.done)} of ${gigabytes(state.total)}" else if (state.done > 0) "${gigabytes(state.done)} so far" else null
                     val now = state.waiting?.let { explain(it) } ?: remaining(state) ?: if (amount == null) "Connecting…" else null
-                    Detail(listOfNotNull(amount, now).joinToString(" · "))
+                    Detail(listOfNotNull(amount, now).joinToString(" · ").replaceFirstChar { it.uppercase() })
                     if (state.waiting == PcState.Waiting.WIFI) SoftButton("Use mobile data", Icons.Globe) { Pc.update { it.copy(mobileData = true) } }
                 }
             }
