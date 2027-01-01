@@ -29,7 +29,7 @@ h1{font-size:min(25vw,112px);line-height:.94;letter-spacing:-.005em}
 #scan b{display:block;font:400 34px/1.05 Display,Impact,sans-serif;text-transform:uppercase}#scan span{display:block;margin-top:6px}
 .bar{height:5px;max-width:260px;margin:18px auto 0;background:rgba(0,0,0,.5)}.bar i{display:block;height:100%;width:0;background:var(--sig)}
 #skip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(22px + var(--sb));padding:0 20px;text-shadow:0 1px 8px #000}
-#hud{pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.75)}#hud button{pointer-events:auto}
+#hud{pointer-events:none;text-shadow:0 0 2px rgba(0,0,0,.85),0 1px 7px rgba(0,0,0,.8)}#hud button{pointer-events:auto}
 .tl{position:absolute;left:16px;top:calc(16px + var(--st));display:flex;align-items:center;gap:8px}
 .hp{width:min(25vw,150px);height:9px;background:rgba(12,11,10,.55);box-shadow:0 0 0 1px rgba(236,230,218,.35)}.hp i{display:block;height:100%;width:100%;background:var(--bone);transition:width .18s}.low .hp i{background:var(--sig)}
 #hpn{font-size:22px;line-height:1}
@@ -46,7 +46,7 @@ h1{font-size:min(25vw,112px);line-height:.94;letter-spacing:-.005em}
 #mark{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0;background:linear-gradient(45deg,transparent 46%,#fff 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#fff 46% 54%,transparent 54%);-webkit-mask:radial-gradient(circle,transparent 5px,#000 6px);mask:radial-gradient(circle,transparent 5px,#000 6px)}#mark.k{background:linear-gradient(45deg,transparent 45%,var(--sig) 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,var(--sig) 45% 55%,transparent 55%);transform:scale(1.35)}
 #arrows b{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px;display:none}#arrows b:before{content:"";position:absolute;inset:4px;background:var(--sig);clip-path:polygon(50% 0,100% 82%,50% 62%,0 82%)}#arrows b.shot:before{background:#fff}
 #pops span{position:absolute;font:400 24px/1 Display,Impact,sans-serif;transition:transform .7s cubic-bezier(.2,.8,.3,1),opacity .7s;white-space:nowrap}
-#say{position:absolute;left:20px;right:20px;top:23%;text-align:center;opacity:0;transition:opacity .25s}#say.on{opacity:1}#say b{display:block;font-size:min(15vw,76px);line-height:.95}#say span{display:block;margin-top:8px;font-size:17px}
+#say{position:absolute;left:20px;right:20px;top:14%;text-align:center;opacity:0;transition:opacity .25s}#say.on{opacity:1}#say b{display:block;font-size:min(15vw,76px);line-height:.95}#say span{display:block;margin-top:8px;font-size:17px}
 #hint{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 48px);top:calc(50% - 150px);padding:9px 14px;background:rgba(12,11,10,.74);border-radius:4px;text-align:center;opacity:0;transition:opacity .25s}#hint.on{opacity:1}
 .ammo{position:absolute;left:104px;bottom:calc(116px + var(--sb))}#mag{font-size:46px;line-height:.9;display:block}#gun{font-size:13px;color:var(--bone)}.dry #mag{color:#ff8a63}
 .left,.right{position:absolute;bottom:calc(24px + var(--sb))}.left{left:18px;display:grid;gap:14px}.right{right:18px;width:206px;height:200px}

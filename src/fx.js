@@ -17,20 +17,7 @@ function noiseTex(n = 128) { // tileable cloud noise
   const t = new T.DataTexture(d, n, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 
-function holeTex(s, big) { // a hole punched in plaster: dark centre, broken rim, cracks
-  return canvas(s, s, (c, w) => {
-    const m = w / 2, r0 = w * (big ? 0.23 : 0.13), n = big ? 34 : 16, pts = Array.from({ length: n }, (_, i) => { const a = i / n * 6.283, r = r0 * R(0.74, 1.22); return [m + Math.cos(a) * r, m + Math.sin(a) * r]; });
-    const path = k => { c.beginPath(); pts.forEach(([x, y], i) => { const X = m + (x - m) * k, Y = m + (y - m) * k; i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.closePath(); };
-    c.lineCap = 'round';
-    for (let i = 0; i < (big ? 17 : 7); i++) { let a = R(0, 6.283), x = m + Math.cos(a) * r0, y = m + Math.sin(a) * r0, l = R(0.3, 1) * (m - r0), wd = big ? 3.4 : 1.6; while (l > 0) { const st = R(4, 13) * w / 256, nx = x + Math.cos(a) * st, ny = y + Math.sin(a) * st; c.strokeStyle = 'rgba(14,11,9,.78)'; c.lineWidth = wd * w / 256; c.beginPath(); c.moveTo(x, y); c.lineTo(nx, ny); c.stroke(); c.strokeStyle = 'rgba(255,250,240,.28)'; c.lineWidth = wd * 0.5 * w / 256; c.beginPath(); c.moveTo(x + 1.4, y + 1.6); c.lineTo(nx + 1.4, ny + 1.6); c.stroke(); x = nx; y = ny; a += R(-0.6, 0.6); wd *= 0.9; l -= st; if (Math.hypot(x - m, y - m) > m * 0.94) break; } }
-    const g = c.createRadialGradient(m, m, r0 * 0.6, m, m, r0 * 2); g.addColorStop(0, 'rgba(20,15,11,.55)'); g.addColorStop(1, 'rgba(20,15,11,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w);
-    path(1.3); c.fillStyle = '#b9ae9d'; c.fill(); path(1.19); c.fillStyle = '#8d8171'; c.fill(); c.save(); path(1.3); c.clip();
-    for (let i = 0; i < (big ? 900 : 120); i++) { c.fillStyle = Math.random() < 0.5 ? 'rgba(60,46,36,.35)' : 'rgba(235,226,210,.35)'; c.fillRect(R(0, w), R(0, w), R(1, 3.5), R(1, 3.5)); } c.restore();
-    if (big) { c.save(); path(1.1); c.clip(); for (let y = m - r0 * 1.4, k = 0; y < m + r0 * 1.4; y += w * 0.062, k++) for (let x = m - r0 * 1.5 - (k % 2) * w * 0.07; x < m + r0 * 1.5; x += w * 0.14) { const v = R(0.8, 1.1); c.fillStyle = `rgb(${128 * v | 0},${62 * v | 0},${44 * v | 0})`; c.fillRect(x, y, w * 0.13, w * 0.053); } c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, w, w); c.restore(); }
-    path(big ? 0.9 : 0.86); c.fillStyle = '#060504'; c.shadowColor = '#000'; c.shadowBlur = w * 0.05; c.fill(); c.shadowBlur = 0;
-    if (big) { c.save(); path(0.9); c.clip(); const h = c.createLinearGradient(0, m - r0, 0, m + r0); h.addColorStop(0, 'rgba(255,96,40,.0)'); h.addColorStop(1, 'rgba(255,96,40,.20)'); c.fillStyle = h; c.fillRect(0, 0, w, w); c.restore(); }
-  });
-}
+const load = new T.TextureLoader(), tex = f => { const t = load.load('fx/' + f); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
 
 const V = new T.Vector3(), W = new T.Vector3();
 
@@ -53,11 +40,11 @@ float body=smoothstep(1.,.15,r+(d-.5)*.9);
 if(c.a<0.){ // fire: white-hot, orange, then soot
  float e=smoothstep(t*1.15-.16,t*1.15+.2,d+.28*(1.-r));float h=clamp(e*(1.35-t*1.7)*body+(1.-r)*.35*(1.-t*2.),0.,1.);
  vec3 f=vec3(1.,.26,.045)*h*1.15+vec3(1.,.66,.26)*smoothstep(.55,1.,h)*.62;float soot=body*e*smoothstep(.12,.5,t)*(1.-t)*.85;
- gl_FragColor=vec4(f*step(.01,h)+vec3(.05,.045,.04)*soot,soot);}
+ gl_FragColor=vec4(f*step(.01,h)+vec3(.05,.045,.04)*soot,max(soot,h*.6));}
 else{float e=smoothstep(t*.9-.1,t*.9+.35,d+.15);float al=body*e*c.a*(1.-t)*min(1.,t*14.);vec3 l=c.rgb*(.62+.55*d+.18*u.y);gl_FragColor=vec4(l*al,al);}}` });
     const pmesh = new T.Mesh(q, pm); pmesh.frustumCulled = false; pmesh.renderOrder = 6; scene.add(pmesh);
 
-    this.small = [0, 1, 2].map(() => holeTex(128, false)); this.bigHole = [0, 1].map(() => holeTex(low ? 256 : 512, true)); this.decals = []; this.plane = new T.PlaneGeometry(1, 1);
+    this.small = ['bullet0.png', 'bullet1.png'].map(tex); this.bigHole = ['breach0.png', 'breach1.png'].map(tex); this.decals = []; this.plane = new T.PlaneGeometry(1, 1);
     const bl = canvas(128, 128, (c, w) => { const g2 = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g2.addColorStop(0, '#fff'); g2.addColorStop(0.16, 'rgba(255,236,200,.95)'); g2.addColorStop(0.4, 'rgba(255,150,60,.35)'); g2.addColorStop(1, 'rgba(255,90,20,0)'); c.fillStyle = g2; c.fillRect(0, 0, w, w); }); this.glowTex = bl;
     this.flashTex = [0, 1, 2].map(() => canvas(128, 128, (c, w) => { const m = w / 2; c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 13; i++) { const a = R(0, 6.283), l = R(0.35, 1) * m, b = R(0.05, 0.16); const g3 = c.createRadialGradient(m, m, 0, m, m, l); g3.addColorStop(0, 'rgba(255,240,205,.95)'); g3.addColorStop(0.5, 'rgba(255,170,70,.55)'); g3.addColorStop(1, 'rgba(255,90,20,0)'); c.fillStyle = g3; c.beginPath(); c.moveTo(m, m); c.arc(m, m, l, a - b, a + b); c.fill(); } }));
     this.shadowTex = canvas(64, 64, (c, w) => { const g4 = c.createRadialGradient(32, 32, 0, 32, 32, 32); g4.addColorStop(0, 'rgba(0,0,0,.55)'); g4.addColorStop(0.5, 'rgba(0,0,0,.25)'); g4.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g4; c.fillRect(0, 0, w, w); });
@@ -82,11 +69,11 @@ else{float e=smoothstep(t*.9-.1,t*.9+.35,d+.15);float al=body*e*c.a*(1.-t)*min(1
   flash(p, i) { this.light.position.copy(p); this.light.intensity = Math.max(this.light.intensity, i); }
   tracer(a, b, color = 0xffb868, w = 0.007) { const t = this.tr[this.ti = (this.ti + 1) % this.tr.length]; t.a = a.clone(); t.b = b.clone(); t.t = 0; t.w = w; t.m.material.color.set(color); t.m.visible = true; }
   decal(p, n, size, big) {
-    const m = new T.Mesh(this.plane, new T.MeshBasicMaterial({ map: (big ? this.bigHole : this.small)[Math.random() * (big ? 2 : 3) | 0], transparent: true, depthWrite: false, toneMapped: false })); m.position.copy(p); m.lookAt(V.copy(p).add(n)); m.rotateZ(R(0, 6.28)); if (big) m.rotation.z = R(-0.3, 0.3); m.scale.setScalar(size); m.renderOrder = -2; m.userData = { t: 0, life: big ? 14 : 9, s: size, big }; this.scene.add(m); this.decals.push(m);
+    const m = new T.Mesh(this.plane, new T.MeshBasicMaterial({ map: (big ? this.bigHole : this.small)[Math.random() * 2 | 0], transparent: true, depthWrite: false, toneMapped: false })); m.position.copy(p); m.lookAt(V.copy(p).add(n)); m.rotateZ(big ? R(-0.15, 0.15) : R(0, 6.28));  m.scale.setScalar(size); m.renderOrder = -2; m.userData = { t: 0, life: big ? 14 : 9, s: size, big }; this.scene.add(m); this.decals.push(m);
     if (this.decals.length > 26) { const o = this.decals.shift(); this.scene.remove(o); o.material.dispose(); }
   }
-  wallHit(p, n) { this.decal(p, n, R(0.10, 0.15)); for (let i = 0; i < 3; i++) this.puff(p, { s0: 0.02, s1: 0.14, d: 0.7, col: 0xcfc4b4, a: 0.5, v: W.copy(n).multiplyScalar(0.6), up: 0.05, j: 0.03 }); this.spark(p, 6, 2, 0xffc080, n, 0.7, 0.3); }
-  breach(p, n, s = 1) { this.decal(p, n, 1.5 * s, true); for (let i = 0; i < (this.low ? 9 : 18); i++) this.puff(p, { s0: 0.12, s1: 0.6 * s, d: 1.7, col: 0xb8ac9b, a: 0.55, v: W.copy(n).multiplyScalar(R(0.3, 1.5)), up: 0.06, j: 0.28 * s }); this.spark(p, 30, 3.4, 0xffa860, n, 0.9, 0.6); this.flash(W.copy(p).addScaledVector(n, 0.3), 14); }
+  wallHit(p, n) { this.decal(p, n, R(0.085, 0.12)); for (let i = 0; i < 3; i++) this.puff(p, { s0: 0.02, s1: 0.14, d: 0.7, col: 0xcfc4b4, a: 0.5, v: W.copy(n).multiplyScalar(0.6), up: 0.05, j: 0.03 }); this.spark(p, 6, 2, 0xffc080, n, 0.7, 0.3); }
+  breach(p, n, s = 1) { this.decal(p, n, 1.35 * s, true); for (let i = 0; i < (this.low ? 9 : 18); i++) this.puff(p, { s0: 0.12, s1: 0.6 * s, d: 1.7, col: 0xb8ac9b, a: 0.55, v: W.copy(n).multiplyScalar(R(0.3, 1.5)), up: 0.06, j: 0.28 * s }); this.spark(p, 30, 3.4, 0xffa860, n, 0.9, 0.6); this.flash(W.copy(p).addScaledVector(n, 0.3), 14); }
   clear() { for (const m of this.decals) { this.scene.remove(m); m.material.dispose(); } this.decals = []; this.sp.l.fill(0); this.pp.t.fill(9); }
   update(dt, eye) {
     const s = this.sp, pa = this.sg.attributes.position.array, ca = this.sg.attributes.color.array;
