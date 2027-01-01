@@ -39,8 +39,8 @@ void main(){float r=length(u);if(r>1.)discard;float t=a.z;vec2 o=vec2(a.y*1.7,a.
 float body=smoothstep(1.,.15,r+(d-.5)*.9);
 if(c.a<0.){ // fire: white-hot, orange, then soot
  float e=smoothstep(t*1.15-.16,t*1.15+.2,d+.28*(1.-r));float h=clamp(e*(1.35-t*1.7)*body+(1.-r)*.35*(1.-t*2.),0.,1.);
- vec3 f=vec3(1.,.26,.045)*h*1.15+vec3(1.,.66,.26)*smoothstep(.55,1.,h)*.62;float soot=body*e*smoothstep(.12,.5,t)*(1.-t)*.85;
- gl_FragColor=vec4(f*step(.01,h)+vec3(.05,.045,.04)*soot,max(soot,h*.6));}
+ vec3 f=mix(vec3(.86,.20,.03),vec3(1.,.60,.22),smoothstep(.45,.95,h));float soot=body*e*smoothstep(.12,.5,t)*(1.-t)*.85;h*=step(.01,h);
+ gl_FragColor=vec4(f*h*1.12+vec3(.05,.045,.04)*soot*(1.-h),max(soot,h*.94));}
 else{float e=smoothstep(t*.9-.1,t*.9+.35,d+.15);float al=body*e*c.a*(1.-t)*min(1.,t*14.);vec3 l=c.rgb*(.62+.55*d+.18*u.y);gl_FragColor=vec4(l*al,al);}}` });
     const pmesh = new T.Mesh(q, pm); pmesh.frustumCulled = false; pmesh.renderOrder = 6; scene.add(pmesh);
 

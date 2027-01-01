@@ -284,7 +284,7 @@ $('go').onclick = async () => {
     b.disabled = false; b.firstElementChild.textContent = 'Try again'; const n = $('note'); n.className = 'note bad'; n.textContent = e.name === 'NotAllowedError' ? 'Camera is blocked. Tap the lock icon next to the address, allow Camera, then try again.' : e.name === 'NotReadableError' ? 'Another app is using the camera. Close it, then try again.' : 'No camera found. Open this page in Chrome on a phone.'; return;
   }
   try { wl = await navigator.wakeLock.request('screen'); } catch { /* optional */ }
-  b.disabled = false; panoStart(); pose.turned = 0; scanT = 0; body.className = 'scan'; setTimeout(() => { if (pose.mode === 'wait') pose.drag(0, 0); }, 1500);
+  b.disabled = false; panoStart(); pose.turned = 0; scanT = 0; body.className = 'scan'; if (matchMedia('(hover: hover) and (pointer: fine)').matches) pose.drag(0, 0); hand.load(new URL('hand/', document.baseURI).href);
 };
 window.__arp = { game, foes, shots, pose, hand, fx, scene, camera, renderer, spawn, start, setGun, setHand, guns, T, get pr() { return pr; }, get fps() { return 1 / slow; }, set trig(v) { trig = v; trigNew = v; }, set ads(v) { wantAds = v; } };
 requestAnimationFrame(tick);

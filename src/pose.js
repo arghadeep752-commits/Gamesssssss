@@ -37,7 +37,7 @@ export class Pose {
     const r = e.rotationRate; if (r && r.alpha != null && (r.alpha || r.beta || r.gamma)) this.hasGyro = true;
     const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
     const s = this.angle(), c = Math.cos(s), n = Math.sin(s), k = /iPhone|iPad/.test(navigator.userAgent) ? -1 : 1;
-    const x = k * (a.x * c + a.y * n), y = k * (-a.x * n + a.y * c), z = k * a.z, t = performance.now(), dt = Math.min(0.1, (t - this.accAt) / 1000 || 0.02);
+    const x = k * (a.x * c - a.y * n), y = k * (a.x * n + a.y * c), z = k * a.z, t = performance.now(), dt = Math.min(0.1, (t - this.accAt) / 1000 || 0.02);
     this.accAt = t; this.acc = this.acc || new Vector3(x, y, z); this.acc.set(x, y, z);
     if (!this.grav.lengthSq()) this.grav.copy(this.acc); this.grav.lerp(this.acc, Math.min(1, dt * 3));
     // footsteps: the up-down beat of walking
