@@ -13,6 +13,9 @@ func _initialize() -> void:
 			list.append([who, clip])
 
 func _process(_delta: float) -> bool:
+	# The game is still loading.
+	if hotel != null and is_instance_valid(hotel.get_node("Enemies").get("_loading")):
+		return false
 	wait += 1
 	if wait < 12:
 		return false

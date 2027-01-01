@@ -3,8 +3,7 @@ extends Node3D
 ## soft halo around the lamps. The light on walls and floors itself is baked.
 ## Positions are in Blender coordinates: x, y (north), height.
 
-const BEAM := preload("res://hotel/moonbeam.gdshader")
-const GLOW := preload("res://hotel/lamp_glow.gdshader")
+const LIGHT := preload("res://hotel/air_light.gdshader")
 ## Made from the lists below by tools/pack.gd.
 const MODEL := preload("res://hotel/model/lights.scn")
 
@@ -168,14 +167,20 @@ func light_at(at: Vector3) -> Array[Vector3]:
 
 ## Everything becomes a child of its room, so it is hidden together with it.
 func build(rooms: Dictionary) -> void:
+	# The OpenGL renderer needs a little more than the other one.
 	var beam := ShaderMaterial.new()
-	beam.shader = BEAM
+	beam.shader = LIGHT
+	beam.set_shader_parameter("color", Vector3(0.42, 0.56, 0.80))
+	beam.set_shader_parameter("strength", 0.0095 * 1.6)
 	var glow := ShaderMaterial.new()
-	glow.shader = GLOW
+	glow.shader = LIGHT
+	glow.set_shader_parameter("kind", 1)
+	glow.set_shader_parameter("strength", 0.050 * 1.5 * 2.35)
 	var model := MODEL.instantiate()
 	for node: GeometryInstance3D in model.get_children():
 		var title := String(node.name)
 		node.material_override = glow if title.begins_with("Halo") else beam
+		node.extra_cull_margin = 1.3 if title.begins_with("Halo") else 0.0
 		node.owner = null
 		model.remove_child(node)
 		rooms[title.get_slice("_", 1)].add_child(node)

@@ -1,10 +1,9 @@
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled, ambient_light_disabled, fog_disabled;
-// VARIANT
 // Tools, keys and the locks of the gate. The colours, how much every place shines
 // and the small bumps come from pictures (UV2) that were made from photos of real
 // metal, rust and wood. night_lights.gd says from where the light comes.
-// NOTE: a sheet of paper with the code of the gate written on it.
+// note: a sheet of paper with the code of the gate written on it.
 
 uniform sampler2D albedo : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 // Red: shine, green: height.
@@ -19,11 +18,10 @@ uniform float in_hand = 0.0;
 uniform float lift = 1.0;
 uniform vec3 night_air = vec3(0.0035, 0.006, 0.013);
 uniform float air_density = 0.018;
-#ifdef NOTE
+uniform bool note = false;
 uniform sampler2D ink : repeat_disable, filter_linear_mipmap;
 uniform ivec4 code = ivec4(0);
 varying float front;
-#endif
 
 #include "res://sky/night_look.gdshaderinc"
 
@@ -33,15 +31,12 @@ varying vec3 world;
 void vertex() {
 	facing = mat3(MODEL_MATRIX) * NORMAL;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-#ifdef NOTE
 	front = NORMAL.y;
-#endif
 	vec4 at = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	at.z = mix(at.z, at.w, in_hand * 0.9);
 	POSITION = at;
 }
 
-#ifdef NOTE
 float writing(vec2 at) {
 	float drawn = 0.0;
 	vec2 head = (at - vec2(0.13, 0.13)) / vec2(0.72, 0.188);
@@ -55,16 +50,13 @@ float writing(vec2 at) {
 	}
 	return drawn;
 }
-#endif
 
 void fragment() {
 	vec3 color = texture(albedo, UV2).rgb;
 	vec2 look = texture(data, UV2).rg;
-#ifdef NOTE
-	if (front > 0.0) {
+	if (note && front > 0.0) {
 		color = mix(color, vec3(0.012, 0.014, 0.035), writing(UV) * 0.92);
 	}
-#endif
 	// Bumps: the slope of the height bends the direction the surface faces.
 	vec3 normal = normalize(facing);
 	vec2 across = dFdx(UV2);

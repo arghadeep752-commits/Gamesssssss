@@ -29,8 +29,9 @@ var shaders := {}
 
 func _initialize() -> void:
 	if OS.get_environment("JOIN") != "":
+		hotel = load("res://hotel/hotel.tscn").instantiate()
+		root.add_child(hotel)
 		_join(int(OS.get_environment("JOIN")))
-		quit()
 		return
 	hotel = load("res://hotel/hotel.tscn").instantiate()
 	root.add_child(hotel)
@@ -38,6 +39,8 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	while hotel.get_node("Enemies")._loading == null or is_instance_valid(hotel.get_node("Enemies")._loading):
+		await process_frame
 	for i in 12:
 		await physics_frame
 	script_ = hotel.get_script()
@@ -188,7 +191,8 @@ func _spots() -> Array[Vector3]:
 
 
 func _join(parts: int) -> void:
-	hotel = load("res://hotel/hotel.tscn").instantiate()
+	for i in 12:
+		await physics_frame
 	var cells := {}
 	var count := 0
 	var found := {}
@@ -216,7 +220,8 @@ func _join(parts: int) -> void:
 			cells[cell] = bits
 	var result := Resource.new()
 	result.set_meta("seen", cells)
-	result.set_meta("count", count)
+	assert(hotel.pieces().size() == count)
+	result.set_meta("names", hotel.names_of(hotel.pieces()))
 	ResourceSaver.save(result, "res://hotel/model/seen.res", ResourceSaver.FLAG_COMPRESS)
 	var sum := 0
 	for cell: Vector3i in cells:
@@ -225,4 +230,4 @@ func _join(parts: int) -> void:
 				sum += byte & 1
 				byte >>= 1
 	print("cells ", cells.size(), ", pieces ", count, ", seen on average ", sum / cells.size())
-	hotel.free()
+	quit()

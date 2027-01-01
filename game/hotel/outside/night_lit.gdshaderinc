@@ -1,5 +1,5 @@
 // Light and night air for everything outside that is not drawn with
-// hotel_surface.gdshader. The numbers are the same as there.
+// hotel/surfaces.gdshader. The numbers are the same as there.
 
 #include "res://sky/night_look.gdshaderinc"
 

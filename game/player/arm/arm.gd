@@ -4,7 +4,8 @@ extends Node3D
 ## Blender; its fingers are moved here, so they always reach the right place.
 
 const Item := preload("res://items/item.gd")
-const MODEL := preload("res://player/arm/arm.glb")
+const MODEL := preload("res://hotel/model/arm.scn")
+const Bones := preload("res://hotel/bones.gd")
 const SHADER := preload("res://player/arm/arm.gdshader")
 const FINGERS: Array[String] = ["index", "middle", "ring", "little"]
 
@@ -39,6 +40,7 @@ var _bones := {}
 ## pose: [rotation of every bone, the place that touches, seen from the arm]
 var _poses := {}
 var _materials: Array[ShaderMaterial] = []
+var _meshes: Array[MeshInstance3D] = []
 var _light: Array[Vector3] = []
 var _light_wait := 0.0
 
@@ -73,9 +75,7 @@ func _ready() -> void:
 		var sleeve := mesh.name == "Sleeve"
 		var material := ShaderMaterial.new()
 		material.shader = SHADER
-		if sleeve:
-			material.shader = Shader.new()
-			material.shader.code = SHADER.code.replace("// VARIANT\n", "#define SLEEVE\n").replace("cull_back", "cull_disabled")
+		material.set_shader_parameter("sleeve", sleeve)
 		material.set_shader_parameter("albedo", load("res://player/arm/%s" % ("knit.jpg" if sleeve else "skin.png")))
 		material.set_shader_parameter("bumps", load("res://player/arm/%s" % ("knit_bumps.jpg" if sleeve else "skin_bumps.png")))
 		mesh.material_override = material
@@ -83,11 +83,13 @@ func _ready() -> void:
 		# Its place on the screen is not its place in the world.
 		mesh.extra_cull_margin = 2.0
 		_materials.append(material)
+		_meshes.append(mesh)
 	for pose: String in POSES:
 		_poses[pose] = _learn(pose)
 	_now = _poses["rest"][0].duplicate()
 	# Shown for a moment behind the closed eyes at the start, so that nothing has to be
 	# prepared when it is needed.
+	_bend_skin()
 	position = Vector3(0.0, 0.0, -0.4)
 	for i in 3:
 		await get_tree().process_frame
@@ -128,6 +130,11 @@ func _learn(title: String) -> Array:
 func _apply(turns: Array[Quaternion]) -> void:
 	for i in turns.size():
 		_skeleton.set_bone_pose_rotation(i, turns[i])
+
+
+func _bend_skin() -> void:
+	for mesh in _meshes:
+		mesh.material_override.set_shader_parameter("bones", Bones.rows(_skeleton, mesh))
 
 
 # ---- What it does ----
@@ -269,6 +276,7 @@ func _process(delta: float) -> void:
 				return
 	_place()
 	_apply(_now)
+	_bend_skin()
 	_update_light(delta)
 
 

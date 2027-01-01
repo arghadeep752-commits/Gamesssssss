@@ -35,6 +35,7 @@ func _initialize() -> void:
 	_plants()
 	_enemy("granny")
 	_enemy("grandpa")
+	_enemy("arm", "res://player/arm/arm.glb")
 	print("triangles ", total[0], ", in the simplest versions ", total[1])
 	quit()
 
@@ -132,7 +133,30 @@ func _sort(mesh: Mesh, light: String, cut: bool) -> Dictionary:
 					to[4].append(numbers[0])
 					to[5].append_array(numbers[1])
 				to[6].append(seen[at])
-	return result
+			if kind == "both":
+				# Seen from behind as well.
+				to[6].append_array([to[6][-3], to[6][-1], to[6][-2]])
+	return _join_both(result)
+
+
+# What is seen from both sides is drawn together with the rest.
+func _join_both(pieces: Dictionary) -> Dictionary:
+	for piece: String in pieces:
+		var parts: Dictionary = pieces[piece]
+		if not parts.has("both"):
+			continue
+		var more: Array = parts["both"]
+		parts.erase("both")
+		if not parts.has("plain"):
+			parts["plain"] = more
+			continue
+		var to: Array = parts["plain"]
+		var first: int = to[0].size()
+		for corner: int in more[6]:
+			to[6].append(first + corner)
+		for k in 6:
+			to[k].append_array(more[k])
+	return pieces
 
 
 func _cell(a: Vector3, b: Vector3, c: Vector3, size: float) -> Vector4i:
@@ -173,7 +197,7 @@ func _uv(uv: Vector2, numbers: Array) -> Vector2:
 
 func _mesh(parts: Dictionary, simpler := true) -> ArrayMesh:
 	var made := ImporterMesh.new()
-	for kind: String in ["plain", "polish", "both"]:
+	for kind: String in ["plain", "polish"]:
 		if not parts.has(kind):
 			continue
 		var from: Array = parts[kind]
@@ -387,20 +411,17 @@ func _lights() -> void:
 	root.name = "Lights"
 	for room: String in lights.WINDOWS:
 		root.add_child(_instance("Beam_" + room, _beams(lights.WINDOWS[room]), Transform3D.IDENTITY))
-	var disc := _disc([0.0, 0.05, 0.11, 0.18, 0.27, 0.38, 0.52, 0.76], 14, func(r: float) -> float:
-		# A bright heart and a wide, weak ring of haze.
-		return pow(1.0 - r, 2.0) * (0.45 + 1.9 * exp(-r * r * 14.0)) / 2.35 if r < 0.75 else 0.0)
 	for room: String in lights.LAMPS:
-		var halos := MultiMeshInstance3D.new()
-		halos.name = "Halo_" + room
-		halos.multimesh = _halos(lights.LAMPS[room], lights.KINDS, disc)
-		halos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(halos)
+		root.add_child(_instance("Halo_" + room, _halos(lights.LAMPS[room], lights.KINDS), Transform3D.IDENTITY))
 	lights.free()
 	# The light around the things to find, see items/glow.gdshader.
 	var glow := _disc([0.0, 0.08, 0.17, 0.27, 0.38, 0.5, 0.63, 0.78, 0.94], 16, func(r: float) -> float:
 		return exp(-r * r * 5.0) * (1.0 - smoothstep(0.75, 1.0, r)) if r < 0.93 else 0.0)
 	ResourceSaver.save(glow, "res://items/glow.res", ResourceSaver.FLAG_COMPRESS)
+	# The light around an eye, see enemies/enemy.gd.
+	var eye := _disc([0.0, 0.06, 0.12, 0.19, 0.27, 0.37, 0.5, 0.7, 1.0], 12, func(r: float) -> float:
+		return pow(1.0 - r, 2.0) * 0.35 + exp(-r * r * 22.0))
+	ResourceSaver.save(eye, "res://enemies/eye_glow.res", ResourceSaver.FLAG_COMPRESS)
 	_save(root, "lights")
 
 
@@ -422,20 +443,32 @@ func _disc(rings: Array, parts: int, light: Callable) -> ArrayMesh:
 	return tool.commit()
 
 
-func _halos(lamps: Dictionary, kinds: Dictionary, disc: Mesh) -> MultiMesh:
-	var all := []
+# All halos of a room. Every point is in the middle of its lamp, UV says how far it
+# has to be moved on the screen, in metres.
+func _halos(lamps: Dictionary, kinds: Dictionary) -> ArrayMesh:
+	const PARTS := 14
+	var rings := [0.0, 0.05, 0.11, 0.18, 0.27, 0.38, 0.52, 0.76]
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var first := 0
 	for kind: String in lamps:
 		for at: Array in lamps[kind]:
-			all.append([_to_godot(Vector3(at[0], at[1], at[2])), kinds[kind][0], kinds[kind][1]])
-	var result := MultiMesh.new()
-	result.transform_format = MultiMesh.TRANSFORM_3D
-	result.use_colors = true
-	result.mesh = disc
-	result.instance_count = all.size()
-	for i in all.size():
-		result.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * all[i][1]), all[i][0]))
-		result.set_instance_color(i, all[i][2])
-	return result
+			for r: float in rings:
+				# A bright heart and a wide, weak ring of haze.
+				var light := pow(1.0 - r, 2.0) * (0.45 + 1.9 * exp(-r * r * 14.0)) / 2.35 if r < 0.75 else 0.0
+				for k in PARTS:
+					tool.set_color(kinds[kind][1] * light)
+					tool.set_normal(Vector3.BACK)
+					tool.set_uv(Vector2(cos(TAU * k / PARTS), sin(TAU * k / PARTS)) * r * 0.5 * kinds[kind][0])
+					tool.add_vertex(_to_godot(Vector3(at[0], at[1], at[2])))
+			for i in rings.size() - 1:
+				for k in PARTS:
+					var a := first + i * PARTS + k
+					var b := first + i * PARTS + (k + 1) % PARTS
+					for corner: int in [a, b, b + PARTS, a, b + PARTS, a + PARTS]:
+						tool.add_index(corner)
+			first += rings.size() * PARTS
+	return tool.commit()
 
 
 const SHEETS := 3
@@ -570,13 +603,15 @@ func _outlines() -> void:
 	_save(root, "outlines")
 
 
-# ---- Grass and ferns ----
+# ---- Grass, ferns and firs ----
 
-# In pieces, and with the light of the ground below every tuft.
+# In pieces, and with the light at their place as the colour of every point.
+# CUSTOM0: from the root to the point, so that far tufts can shrink.
 func _plants() -> void:
 	var light := Image.load_from_file(ProjectSettings.globalize_path("res://hotel/light_night/Z_out_ground.png"))
 	var root := Node3D.new()
 	root.name = "Plants"
+	var outside: Node = load("res://hotel/outside/outside.glb").instantiate()
 	for side: String in ["s", "n", "w", "e"]:
 		for kind: String in ["grass", "ferns"]:
 			var file := "res://hotel/outside/%s_%s.res" % [kind, side]
@@ -588,36 +623,101 @@ func _plants() -> void:
 				var at := all.get_instance_transform(i)
 				cells.get_or_add(Vector2i(floori(at.origin.x / PIECE_OUTSIDE), floori(at.origin.z / PIECE_OUTSIDE)), []).append(at)
 			for cell: Vector2i in cells:
-				var made := MultiMesh.new()
-				made.transform_format = MultiMesh.TRANSFORM_3D
-				made.use_custom_data = true
-				made.mesh = all.mesh
-				made.instance_count = cells[cell].size()
-				for i in made.instance_count:
-					var at: Transform3D = cells[cell][i]
-					made.set_instance_transform(i, at)
-					var x := (at.origin.x + 37.0) / 74.0 * light.get_width() - 0.5
-					var y := (at.origin.z + 29.0) / 76.0 * light.get_height() - 0.5
-					var a := Vector2i(floori(x), floori(y))
-					var sum := Color(0, 0, 0, 0)
-					for k: Array in [[0, 0], [1, 0], [0, 1], [1, 1]]:
-						var share := (1.0 - absf(x - a.x - k[0])) * (1.0 - absf(y - a.y - k[1]))
-						sum += light.get_pixel(clampi(a.x + k[0], 0, light.get_width() - 1), clampi(a.y + k[1], 0, light.get_height() - 1)) * share
-					made.set_instance_custom_data(i, sum)
-				var node := MultiMeshInstance3D.new()
-				node.name = "%s_%s_%d_%d" % [side, kind, cell.x + 10, cell.y + 10]
-				node.multimesh = made
-				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				root.add_child(node)
+				var tufts := _points()
+				for at: Transform3D in cells[cell]:
+					var below := _light_below(light, at.origin)
+					_add_plant(tufts, all.mesh.surface_get_arrays(0), at, func(point: Vector3, _old: Color) -> Color:
+						return below * lerpf(0.66, 1.06, clampf(point.y * 3.0, 0.0, 1.0)))
+				root.add_child(_plant_node("%s_%s_%d_%d" % [side, kind, cell.x + 10, cell.y + 10], [tufts], ["x_" + kind]))
+	# The firs of the wood. How much moon they get depends on the side.
+	var moon := Vector3(-0.26, 0.50, 0.82).normalized()
+	var moon_flat := Vector3(moon.x, 0.0, moon.z).normalized()
+	var woods := {}
+	for node in outside.get_children():
+		if not node.name.begins_with("FirAt_"):
+			continue
+		var at: Transform3D = node.transform
+		var side := "w" if at.origin.x < 0.0 else "e"
+		if at.origin.z > 17.0 and absf(at.origin.x) < at.origin.z + 12.0:
+			side = "s"
+		elif at.origin.z < -17.0 and absf(at.origin.x) < -at.origin.z + 12.0:
+			side = "n"
+		var wood: Array = woods.get_or_add("%s_firs_%d_%d" % [side, floori(at.origin.x / 30.0) + 10, floori(at.origin.z / 30.0) + 10], [_points(), _points()])
+		var mesh: Mesh = outside.get_node("Fir_" + node.name.get_slice("_", 1)).mesh
+		for s in mesh.get_surface_count():
+			var needles := mesh.surface_get_material(s).resource_name == "x_fir"
+			_add_plant(wood[1 if needles else 0], mesh.surface_get_arrays(s), at, func(point: Vector3, old: Color) -> Color:
+				var outward := (at.basis * Vector3(point.x, 0.0, point.z) + Vector3.ONE * 0.0001).normalized()
+				var turned := 0.55 + 0.45 * outward.dot(moon_flat)
+				var seen := (Vector3(0.046, 0.064, 0.110) * 0.7 + Vector3(0.52, 0.69, 0.95) * 0.40 * turned * old.r) * old.r / 2.5
+				return Color(pow(seen.x, 1.0 / 3.0), pow(seen.y, 1.0 / 3.0), pow(seen.z, 1.0 / 3.0)))
+	for title: String in woods:
+		root.add_child(_plant_node(title, woods[title], ["x_bark", "x_fir"]))
 	_save(root, "plants")
+
+
+func _points() -> Array:
+	return [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedColorArray(), PackedFloat32Array(), PackedInt32Array()]
+
+
+func _light_below(light: Image, at: Vector3) -> Color:
+	var x := (at.x + 37.0) / 74.0 * light.get_width() - 0.5
+	var y := (at.z + 29.0) / 76.0 * light.get_height() - 0.5
+	var a := Vector2i(floori(x), floori(y))
+	var sum := Color(0, 0, 0, 0)
+	for k: Array in [[0, 0], [1, 0], [0, 1], [1, 1]]:
+		sum += light.get_pixel(clampi(a.x + k[0], 0, light.get_width() - 1), clampi(a.y + k[1], 0, light.get_height() - 1)) * (1.0 - absf(x - a.x - k[0])) * (1.0 - absf(y - a.y - k[1]))
+	return sum
+
+
+func _add_plant(to: Array, from: Array, at: Transform3D, lit: Callable) -> void:
+	var first: int = to[0].size()
+	for i in from[Mesh.ARRAY_VERTEX].size():
+		var point: Vector3 = from[Mesh.ARRAY_VERTEX][i]
+		var place := at * point
+		to[0].append(place)
+		to[1].append(Vector3.UP)
+		to[2].append(from[Mesh.ARRAY_TEX_UV][i])
+		var color: Color = lit.call(point, from[Mesh.ARRAY_COLOR][i] if from[Mesh.ARRAY_COLOR] != null else Color.WHITE)
+		to[3].append(color.clamp())
+		var up := place - at.origin
+		to[4].append_array([up.x, up.y, up.z])
+	if from[Mesh.ARRAY_INDEX] != null:
+		for corner: int in from[Mesh.ARRAY_INDEX]:
+			to[5].append(first + corner)
+	else:
+		for i in from[Mesh.ARRAY_VERTEX].size():
+			to[5].append(first + i)
+
+
+func _plant_node(title: String, surfaces: Array, names: Array) -> MeshInstance3D:
+	var made := ImporterMesh.new()
+	for s in surfaces.size():
+		var from: Array = surfaces[s]
+		if from[0].is_empty():
+			continue
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = from[0]
+		arrays[Mesh.ARRAY_NORMAL] = from[1]
+		arrays[Mesh.ARRAY_TEX_UV] = from[2]
+		arrays[Mesh.ARRAY_COLOR] = from[3]
+		arrays[Mesh.ARRAY_CUSTOM0] = from[4]
+		arrays[Mesh.ARRAY_INDEX] = from[5]
+		var material := StandardMaterial3D.new()
+		material.resource_name = names[s]
+		made.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, material, names[s], Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
+		total[0] += from[5].size() / 3
+		total[1] += from[5].size() / 3
+	return _instance(title, made.get_mesh(), Transform3D.IDENTITY)
 
 
 # ---- Granny and Grandpa ----
 
 # Their skin follows the bones in enemies/enemy.gdshader and not by the engine,
-# which is very slow on some cheap phones.
-func _enemy(title: String) -> void:
-	var scene: Node = load("res://enemies/%s_model.scn" % title).instantiate()
+# which is very slow on some cheap phones. The same for the arm of the player.
+func _enemy(title: String, file := "res://enemies/%s_model.scn") -> void:
+	var scene: Node = load(file % title if "%" in file else file).instantiate()
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		if node.skin == null:
 			continue
@@ -647,8 +747,9 @@ func _enemy(title: String) -> void:
 			weights[i * 4 + best] += left
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
-		for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
-			arrays[k] = from[k]
+		for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
+			if k != Mesh.ARRAY_TANGENT or title == "arm":
+				arrays[k] = from[k]
 		arrays[Mesh.ARRAY_CUSTOM0] = which
 		arrays[Mesh.ARRAY_CUSTOM1] = weights
 		var made := ArrayMesh.new()

@@ -11,7 +11,7 @@ const Messages := preload("res://mission/messages.gd")
 const Escape := preload("res://mission/escape.gd")
 const PROP := preload("res://mission/prop.gdshader")
 const DISPLAY := preload("res://mission/display.gdshader")
-const SHADOW := preload("res://items/item_shadow.gdshader")
+const SHADOW := preload("res://items/shadow.gdshader")
 const PROPS := preload("res://mission/props.glb")
 const OUTLINES := preload("res://hotel/model/outlines.scn")
 const GATE := preload("res://hotel/outside/gate.glb")
@@ -84,7 +84,7 @@ var _typed: Array[int] = []
 ## Where he looked before: to the side, up and down.
 var _looked := Vector2.ZERO
 var _digits: ShaderMaterial
-var _led := StandardMaterial3D.new()
+var _led := ShaderMaterial.new()
 var _meshes := {}
 var _outlines: Node
 
@@ -132,8 +132,7 @@ func _material(atlas: String) -> ShaderMaterial:
 		var made := ShaderMaterial.new()
 		made.shader = PROP
 		if atlas == "note":
-			made.shader = Shader.new()
-			made.shader.code = PROP.code.replace("// VARIANT\n", "#define NOTE\n")
+			made.set_shader_parameter("note", true)
 			made.set_shader_parameter("ink", load("res://mission/note_ink.png"))
 			made.set_shader_parameter("code", Vector4i(code[0], code[1], code[2], code[3]))
 		var pictures := "items" if atlas == "note" else atlas
@@ -199,8 +198,10 @@ func _build_gate() -> void:
 			_gate.add_child(nut)
 			nut.position = first.position + Vector3(at.x, at.y, 0.0)
 		_nuts.append(nut)
-	_led.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_led.albedo_color = Color(0.05, 0.008, 0.006)
+	_led.shader = SHADOW
+	_led.set_shader_parameter("kind", 3)
+	_led.set_shader_parameter("strength", 1.0)
+	_led.set_shader_parameter("color", Vector3(0.05, 0.008, 0.006))
 	_part("led", "a").material_override = _led
 	var shown := MeshInstance3D.new()
 	shown.mesh = QuadMesh.new()
@@ -289,6 +290,9 @@ func _put_item(kind: String, at: Vector3, turn: float) -> void:
 	shadow.position = Vector3(box.get_center().x, box.position.y + 0.002, box.get_center().z)
 	shadow.material_override = ShaderMaterial.new()
 	shadow.material_override.shader = SHADOW
+	shadow.material_override.set_shader_parameter("kind", 2)
+	shadow.material_override.set_shader_parameter("color", Vector3(0.001, 0.0012, 0.002))
+	shadow.material_override.set_shader_parameter("strength", 0.62)
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	item.add_child(shadow)
 	# The knock on the floor, and on top of it the sound of what it is made of.
@@ -568,7 +572,7 @@ func _put_battery() -> void:
 	play_sound("battery_in", battery.global_position, 3.0)
 	await _wait(0.45)
 	_power = true
-	_led.albedo_color = Color(1.0, 0.06, 0.03)
+	_led.set_shader_parameter("color", Vector3(1.0, 0.06, 0.03))
 	_show_digits()
 	_digits.set_shader_parameter("strength", 1.0)
 	play_sound("keypad_on", battery.global_position, -4.0)
@@ -699,7 +703,7 @@ func _press(key: String) -> void:
 
 func _check_code() -> void:
 	if _typed == Array(code, TYPE_INT, "", null):
-		_led.albedo_color = Color(0.05, 1.0, 0.12)
+		_led.set_shader_parameter("color", Vector3(0.05, 1.0, 0.12))
 		play_sound("keypad_open", _at(Vector3(0, 1.9, 0)), 2.0)
 		var plate: Node3D = _parts["armature"]
 		create_tween().tween_property(plate, "position:z", plate.position.z + 0.02, 0.1).set_delay(0.44)

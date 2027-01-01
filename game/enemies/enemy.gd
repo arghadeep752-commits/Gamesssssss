@@ -9,8 +9,9 @@ enum State { PATROL, LOOK, CHASE, SEARCH, LIFT_CALL, LIFT_ENTER, LIFT_RIDE, LIFT
 const LIFT_FRONT := Vector3(7.0, 0.0, -4.1)
 const LIFT_INSIDE := Vector3(7.0, 0.0, -6.5)
 
-const EYE_GLOW := preload("res://enemies/eye_glow.gdshader")
-const SHADER := preload("res://enemies/enemy.gdshader")
+const EYE_GLOW := preload("res://hotel/air_light.gdshader")
+const EYE_DISC := preload("res://enemies/eye_glow.res")
+const Bones := preload("res://hotel/bones.gd")
 const GRANDPA_HEAD := "head_06"
 ## Middle of his eyes, measured from the head bone.
 const GRANDPA_EYES: Array[Vector3] = [Vector3(0.00137, 0.00496, -0.00211), Vector3(-0.00123, 0.00494, -0.00208)]
@@ -80,9 +81,8 @@ var _light_clock := 0.0
 var _light: Array[Vector3] = []
 var _light_goal: Array[Vector3] = []
 var _materials: Array[ShaderMaterial] = []
-## Meshes that follow the bones: [skeleton, bones, how they were at first, material]
-var _skins: Array[Array] = []
-static var _skin_shader: Shader
+## Meshes that follow the bones.
+var _skins: Array[MeshInstance3D] = []
 var _animation: AnimationPlayer
 var _eye_glow := ShaderMaterial.new()
 var _head: Node3D
@@ -101,11 +101,8 @@ func _ready() -> void:
 		mesh.material_override = material
 		_materials.append(material)
 		if mesh.has_meta("bones"):
-			if _skin_shader == null:
-				_skin_shader = Shader.new()
-				_skin_shader.code = SHADER.code.replace("// VARIANT\n", "#define SKIN\n")
-			material.shader = _skin_shader
-			_skins.append([mesh.get_parent(), mesh.get_meta("bones"), mesh.get_meta("binds"), material])
+			material.set_shader_parameter("skinned", true)
+			_skins.append(mesh)
 			var size := 2.4 / mesh.global_basis.get_scale().x
 			mesh.custom_aabb = AABB(mesh.global_transform.affine_inverse() * (global_position + Vector3.UP) - Vector3.ONE * size * 0.5, Vector3.ONE * size)
 	# The bones are ready when this runs.
@@ -126,8 +123,6 @@ func _show_up(value: bool) -> void:
 	_light_clock = 0.0
 
 
-## Bends the skin. The engine could do this as well, but on some cheap phones
-## that takes longer than everything else together.
 func _process(_delta: float) -> void:
 	if visible and _is_hidden():
 		_show_up(false)
@@ -137,27 +132,17 @@ func _process(_delta: float) -> void:
 	var way := global_position + Vector3.UP - camera.global_position
 	if way.length() > 3.0 and way.dot(-camera.global_basis.z) < -1.5:
 		return
-	for skin: Array in _skins:
-		var skeleton: Skeleton3D = skin[0]
-		var bones: PackedInt32Array = skin[1]
-		var binds: Array = skin[2]
-		var rows := PackedVector4Array()
-		rows.resize(bones.size() * 3)
-		for i in bones.size():
-			var at := skeleton.get_bone_global_pose(bones[i]) * (binds[i] as Transform3D)
-			var x := at.basis.x
-			var y := at.basis.y
-			var z := at.basis.z
-			var o := at.origin
-			rows[i * 3] = Vector4(x.x, y.x, z.x, o.x)
-			rows[i * 3 + 1] = Vector4(x.y, y.y, z.y, o.y)
-			rows[i * 3 + 2] = Vector4(x.z, y.z, z.z, o.z)
-		skin[3].set_shader_parameter("bones", rows)
+	for mesh in _skins:
+		mesh.material_override.set_shader_parameter("bones", Bones.rows(mesh.get_parent(), mesh))
 
 
 ## Both eyes shine white in the dark, with a little light around them.
 func _light_eyes(body: Node) -> void:
 	_eye_glow.shader = EYE_GLOW
+	_eye_glow.set_shader_parameter("kind", 3)
+	_eye_glow.set_shader_parameter("color", Vector3(0.93, 0.97, 1.0))
+	_eye_glow.set_shader_parameter("size", 0.085)
+	_eye_glow.set_shader_parameter("strength", 0.34)
 	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		var material: ShaderMaterial = mesh.material_override
 		var shine: Texture2D = material.get_shader_parameter("shine")
@@ -197,7 +182,7 @@ func _light_eyes(body: Node) -> void:
 		material.set_shader_parameter("shine_strength", eye_light)
 		for eye: Vector3 in eyes:
 			var glow := MeshInstance3D.new()
-			glow.mesh = QuadMesh.new()
+			glow.mesh = EYE_DISC
 			glow.material_override = _eye_glow
 			glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			glow.extra_cull_margin = 0.5

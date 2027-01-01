@@ -4,7 +4,7 @@ extends Node3D
 
 const OUTLINE := preload("res://items/outline.gdshader")
 const MASK := preload("res://items/outline_mask.gdshader")
-const GLOW := preload("res://items/glow.gdshader")
+const GLOW := preload("res://hotel/air_light.gdshader")
 const DISC := preload("res://items/glow.res")
 
 ## All things share these.
@@ -19,7 +19,12 @@ func setup(mesh: Mesh, smooth: Mesh) -> void:
 	if _outline == null:
 		_outline = _material(OUTLINE, 21)
 		_mask = _material(MASK, 20)
+		_mask.set_shader_parameter("kind", 1)
+		_mask.set_shader_parameter("strength", 0.0)
 		_glow = _material(GLOW, 19)
+		_glow.set_shader_parameter("kind", 2)
+		_glow.set_shader_parameter("size", 0.52)
+		_glow.set_shader_parameter("color", Vector3(1.0, 0.72, 0.26))
 	# First the shape itself, so that the line stays outside of it.
 	_add(smooth, _mask)
 	_add(smooth, _outline)

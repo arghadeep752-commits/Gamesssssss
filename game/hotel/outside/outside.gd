@@ -41,43 +41,37 @@ var _area := ""
 ## Called by hotel.gd. "dress" puts photo and baked light on a mesh.
 func build(dress: Callable) -> void:
 	var model: Node = get_node("Model")
-	var firs := {}
-	var places := {}
 	for node in model.get_children():
 		var title := String(node.name)
-		if title.begins_with("FirAt_"):
-			var side := _side_of(node.global_position)
-			var key := [side, int(title.get_slice("_", 1))]
-			places.get_or_add(key, []).append(node.global_transform)
-			node.queue_free()
-		elif title.begins_with("Fir_"):
-			firs[int(title.get_slice("_", 1))] = node
-			node.hide()
+		if title.begins_with("Fir"):
+			# They are a part of plants.scn.
+			node.free()
 		elif title.begins_with("Z_out_"):
 			var part := title.trim_prefix("Z_out_")
 			_parts[part] = node
 			_dress(node, part, dress)
-	for key: Array in places:
-		_plant_firs(key[0], firs[key[1]].mesh, places[key])
-	var tufts := PLANTS.instantiate()
-	for node: MultiMeshInstance3D in tufts.get_children():
-		var grass := "grass" in node.name
-		var values := {}
-		if grass:
-			values["photo_size"] = Vector2(1.0 / 3.0, 1.0)
-			values["tint"] = Vector3(1.35, 1.20, 1.05)
-			values["reach"] = 21.0
-		else:
-			values["tint"] = Vector3(1.0, 1.0, 0.95)
-			values["reach"] = 45.0
-		node.material_override = _plant("TUFT CUT", "grass_tufts.png" if grass else "fern.png", values)
-		# The distance counts from the middle of these 14 x 14 metres.
-		node.visibility_range_end = values["reach"] + 10.0
+	var plants := PLANTS.instantiate()
+	for node: MeshInstance3D in plants.get_children():
+		for i in node.mesh.get_surface_count():
+			var material: ShaderMaterial
+			match node.mesh.surface_get_material(i).resource_name:
+				"x_grass":
+					material = _plant("grass_tufts.png", {"photo_size": Vector2(3.0, 1.0), "tint": Vector3(1.35, 1.20, 1.05), "reach": 21.0, "cut_out": 0.42})
+				"x_ferns":
+					material = _plant("fern.png", {"tint": Vector3(1.0, 1.0, 0.95), "reach": 45.0, "cut_out": 0.42})
+				"x_fir":
+					material = _plant("fir_twig.png", {"tint": Vector3(0.62, 0.70, 0.62), "cut_out": 0.38})
+				_:
+					material = _plant("bark_brown_02.jpg", {"tint": Vector3(0.8, 0.8, 0.8)})
+			node.set_surface_override_material(i, material)
+			if material.get_shader_parameter("reach") != null:
+				# The distance counts from the middle of these 14 x 14 metres.
+				node.visibility_range_end = material.get_shader_parameter("reach") + 10.0
 		node.owner = null
-		tufts.remove_child(node)
+		plants.remove_child(node)
 		add_child(node)
 		_plants[node.name.left(1)].append(node)
-	tufts.free()
+	plants.free()
 	_frame_front_door()
 	_smooth_porch_steps()
 
@@ -101,7 +95,7 @@ func _frame_front_door() -> void:
 		along += a.distance_to(b)
 	var frame := MeshInstance3D.new()
 	frame.mesh = mesh.commit()
-	frame.material_override = _plant("", "dark_wood.jpg", {"photo_size": Vector2(1.8, 1.8), "tint": Vector3(0.9, 1.4, 2.0)})
+	frame.material_override = _plant("dark_wood.jpg", {"photo_size": Vector2(1.8, 1.8), "tint": Vector3(0.9, 1.4, 2.0)})
 	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(frame)
 
@@ -133,15 +127,7 @@ func piece(title: String) -> Node3D:
 
 ## The old iron of the gate. Its light comes with the model.
 func iron() -> ShaderMaterial:
-	return _plant("", "rusty_metal_02.jpg", {"tint": Vector3(0.075, 0.10, 0.20)})
-
-
-func _side_of(at: Vector3) -> String:
-	if at.z > 17.0 and absf(at.x) < at.z + 12.0:
-		return "s"
-	if at.z < -17.0 and absf(at.x) < -at.z + 12.0:
-		return "n"
-	return "w" if at.x < 0.0 else "e"
+	return _plant("rusty_metal_02.jpg", {"tint": Vector3(0.075, 0.10, 0.20)})
 
 
 func _dress(frame: Node3D, part: String, dress: Callable) -> void:
@@ -160,7 +146,8 @@ func _dress_own(node: MeshInstance3D, part: String) -> void:
 		match surface:
 			"x_ground", "x_far":
 				material = ShaderMaterial.new()
-				material.shader = _shader(GROUND, "FAR" if surface == "x_far" else "")
+				material.shader = GROUND
+				material.set_shader_parameter("wood", surface == "x_far")
 				material.set_shader_parameter("grass", load(PHOTOS % "leafy_grass.jpg"))
 				material.set_shader_parameter("gravel", load(PHOTOS % "gravel_floor_02.jpg"))
 				if surface == "x_ground":
@@ -168,61 +155,34 @@ func _dress_own(node: MeshInstance3D, part: String) -> void:
 					material.set_shader_parameter("baked_light", load("res://hotel/light_night/Z_out_ground.png"))
 			"x_pane", "x_paneoff", "x_water":
 				material = ShaderMaterial.new()
-				material.shader = _shader(GLASS, "WATER" if surface == "x_water" else "")
+				material.shader = GLASS
+				material.set_shader_parameter("water", surface == "x_water")
 				material.set_shader_parameter("photo", SKY_PHOTO)
 				if surface != "x_water":
 					material.set_shader_parameter("rooms", load("res://hotel/outside/rooms.png"))
 					material.set_shader_parameter("lamps_on", 1.0 if surface == "x_pane" else 0.0)
 			"x_bark" when part[0] == "t":
-				material = _plant("BARK", "bark_brown_02.jpg", {"photo_size": Vector2(1.2, 1.3), "tint": Vector3(0.72, 0.70, 0.68)})
+				material = _plant("bark_brown_02.jpg", {"photo_size": Vector2(1.2, 1.3), "tint": Vector3(0.72, 0.70, 0.68), "bark": 1.0})
 			"x_twig":
-				material = _plant("CUT", "twigs.png", {"tint": Vector3(0.085, 0.075, 0.065), "cut_out": 0.35})
+				material = _plant("twigs.png", {"tint": Vector3(0.085, 0.075, 0.065), "cut_out": 0.35})
 			"x_ivy":
-				material = _plant("CUT", "ivy.png", {"tint": Vector3(1.5, 1.4, 1.2)})
+				material = _plant("ivy.png", {"tint": Vector3(1.5, 1.4, 1.2), "cut_out": 0.42})
 		if material != null:
 			node.set_surface_override_material(i, material)
-
-
-func _plant_firs(side: String, mesh: Mesh, places: Array) -> void:
-	var trees := MultiMeshInstance3D.new()
-	trees.multimesh = MultiMesh.new()
-	trees.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	trees.multimesh.mesh = mesh.duplicate()
-	for i in mesh.get_surface_count():
-		var needles := mesh.surface_get_material(i).resource_name == "x_fir"
-		trees.multimesh.mesh.surface_set_material(i, _plant("FIR CUT", "fir_twig.png", {"tint": Vector3(0.62, 0.70, 0.62), "cut_out": 0.38}) if needles
-				else _plant("FIR", "bark_brown_02.jpg", {"tint": Vector3(0.8, 0.8, 0.8)}))
-	trees.multimesh.instance_count = places.size()
-	for i in places.size():
-		trees.multimesh.set_instance_transform(i, places[i])
-	trees.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(trees)
-	_plants[side].append(trees)
 
 
 var _made := {}
 
 
-func _plant(variant: String, photo: String, values: Dictionary) -> ShaderMaterial:
-	var key := variant + photo
+func _plant(photo: String, values: Dictionary) -> ShaderMaterial:
+	var key := photo + str(values)
 	if not _made.has(key):
 		var material := ShaderMaterial.new()
-		material.shader = _shader(PLANT, variant)
+		material.shader = PLANT
 		material.set_shader_parameter("photo", load(PHOTOS % photo))
 		for value: String in values:
 			material.set_shader_parameter(value, values[value])
 		_made[key] = material
-	return _made[key]
-
-
-func _shader(base: Shader, variant: String) -> Shader:
-	if variant == "":
-		return base
-	var key := base.resource_path + variant
-	if not _made.has(key):
-		var shader := Shader.new()
-		shader.code = base.code.replace("// VARIANT\n", "#define " + variant.replace(" ", "\n#define ") + "\n")
-		_made[key] = shader
 	return _made[key]
 
 

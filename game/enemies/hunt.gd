@@ -45,6 +45,7 @@ var _music := AudioStreamPlayer.new()
 var _dark := ColorRect.new()
 var _fall := preload("res://player/fall.gd").new()
 var _wake := preload("res://player/wake_up.gd").new()
+var _loading := preload("res://hotel/first_start.gd").new()
 ## Where the player lies in bed, and the door of that room.
 var _bed: Node3D
 var _bedroom_door: Node3D
@@ -81,6 +82,7 @@ func _ready() -> void:
 	_bed = hotel.get_node("Bed")
 	_spawn = player.global_transform
 	add_child(_wake)
+	add_child(_loading)
 	_hold_player()
 	_wake.lie_down(player, _bed)
 	# The hotel builds its doors and the lift first.
@@ -96,6 +98,7 @@ func _ready() -> void:
 		lift.others.append(enemy)
 		enemy.set_home(NavigationServer3D.map_get_closest_point(_map, enemy.global_position))
 		enemy.reset()
+	await _loading.prepare(hotel)
 	await _wake.play(get_parent().get_node("Model"))
 	_let_player_go()
 	_ready_to_hunt = true

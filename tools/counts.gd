@@ -15,6 +15,9 @@ func _initialize() -> void:
 	print("ready ", Time.get_ticks_msec() - start)
 
 func _process(_delta: float) -> bool:
+	# The game is still loading.
+	if hotel != null and is_instance_valid(hotel.get_node("Enemies").get("_loading")):
+		return false
 	wait += 1
 	if wait < 10:
 		return false

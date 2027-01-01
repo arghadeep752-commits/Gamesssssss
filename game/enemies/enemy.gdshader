@@ -1,6 +1,5 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, ambient_light_disabled, fog_disabled;
-// VARIANT
 // Granny and Grandpa. night_lights.gd says from where the light comes at the
 // place where they are, so they are as bright and as dark as the room around them.
 
@@ -18,26 +17,24 @@ uniform vec3 light_around = vec3(0.05);
 uniform vec3 night_air = vec3(0.0035, 0.006, 0.013);
 uniform float air_density = 0.018;
 
+// Hair, eyes and weapons only hang on a bone.
+uniform bool skinned = false;
+
 #include "res://sky/night_look.gdshaderinc"
+#include "res://hotel/bones.gdshaderinc"
 
 varying vec3 facing;
 varying vec3 world;
 
-#ifdef SKIN
-// The first three rows of every bone, see enemy.gd.
-uniform vec4 bones[192];
-#endif
-
 void vertex() {
-#ifdef SKIN
-	ivec4 which = ivec4(CUSTOM0 * 255.0 + 0.5) * 3;
-	vec4 a = bones[which.x] * CUSTOM1.x + bones[which.y] * CUSTOM1.y + bones[which.z] * CUSTOM1.z + bones[which.w] * CUSTOM1.w;
-	vec4 b = bones[which.x + 1] * CUSTOM1.x + bones[which.y + 1] * CUSTOM1.y + bones[which.z + 1] * CUSTOM1.z + bones[which.w + 1] * CUSTOM1.w;
-	vec4 c = bones[which.x + 2] * CUSTOM1.x + bones[which.y + 2] * CUSTOM1.y + bones[which.z + 2] * CUSTOM1.z + bones[which.w + 2] * CUSTOM1.w;
-	vec4 at = vec4(VERTEX, 1.0);
-	VERTEX = vec3(dot(a, at), dot(b, at), dot(c, at));
-	NORMAL = normalize(vec3(dot(a.xyz, NORMAL), dot(b.xyz, NORMAL), dot(c.xyz, NORMAL)));
-#endif
+	if (skinned) {
+		vec4 a;
+		vec4 b;
+		vec4 c;
+		bones_at(CUSTOM0, CUSTOM1, a, b, c);
+		VERTEX = bent(vec4(VERTEX, 1.0), a, b, c);
+		NORMAL = normalize(bent(vec4(NORMAL, 0.0), a, b, c));
+	}
 	facing = mat3(MODEL_MATRIX) * NORMAL;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }

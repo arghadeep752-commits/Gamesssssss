@@ -131,7 +131,10 @@ func _soft_shadow(room: Node3D, at: Transform3D, size: Vector2) -> void:
 	shadow.mesh = PlaneMesh.new()
 	shadow.mesh.size = size
 	shadow.material_override = ShaderMaterial.new()
-	shadow.material_override.shader = preload("res://items/item_shadow.gdshader")
+	shadow.material_override.shader = preload("res://items/shadow.gdshader")
+	shadow.material_override.set_shader_parameter("kind", 2)
+	shadow.material_override.set_shader_parameter("color", Vector3(0.001, 0.0012, 0.002))
+	shadow.material_override.set_shader_parameter("strength", 0.62)
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	room.add_child(shadow)
 	shadow.global_transform = at * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.011, 0.12))

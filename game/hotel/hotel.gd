@@ -146,7 +146,6 @@ static var _photos: Texture2DArray
 var _parts := {}
 var _area := ""
 var _made := {}
-var _shaders := {}
 ## Which pieces of the building can be seen from where (tools/look_around.gd).
 var _seen: Dictionary = {}
 var _pieces: Array[GeometryInstance3D] = []
@@ -174,7 +173,7 @@ func _ready() -> void:
 		$Doors.changed.connect(_show_rooms)
 		$Hiding.build(dress, _parts, player)
 		_pieces = pieces()
-		if ResourceLoader.exists(SEEN) and load(SEEN).get_meta("count") == _pieces.size():
+		if ResourceLoader.exists(SEEN) and load(SEEN).get_meta("names", 0) == names_of(_pieces):
 			_seen = load(SEEN).get_meta("seen")
 		$Mission.setup(self)
 
@@ -185,7 +184,7 @@ func dress(node: MeshInstance3D, light_name: String) -> void:
 		node.set_surface_override_material(i, _packed(node.mesh.surface_get_name(i), light_name))
 
 
-## kind: "plain", "polish" or "both", how the surface is drawn.
+## kind: "plain" or "polish", how the surface is drawn.
 func _packed(kind: String, light_name: String) -> ShaderMaterial:
 	var key := kind + "/" + light_name
 	if _made.has(key):
@@ -193,20 +192,21 @@ func _packed(kind: String, light_name: String) -> ShaderMaterial:
 	if _photos == null:
 		_photos = Texture2DArray.new()
 		_photos.create_from_images(load(PACKED_PHOTOS).get_meta("images"))
-	var variant := []
-	if kind == "polish":
-		variant.append("POLISH")
-	if light_name.ends_with("_closed"):
-		variant.append("DOOR")
-	if light_name.begins_with("Z_out"):
-		variant.append("OUTSIDE")
 	var result := ShaderMaterial.new()
-	# Cloth and the walls of the lift are a single layer, drawn from both sides.
-	result.shader = _shader(" ".join(variant), kind == "both")
+	result.shader = SURFACE
 	result.set_shader_parameter("photos", _photos)
+	result.set_shader_parameter("polished", 1.0 if kind == "polish" else 0.0)
 	result.set_shader_parameter("baked_light", load(LIGHTS % light_name))
 	if light_name.ends_with("_closed"):
 		result.set_shader_parameter("baked_open", load(LIGHTS % light_name.replace("_closed", "_open")))
+	if light_name.begins_with("Z_out"):
+		# Outside the moonlight is not held back, there it is the main light.
+		result.set_shader_parameter("moon_dull", 0.25)
+		result.set_shader_parameter("light_strength", 5.0)
+		result.set_shader_parameter("lamp_limit", 1.0)
+		result.set_shader_parameter("extra_light", Vector3(0.026, 0.037, 0.060))
+		result.set_shader_parameter("night_air", Vector3(0.0045, 0.0075, 0.0145))
+		result.set_shader_parameter("air_density", 0.015)
 	_made[key] = result
 	return result
 
@@ -219,19 +219,6 @@ func look_of(surface: String, light_name: String) -> Dictionary:
 	var gray := Vector3.ONE * average.dot(Vector3(0.3, 0.59, 0.11))
 	return {"photo": load(PHOTOS % info[0]), "baked_light": load(LIGHTS % light_name), "photo_size": info[1],
 			"tint": info[2] / average.lerp(gray, settings.get("recolor", 0.0)), "recolor": settings.get("recolor", 0.0)}
-
-
-func _shader(variant: String, both_sides: bool) -> Shader:
-	var key := variant + str(both_sides)
-	if not _shaders.has(key):
-		var code := SURFACE.code
-		if variant != "":
-			code = code.replace("// VARIANT\n", "#define " + variant.replace(" ", "\n#define ") + "\n")
-		if both_sides:
-			code = code.replace("cull_back", "cull_disabled")
-		_shaders[key] = Shader.new()
-		_shaders[key].code = code
-	return _shaders[key]
 
 
 func _process(_delta: float) -> void:
@@ -285,6 +272,14 @@ func pieces() -> Array[GeometryInstance3D]:
 				if node.name.begins_with(start):
 					all.append(node)
 	return all
+
+
+## Tells whether the list is still the one that seen.res was made for.
+func names_of(list: Array[GeometryInstance3D]) -> int:
+	var names := PackedStringArray()
+	for node in list:
+		names.append(node.name)
+	return "/".join(names).hash()
 
 
 ## Of the rooms that are shown, only those pieces are drawn that can be seen from
