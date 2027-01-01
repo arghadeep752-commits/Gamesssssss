@@ -1,0 +1,300 @@
+[
+ {
+  "name": "argp",
+  "version": "1.5.0-1",
+  "license": "LGPL-2.1",
+  "files": [
+   "LGPL-2.1.txt"
+  ]
+ },
+ {
+  "name": "dtc",
+  "version": "1.8.1",
+  "license": "GPL-2.0",
+  "files": [
+   "GPL-2.0.txt"
+  ]
+ },
+ {
+  "name": "glib",
+  "version": "2.90.3",
+  "license": "LGPL-2.1",
+  "files": [
+   "LGPL-2.1.txt"
+  ]
+ },
+ {
+  "name": "json-glib",
+  "version": "1.10.8",
+  "license": "GPL-2.0",
+  "files": [
+   "GPL-2.0.txt"
+  ]
+ },
+ {
+  "name": "libandroid-support",
+  "version": "29-1",
+  "license": "its own licence",
+  "files": [
+   "libandroid-support.txt",
+   "libandroid-support-1.txt"
+  ]
+ },
+ {
+  "name": "libbz2",
+  "version": "1.0.8-8",
+  "license": "its own licence",
+  "files": [
+   "libbz2.txt"
+  ]
+ },
+ {
+  "name": "libdw",
+  "version": "0.197",
+  "license": "GPL-3.0",
+  "files": [
+   "GPL-3.0.txt"
+  ]
+ },
+ {
+  "name": "libelf",
+  "version": "0.197",
+  "license": "GPL-2.0",
+  "files": [
+   "GPL-2.0.txt"
+  ]
+ },
+ {
+  "name": "libffi",
+  "version": "3.8.3",
+  "license": "its own licence",
+  "files": [
+   "libffi.txt"
+  ]
+ },
+ {
+  "name": "libgmp",
+  "version": "6.3.0-2",
+  "license": "LGPL-3.0",
+  "files": [
+   "LGPL-3.0.txt"
+  ]
+ },
+ {
+  "name": "libgnutls",
+  "version": "3.8.14",
+  "license": "LGPL-2.1, GPL-3.0",
+  "files": [
+   "LGPL-2.1.txt",
+   "GPL-3.0.txt"
+  ]
+ },
+ {
+  "name": "libiconv",
+  "version": "1.19.1",
+  "license": "LGPL-2.1, GPL-3.0",
+  "files": [
+   "LGPL-2.1.txt",
+   "GPL-3.0.txt"
+  ]
+ },
+ {
+  "name": "libidn2",
+  "version": "2.3.8-1",
+  "license": "LGPL-3.0, GPL-2.0, GPL-3.0",
+  "files": [
+   "LGPL-3.0.txt",
+   "GPL-2.0.txt",
+   "GPL-3.0.txt"
+  ]
+ },
+ {
+  "name": "libjpeg-turbo",
+  "version": "3.2.2",
+  "license": "its own licence",
+  "files": [
+   "libjpeg-turbo.txt"
+  ]
+ },
+ {
+  "name": "liblzma",
+  "version": "5.8.5",
+  "license": "its own licence",
+  "files": [
+   "liblzma.txt",
+   "liblzma-1.txt",
+   "liblzma-2.txt",
+   "liblzma-3.txt",
+   "liblzma-4.txt",
+   "liblzma-5.txt",
+   "liblzma-6.txt"
+  ]
+ },
+ {
+  "name": "liblzo",
+  "version": "2.10-5",
+  "license": "GPL-2.0, its own licence",
+  "files": [
+   "GPL-2.0.txt",
+   "liblzo-1.txt"
+  ]
+ },
+ {
+  "name": "libnettle",
+  "version": "4.0+really3.10.2",
+  "license": "GPL-2.0, LGPL-3.0",
+  "files": [
+   "GPL-2.0.txt",
+   "LGPL-3.0.txt"
+  ]
+ },
+ {
+  "name": "libpixman",
+  "version": "0.46.4-1",
+  "license": "its own licence",
+  "files": [
+   "libpixman.txt"
+  ]
+ },
+ {
+  "name": "libpng",
+  "version": "1.6.59",
+  "license": "its own licence",
+  "files": [
+   "libpng.txt"
+  ]
+ },
+ {
+  "name": "libseccomp",
+  "version": "2.6.2",
+  "license": "LGPL-2.1",
+  "files": [
+   "LGPL-2.1.txt"
+  ]
+ },
+ {
+  "name": "libslirp",
+  "version": "4.9.9",
+  "license": "its own licence",
+  "files": [
+   "libslirp.txt",
+   "libslirp-1.txt"
+  ]
+ },
+ {
+  "name": "libtasn1",
+  "version": "4.21.0",
+  "license": "LGPL-2.1",
+  "files": [
+   "LGPL-2.1.txt"
+  ]
+ },
+ {
+  "name": "libtpms",
+  "version": "0.10.3-1",
+  "license": "its own licence",
+  "files": [
+   "libtpms.txt"
+  ]
+ },
+ {
+  "name": "libunistring",
+  "version": "1.5",
+  "license": "LGPL-3.0, GPL-2.0",
+  "files": [
+   "LGPL-3.0.txt",
+   "GPL-2.0.txt"
+  ]
+ },
+ {
+  "name": "libusb",
+  "version": "1.0.30",
+  "license": "LGPL-2.1",
+  "files": [
+   "LGPL-2.1.txt"
+  ]
+ },
+ {
+  "name": "libusbredir",
+  "version": "0.15.0",
+  "license": "GPL-2.0, LGPL-2.1",
+  "files": [
+   "GPL-2.0.txt",
+   "LGPL-2.1.txt"
+  ]
+ },
+ {
+  "name": "ncurses",
+  "version": "6.6.20260307+really6.5.20250830-1",
+  "license": "its own licence",
+  "files": [
+   "ncurses.txt"
+  ]
+ },
+ {
+  "name": "openssl",
+  "version": "1:4.1.1",
+  "license": "Apache-2.0",
+  "files": [
+   "Apache-2.0.txt"
+  ]
+ },
+ {
+  "name": "p11-kit",
+  "version": "0.26.6",
+  "license": "its own licence",
+  "files": [
+   "p11-kit.txt"
+  ]
+ },
+ {
+  "name": "pcre2",
+  "version": "10.50",
+  "license": "its own licence",
+  "files": [
+   "pcre2.txt",
+   "pcre2-1.txt"
+  ]
+ },
+ {
+  "name": "qemu-common",
+  "version": "1:11.1.4",
+  "license": "GPL-2.0",
+  "files": [
+   "GPL-2.0.txt"
+  ]
+ },
+ {
+  "name": "qemu-system-aarch64-headless",
+  "version": "1:11.1.4",
+  "license": "GPL-2.0",
+  "files": [
+   "GPL-2.0.txt"
+  ]
+ },
+ {
+  "name": "swtpm",
+  "version": "0.10.2-1",
+  "license": "its own licence",
+  "files": [
+   "swtpm.txt",
+   "swtpm-1.txt"
+  ]
+ },
+ {
+  "name": "zlib",
+  "version": "1.4",
+  "license": "its own licence",
+  "files": [
+   "zlib.txt"
+  ]
+ },
+ {
+  "name": "zstd",
+  "version": "1.6.0",
+  "license": "GPL-2.0",
+  "files": [
+   "GPL-2.0.txt"
+  ]
+ }
+]

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="190" viewBox="0 0 300 190">
+  <rect width="300" height="190" fill="#000"/>
+  <g transform="translate(74,-22) scale(1.4)">
+    <path fill="#2BC47F" d="M54 76 C36 72 27 57 29 31 C46 35 56 49 54 76 Z"/>
+    <path fill="#B7EE7C" d="M54 76 C53 55 61 42 79 38 C80 59 71 72 54 76 Z"/>
+    <path fill="none" stroke="#8BF0B4" stroke-width="3.4" stroke-linecap="round" d="M34 82 H74"/>
+  </g>
+  <text x="150" y="146" fill="#EAF7EF" font-family="DejaVu Sans" font-size="25" letter-spacing="7" text-anchor="middle">VERDLAND</text>
+</svg>

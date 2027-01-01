@@ -1,0 +1,67 @@
+[
+ {
+  "name": "Verdland",
+  "version": "1.0.0",
+  "license": "GPL-3.0 or later",
+  "files": [
+   "GPL-3.0.txt"
+  ]
+ },
+ {
+  "name": "wimlib",
+  "version": "1.14.5",
+  "license": "GPL-3.0 or later",
+  "files": [
+   "wimlib.txt",
+   "GPL-3.0.txt"
+  ]
+ },
+ {
+  "name": "NTFS-3G",
+  "version": "2022.10.3",
+  "license": "GPL-2.0 or later",
+  "files": [
+   "GPL-2.0.txt"
+  ]
+ },
+ {
+  "name": "hivex",
+  "version": "1.3.24",
+  "license": "LGPL-2.1",
+  "files": [
+   "LGPL-2.1.txt"
+  ]
+ },
+ {
+  "name": "EDK II firmware",
+  "version": "QEMU 11.1.4",
+  "license": "BSD-2-Clause-Patent",
+  "files": [
+   "edk2.txt"
+  ]
+ },
+ {
+  "name": "OpenSSL (in the firmware)",
+  "version": "EDK II",
+  "license": "Apache-2.0",
+  "files": [
+   "openssl.txt"
+  ]
+ },
+ {
+  "name": "NetKVM network driver for Windows",
+  "version": "100.103.104.30200",
+  "license": "BSD-3-Clause",
+  "files": [
+   "virtio-win.txt"
+  ]
+ },
+ {
+  "name": "Manrope typeface",
+  "version": "4.505",
+  "license": "OFL-1.1",
+  "files": [
+   "manrope.txt"
+  ]
+ }
+]

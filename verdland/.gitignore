@@ -1,0 +1,9 @@
+.gradle/
+build/
+.build/
+.cache/
+.kotlin/
+local.properties
+# Built by engine/build_engine.py, deploy/build.sh and link/build.sh
+app/src/main/jniLibs/
+__pycache__/

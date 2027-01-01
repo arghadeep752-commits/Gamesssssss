@@ -1,0 +1,64 @@
+--- a/OvmfPkg/QemuRamfbDxe/QemuRamfb.c
++++ b/OvmfPkg/QemuRamfbDxe/QemuRamfb.c
+@@ -18,6 +18,7 @@
+ #include <Library/MemoryAllocationLib.h>
+ #include <Library/UefiBootServicesTableLib.h>
+ #include <Library/QemuFwCfgLib.h>
++#include <Library/QemuFwCfgSimpleParserLib.h>
+ 
+ #include <Guid/QemuRamfb.h>
+ 
+@@ -251,6 +252,8 @@
+   UINTN                     FbSize, MaxFbSize, Pages;
+   UINTN                     FwCfgSize;
+   UINTN                     Index;
++  UINT32                    Width;
++  UINT32                    Height;
+ 
+   if (!QemuFwCfgIsAvailable ()) {
+     DEBUG ((DEBUG_INFO, "Ramfb: no FwCfg\n"));
+@@ -272,6 +275,19 @@
+     return EFI_PROTOCOL_ERROR;
+   }
+ 
++  //
++  // Verdland: the app passes the screen size that fits the phone. It becomes
++  // the only mode, so the boot manager and the OS loader cannot pick another.
++  //
++  if (!RETURN_ERROR (QemuFwCfgParseUint32 ("opt/app.verdland/width", FALSE, &Width)) &&
++      !RETURN_ERROR (QemuFwCfgParseUint32 ("opt/app.verdland/height", FALSE, &Height)) &&
++      (Width >= 640) && (Width <= 3840) && (Height >= 480) && (Height <= 2160))
++  {
++    mQemuRamfbModeInfo[0].HorizontalResolution = Width & ~7U;
++    mQemuRamfbModeInfo[0].VerticalResolution   = Height;
++    mQemuRamfbMode.MaxMode                     = 1;
++  }
++
+   MaxFbSize = 0;
+   for (Index = 0; Index < ARRAY_SIZE (mQemuRamfbModeInfo); Index++) {
+     mQemuRamfbModeInfo[Index].PixelsPerScanLine =
+@@ -314,9 +330,12 @@
+   mQemuRamfbMode.FrameBufferBase = FbBase;
+ 
+   //
+-  // 800 x 600
++  // 800 x 600, or the size that the app asked for
+   //
+-  QemuRamfbGraphicsOutputSetMode (&mQemuRamfbGraphicsOutput, 1);
++  QemuRamfbGraphicsOutputSetMode (
++    &mQemuRamfbGraphicsOutput,
++    (mQemuRamfbMode.MaxMode == 1) ? 0 : 1
++    );
+ 
+   //
+   // ramfb vendor devpath
+--- a/OvmfPkg/QemuRamfbDxe/QemuRamfbDxe.inf
++++ b/OvmfPkg/QemuRamfbDxe/QemuRamfbDxe.inf
+@@ -35,6 +35,7 @@
+   UefiBootServicesTableLib
+   UefiDriverEntryPoint
+   QemuFwCfgLib
++  QemuFwCfgSimpleParserLib
+ 
+ [Protocols]
+   gEfiGraphicsOutputProtocolGuid                ## PRODUCES

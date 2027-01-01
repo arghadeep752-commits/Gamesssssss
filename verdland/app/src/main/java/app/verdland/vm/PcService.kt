@@ -1,0 +1,167 @@
+package app.verdland.vm
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.wifi.WifiManager
+import android.os.BatteryManager
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import app.verdland.MainActivity
+import app.verdland.R
+import app.verdland.ui.gigabytes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/** Keeps the phone from stopping the PC, or its setup, while another app is on the screen. */
+class PcService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private lateinit var wake: PowerManager.WakeLock
+    private lateinit var wifi: WifiManager.WifiLock
+    private var lastKey: Any? = null
+
+    private val battery = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, i: Intent) {
+            val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 100) * 100 / maxOf(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100))
+            val charging = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+            if (level <= 4 && !charging && Pc.state.value is PcState.Running) {
+                Pc.notice.value = "Your PC was suspended because the battery was almost empty."
+                Pc.suspend()
+            }
+        }
+    }
+
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onLinkPropertiesChanged(n: Network, p: LinkProperties) = Pc.networkChanged()
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.channel_pc), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
+        )
+        wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "verdland:pc")
+        @Suppress("DEPRECATION")
+        wifi = applicationContext.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "verdland:download")
+        show(notification(Pc.state.value))
+        registerReceiver(battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
+        scope.launch { Pc.state.collect(::follow) }
+    }
+
+    private fun follow(s: PcState) {
+        if (!s.busy) {
+            if (s is PcState.SetupStopped && s.message != null) tell(getString(R.string.setup_stopped), s.message)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+        if (!wake.isHeld) @Suppress("WakelockTimeout") wake.acquire()
+        if ((s is PcState.Downloading) != wifi.isHeld) if (wifi.isHeld) wifi.release() else wifi.acquire()
+        // Setup reports twice a second; the notification only changes when its text does.
+        val key = when (s) {
+            is PcState.Downloading -> if (s.total > 0) s.done * 200 / s.total else 0
+            is PcState.Preparing -> (s.progress * 100).toInt() to s.phase
+            is PcState.FirstStart -> s.seconds / 60
+            is PcState.Suspending -> "suspending"
+            else -> s
+        }
+        if (key != lastKey) {
+            if (s is PcState.Running && lastKey is Long) tell(getString(R.string.ready_title), getString(R.string.ready_text))
+            lastKey = key
+            show(notification(s))
+        }
+    }
+
+    private fun show(n: Notification) {
+        if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID, n)
+    }
+
+    private fun base() = Notification.Builder(this, CHANNEL)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setColor(getColor(R.color.leaf))
+        .setContentIntent(
+            PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE),
+        )
+
+    private fun tell(title: String, text: String) = getSystemService(NotificationManager::class.java)
+        .notify(ID + 1, base().setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true).build())
+
+    private fun notification(s: PcState): Notification = base().setOngoing(true).setOnlyAlertOnce(true).apply {
+        when (s) {
+            is PcState.Downloading -> {
+                setContentTitle(getString(R.string.downloading))
+                if (s.total > 0) {
+                    setContentText("${gigabytes(s.done)} of ${gigabytes(s.total)}")
+                    setProgress(1000, (s.done * 1000 / s.total).toInt(), false)
+                } else setProgress(0, 0, true)
+            }
+            is PcState.Preparing -> {
+                setContentTitle(getString(R.string.preparing))
+                setProgress(100, (s.progress * 100).toInt(), s.phase != "apply")
+            }
+            is PcState.FirstStart -> {
+                setContentTitle(getString(R.string.first_start))
+                setContentText(getString(R.string.first_start_text))
+                setProgress(0, 0, true)
+            }
+            is PcState.Suspending -> setContentTitle(getString(R.string.suspending))
+            is PcState.ShuttingDown -> setContentTitle(getString(R.string.shutting_down))
+            is PcState.Starting -> setContentTitle(getString(R.string.starting))
+            else -> {
+                setContentTitle(getString(R.string.pc_running))
+                setContentText(getString(R.string.tap_to_open))
+                addAction(action(SUSPEND, R.string.suspend))
+                addAction(action(SHUT_DOWN, R.string.shut_down))
+            }
+        }
+    }.build()
+
+    private fun action(name: String, label: Int) = Notification.Action.Builder(
+        null, getString(label),
+        PendingIntent.getService(this, name.hashCode(), Intent(this, PcService::class.java).setAction(name), PendingIntent.FLAG_IMMUTABLE),
+    ).build()
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            SUSPEND -> Pc.suspend()
+            SHUT_DOWN -> Pc.shutDown()
+        }
+        if (!Pc.state.value.busy) follow(Pc.state.value)
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        runCatching { unregisterReceiver(battery) }
+        runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network) }
+        if (wake.isHeld) wake.release()
+        if (wifi.isHeld) wifi.release()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private const val CHANNEL = "pc"
+        private const val ID = 1
+        private const val SUSPEND = "app.verdland.SUSPEND"
+        private const val SHUT_DOWN = "app.verdland.SHUT_DOWN"
+
+        fun start(context: Context) { context.startForegroundService(Intent(context, PcService::class.java)) }
+    }
+}

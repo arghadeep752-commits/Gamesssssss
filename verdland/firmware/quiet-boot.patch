@@ -1,0 +1,11 @@
+--- a/OvmfPkg/Library/PlatformBootManagerLibLight/PlatformBm.c
++++ b/OvmfPkg/Library/PlatformBootManagerLibLight/PlatformBm.c
+@@ -1235,8 +1235,6 @@
+ 
+   RemoveStaleFvFileOptions ();
+   SetBootOrderFromQemu ();
+-
+-  PlatformBmPrintScRegisterHandler ();
+ }
+ 
+ /**

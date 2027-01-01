@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Verdland</string>
+    <string name="channel_pc">Your PC</string>
+    <string name="downloading">Downloading Windows</string>
+    <string name="preparing">Putting Windows onto your PC</string>
+    <string name="first_start">Windows is starting for the first time</string>
+    <string name="first_start_text">You can use your phone while you wait.</string>
+    <string name="ready_title">Your PC is ready</string>
+    <string name="ready_text">Windows 11 is set up. Tap to open it.</string>
+    <string name="setup_stopped">Setting up has stopped</string>
+    <string name="starting">Starting your PC</string>
+    <string name="suspending">Suspending your PC</string>
+    <string name="shutting_down">Shutting down your PC</string>
+    <string name="pc_running">Your PC is running</string>
+    <string name="tap_to_open">Tap to open it</string>
+    <string name="suspend">Suspend</string>
+    <string name="shut_down">Shut down</string>
+</resources>

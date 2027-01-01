@@ -1,0 +1,216 @@
+{
+  "repository": "https://packages.termux.dev/apt/termux-main",
+  "note": "Sources and build recipes: https://github.com/termux/termux-packages",
+  "packages": {
+    "alsa-lib": {
+      "version": "1.2.16.1",
+      "file": "pool/main/a/alsa-lib/alsa-lib_1.2.16.1_aarch64.deb",
+      "sha256": "34d850de4cf6a832b638a125ac2b029a46697e7a44c66f88fb388486c93314a5"
+    },
+    "argp": {
+      "version": "1.5.0-1",
+      "file": "pool/main/a/argp/argp_1.5.0-1_aarch64.deb",
+      "sha256": "4096bfb8cba379efc3699e94e1cee400e72c274d734b5c1ed5f274ec42003405"
+    },
+    "dtc": {
+      "version": "1.8.1",
+      "file": "pool/main/d/dtc/dtc_1.8.1_aarch64.deb",
+      "sha256": "a428adaccdb5af0c53698178f915ef65d23010cf9bd98d2a4447b79dba22e20d"
+    },
+    "glib": {
+      "version": "2.90.3",
+      "file": "pool/main/g/glib/glib_2.90.3_aarch64.deb",
+      "sha256": "f2afe9fe090f00269b8cc7dda50f786f3ba61a4214e94eb920d0c42205a10377"
+    },
+    "jack2": {
+      "version": "1.9.22-2",
+      "file": "pool/main/j/jack2/jack2_1.9.22-2_aarch64.deb",
+      "sha256": "7dbdb39e94cfe52567fb86524de3303b03eb1707c82a81a1155482ccc8e9d2e8"
+    },
+    "json-glib": {
+      "version": "1.10.8",
+      "file": "pool/main/j/json-glib/json-glib_1.10.8_aarch64.deb",
+      "sha256": "d8904abf3c80fc8712680385fb67ca04ba6c6e734772a0fd11dd22913b6cc130"
+    },
+    "libandroid-support": {
+      "version": "29-1",
+      "file": "pool/main/liba/libandroid-support/libandroid-support_29-1_aarch64.deb",
+      "sha256": "f2f145d6135ad4843ac9670153be3e3944dc1e6f1736d46d2306c28f2b86f517"
+    },
+    "libbz2": {
+      "version": "1.0.8-8",
+      "file": "pool/main/libb/libbz2/libbz2_1.0.8-8_aarch64.deb",
+      "sha256": "4335d7f060650b0aabef545d1334c2f9f280223d5962e13c24a00ec934b794ba"
+    },
+    "libcurl": {
+      "version": "8.24.0-1",
+      "file": "pool/main/libc/libcurl/libcurl_8.24.0-1_aarch64.deb",
+      "sha256": "b3c1eda3d9a32abeb81086e795cddfb61d97158d3fa167b894718922e29179e0"
+    },
+    "libdw": {
+      "version": "0.197",
+      "file": "pool/main/libd/libdw/libdw_0.197_aarch64.deb",
+      "sha256": "6c25c05cbba67671238434306ca5e55444d29c9b425600a710618a189d4f9ebb"
+    },
+    "libelf": {
+      "version": "0.197",
+      "file": "pool/main/libe/libelf/libelf_0.197_aarch64.deb",
+      "sha256": "c47ee2eee8450274f22218307b31471b76113b2825d3c69a5fdc47180cd68c13"
+    },
+    "libffi": {
+      "version": "3.8.3",
+      "file": "pool/main/libf/libffi/libffi_3.8.3_aarch64.deb",
+      "sha256": "b02d4d1ce52c70c621f2c550d4b79b465b5ab4b89a0f29719657ccef946de73b"
+    },
+    "libgmp": {
+      "version": "6.3.0-2",
+      "file": "pool/main/libg/libgmp/libgmp_6.3.0-2_aarch64.deb",
+      "sha256": "5a3c1325638946ca212ddcb89bffb2c4459b4c90757d6e69f820e176534037fa"
+    },
+    "libgnutls": {
+      "version": "3.8.14",
+      "file": "pool/main/libg/libgnutls/libgnutls_3.8.14_aarch64.deb",
+      "sha256": "bbbf782408c4e006fab1267e75ad1f1380ecffba1075c830362566b2a6dd77f5"
+    },
+    "libiconv": {
+      "version": "1.19.1",
+      "file": "pool/main/libi/libiconv/libiconv_1.19.1_aarch64.deb",
+      "sha256": "a1c6323eff4f660e16ae6f5832356444b3269c19a4f61146355a49e7c4be5ed1"
+    },
+    "libidn2": {
+      "version": "2.3.8-1",
+      "file": "pool/main/libi/libidn2/libidn2_2.3.8-1_aarch64.deb",
+      "sha256": "a450a1ba25759ebf78738484a3efee316c51a1fe7bafb0b01a68e2c058a91020"
+    },
+    "libjpeg-turbo": {
+      "version": "3.2.2",
+      "file": "pool/main/libj/libjpeg-turbo/libjpeg-turbo_3.2.2_aarch64.deb",
+      "sha256": "a158c91d6dfc13d12a4168bf7bec95e57498ed39d74bbce2f94a207005d9ee41"
+    },
+    "liblzma": {
+      "version": "5.8.5",
+      "file": "pool/main/libl/liblzma/liblzma_5.8.5_aarch64.deb",
+      "sha256": "941f2d822b81dd649ff921d14c024f7823ae55d9ddb085292634a9eb430b0de7"
+    },
+    "liblzo": {
+      "version": "2.10-5",
+      "file": "pool/main/libl/liblzo/liblzo_2.10-5_aarch64.deb",
+      "sha256": "b8a6d232d592dcd6529589c817927cca3254f3ab40a85fce873d997ace7d1ca2"
+    },
+    "libnettle": {
+      "version": "4.0+really3.10.2",
+      "file": "pool/main/libn/libnettle/libnettle_4.0+really3.10.2_aarch64.deb",
+      "sha256": "f2d2a84083e66beab642e88496eb16976ccdb12d1278466e687f01431db8a5fb"
+    },
+    "libpixman": {
+      "version": "0.46.4-1",
+      "file": "pool/main/libp/libpixman/libpixman_0.46.4-1_aarch64.deb",
+      "sha256": "364b8c82ff68f8513930e5d413459fb7c52eccc7ba75a97a8c5a38760eee8d33"
+    },
+    "libpng": {
+      "version": "1.6.59",
+      "file": "pool/main/libp/libpng/libpng_1.6.59_aarch64.deb",
+      "sha256": "32d61f0b1a60cf7283aa3a80e288737493df2c6b84c8c749606b77c94a10f2b2"
+    },
+    "libseccomp": {
+      "version": "2.6.2",
+      "file": "pool/main/libs/libseccomp/libseccomp_2.6.2_aarch64.deb",
+      "sha256": "4784392cabe10068defe8279de31e9d456ba45558f273cdd76889bff9447aab8"
+    },
+    "libslirp": {
+      "version": "4.9.9",
+      "file": "pool/main/libs/libslirp/libslirp_4.9.9_aarch64.deb",
+      "sha256": "ffeed0c9aa4f2f48c69f7d6fc882b90c8a060518be6a923c06beff854df5e951"
+    },
+    "libspice-server": {
+      "version": "0.16.0-2",
+      "file": "pool/main/libs/libspice-server/libspice-server_0.16.0-2_aarch64.deb",
+      "sha256": "3bd6ce8c0bfd5809be377ec29a534131618e4b129997e1889c7f0dfe7d03b4ae"
+    },
+    "libssh": {
+      "version": "0.12.2-1",
+      "file": "pool/main/libs/libssh/libssh_0.12.2-1_aarch64.deb",
+      "sha256": "daf76878131226ab94e0c8227caa81373f3e3e92735fd48ef963bb412e02e5f6"
+    },
+    "libtasn1": {
+      "version": "4.21.0",
+      "file": "pool/main/libt/libtasn1/libtasn1_4.21.0_aarch64.deb",
+      "sha256": "1d02de3a7e5ef4ff7d893597091176b8ddf135f1ddfacff951f76c18711a7342"
+    },
+    "libtpms": {
+      "version": "0.10.3-1",
+      "file": "pool/main/libt/libtpms/libtpms_0.10.3-1_aarch64.deb",
+      "sha256": "ce8a941e9ee5b15db4452038506b26b6aceb68e52874a07dc32ff5c00e69c375"
+    },
+    "libunistring": {
+      "version": "1.5",
+      "file": "pool/main/libu/libunistring/libunistring_1.5_aarch64.deb",
+      "sha256": "8853ca1421d6472046a0683d53084b26db1caa50a3aa2bf6422a1276c7dba69b"
+    },
+    "libusb": {
+      "version": "1.0.30",
+      "file": "pool/main/libu/libusb/libusb_1.0.30_aarch64.deb",
+      "sha256": "b8db930e478bf30e91a709da9ad2560b600a30ab2c0afd05d611b5d962a21b31"
+    },
+    "libusbredir": {
+      "version": "0.15.0",
+      "file": "pool/main/libu/libusbredir/libusbredir_0.15.0_aarch64.deb",
+      "sha256": "30577db7759dbc165b82ed089426da192e4eb278ea204e1216fe34e386b705c3"
+    },
+    "ncurses": {
+      "version": "6.6.20260307+really6.5.20250830-1",
+      "file": "pool/main/n/ncurses/ncurses_6.6.20260307+really6.5.20250830-1_aarch64.deb",
+      "sha256": "117239b4b6c9b759c558ef59951084213645a247d6cb3069288e3d76d8a61d57"
+    },
+    "openssl": {
+      "version": "1:4.1.1",
+      "file": "pool/main/o/openssl/openssl_1:4.1.1_aarch64.deb",
+      "sha256": "7fc9cc8ce4e8212cabb70d782dbfdebffab1a42a5f9aee15b706be19e51a5368"
+    },
+    "p11-kit": {
+      "version": "0.26.6",
+      "file": "pool/main/p/p11-kit/p11-kit_0.26.6_aarch64.deb",
+      "sha256": "e6a305edbfcf6a907bd1f09bedbcbbb06ca7784116300bd297a769c971595424"
+    },
+    "pcre2": {
+      "version": "10.50",
+      "file": "pool/main/p/pcre2/pcre2_10.50_aarch64.deb",
+      "sha256": "969ac071b689f7b18aff3443270be8ad87d10c55378de7d0acae86399fb292ee"
+    },
+    "pulseaudio": {
+      "version": "17.0-5",
+      "file": "pool/main/p/pulseaudio/pulseaudio_17.0-5_aarch64.deb",
+      "sha256": "4e110e32007fee5aaf67cfa2f35ae67c11ed53f45da857d0def426e2ca66f8c8"
+    },
+    "qemu-common": {
+      "version": "1:11.1.4",
+      "file": "pool/main/q/qemu-common/qemu-common_1:11.1.4_aarch64.deb",
+      "sha256": "0e20a962c928a179fb1e580fb1a66070397186e3d5e26e578c45088f0a6c8690"
+    },
+    "qemu-system-aarch64-headless": {
+      "version": "1:11.1.4",
+      "file": "pool/main/q/qemu-system-aarch64-headless/qemu-system-aarch64-headless_1:11.1.4_aarch64.deb",
+      "sha256": "0bc8b546142793b989cebf49c2d25bd3e8939579769b34a0f938fe39194ee0a9"
+    },
+    "swtpm": {
+      "version": "0.10.2-1",
+      "file": "pool/main/s/swtpm/swtpm_0.10.2-1_aarch64.deb",
+      "sha256": "95bab8a378fc2fdecd163113d4091b5f6c01c21225771935a186ecf781220a10"
+    },
+    "termux-licenses": {
+      "version": "2.2",
+      "file": "pool/main/t/termux-licenses/termux-licenses_2.2_all.deb",
+      "sha256": "a3265cd1cf7d04754f2fb683eaf5b21918263792fd714457127900c1d6d9bcd9"
+    },
+    "zlib": {
+      "version": "1.4",
+      "file": "pool/main/z/zlib/zlib_1.4_aarch64.deb",
+      "sha256": "e3027565ae50bcd8ba5113c988b589754ae192c9cc3e6afbe3e4ed7c06b2598e"
+    },
+    "zstd": {
+      "version": "1.6.0",
+      "file": "pool/main/z/zstd/zstd_1.6.0_aarch64.deb",
+      "sha256": "c487af7d68664585cc5187330acc7a7a054614cb742fcbb1d8a62e214bb3368a"
+    }
+  }
+}

@@ -1,0 +1,133 @@
+; Settings that Verdland writes into a new Windows before its first start.
+; All of them are ordinary Windows settings that can be changed back inside Windows.
+
+; --- Services that keep the processor and disk busy in the background: file preloading,
+; --- the search index (searching still works), telemetry, offline maps
+[SYSTEM\ControlSet001\Services\SysMain]
+"Start"=dword:4
+[SYSTEM\ControlSet001\Services\WSearch]
+"Start"=dword:4
+[SYSTEM\ControlSet001\Services\DiagTrack]
+"Start"=dword:4
+[SYSTEM\ControlSet001\Services\MapsBroker]
+"Start"=dword:4
+[SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance]
+"MaintenanceDisabled"=dword:1
+
+; --- The browser's updater waits until Windows is ready; firstlogon.cmd turns it on again
+[SYSTEM\ControlSet001\Services\edgeupdate]
+"Start"=dword:4
+[SYSTEM\ControlSet001\Services\edgeupdatem]
+"Start"=dword:4
+
+; --- A part of Windows' app setup gives "wevtutil" five seconds to register an event source,
+; --- and the setup stops when that is not enough. Here a slower processor needs longer. With a
+; --- newer version registered, that step is skipped; specialize.cmd then registers the real one.
+[SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Publishers\{43833e12-078d-4d7d-8aaf-ae8c8520f18c}]
+@="Microsoft-Windows-AppXDeployment-Server-UndockedDeh"
+"ResourceFileName"=expand:"C:\\Verdland\\Microsoft.WindowsAppRuntime.9_9.9.9.9_arm64__8wekyb3d8bbwe\\WindowsAppSdk.AppxDeploymentExtensions.Desktop-EventLog-Instrumentation.dll"
+"MessageFileName"=expand:"C:\\Verdland\\Microsoft.WindowsAppRuntime.9_9.9.9.9_arm64__8wekyb3d8bbwe\\WindowsAppSdk.AppxDeploymentExtensions.Desktop-EventLog-Instrumentation.dll"
+[SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Publishers\{43833e12-078d-4d7d-8aaf-ae8c8520f18c}\ChannelReferences]
+"Count"=dword:0
+
+; --- The phone already encrypts the disk file
+[SYSTEM\ControlSet001\Control\BitLocker]
+"PreventDeviceEncryption"=dword:1
+
+; --- No hibernation: Verdland suspends the whole PC instead
+[SYSTEM\ControlSet001\Control\Power]
+"HibernateEnabled"=dword:0
+"HibernateEnabledDefault"=dword:0
+[SYSTEM\ControlSet001\Control\Session Manager\Power]
+"HiberbootEnabled"=dword:0
+
+; --- Straight to the desktop
+[SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System]
+"EnableFirstLogonAnimation"=dword:0
+[SOFTWARE\Policies\Microsoft\Windows\OOBE]
+"DisablePrivacyExperience"=dword:1
+[SYSTEM\ControlSet001\Control\Network\NewNetworkWindowOff]
+
+; --- No promoted apps, widgets or browser preloading
+[SOFTWARE\Policies\Microsoft\Windows\CloudContent]
+"DisableWindowsConsumerFeatures"=dword:1
+[SOFTWARE\Policies\Microsoft\Dsh]
+"AllowNewsAndInterests"=dword:0
+[SOFTWARE\Policies\Microsoft\Edge]
+"StartupBoostEnabled"=dword:0
+"BackgroundModeEnabled"=dword:0
+"HideFirstRunExperience"=dword:1
+
+; --- Windows Update asks before it downloads
+[SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU]
+"AUOptions"=dword:2
+
+; --- The right time after the PC was suspended
+[SYSTEM\ControlSet001\Services\W32Time]
+"Start"=dword:2
+[SYSTEM\ControlSet001\Services\W32Time\TimeProviders\NtpClient]
+"SpecialPollInterval"=dword:384
+[SYSTEM\ControlSet001\Services\W32Time\Config]
+"MaxPosPhaseCorrection"=dword:ffffffff
+"MaxNegPhaseCorrection"=dword:ffffffff
+
+; --- Drive P: is the phone's storage, a network drive over a private line to the Verdland app
+[SYSTEM\ControlSet001\Services\WebClient]
+"Start"=dword:2
+[SYSTEM\ControlSet001\Services\WebClient\Parameters]
+"FileSizeLimitInBytes"=dword:ffffffff
+"FileAttributesLimitInBytes"=dword:4000000
+"ServerNotFoundCacheLifeTimeInSec"=dword:5
+[SYSTEM\ControlSet001\Control\NetworkProvider]
+"RestoreConnection"=dword:0
+[SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings\WinHttp]
+"DisableWpad"=dword:1
+[NEWUSER\Network\P]
+"RemotePath"="\\\\10.0.2.100\\phone"
+"UserName"=""
+"ProviderName"="Web Client Network"
+"ProviderType"=dword:2e0000
+"ConnectionType"=dword:1
+"ConnectFlags"=dword:0
+"DeferFlags"=dword:4
+[NEWUSER\Software\Microsoft\Windows\CurrentVersion\Explorer\MountPoints2\##10.0.2.100#phone]
+"_LabelFromReg"="Phone"
+[NEWUSER\Software\Microsoft\Windows\CurrentVersion\Internet Settings\ZoneMap\Ranges\Range1]
+":Range"="10.0.2.100"
+"*"=dword:1
+
+; --- Typing any character from the phone's keyboard: Alt, +, character code
+[NEWUSER\Control Panel\Input Method]
+"EnableHexNumpad"="1"
+[NEWUSER\Control Panel\Keyboard]
+"InitialKeyboardIndicators"="2"
+
+; --- Light visuals: there is no graphics chip, so every effect costs processor time
+[NEWUSER\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects]
+"VisualFXSetting"=dword:2
+[NEWUSER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize]
+"EnableTransparency"=dword:0
+[NEWUSER\Control Panel\Desktop]
+"UserPreferencesMask"=hex:9012038010000000
+"DragFullWindows"="0"
+"ScreenSaveActive"="0"
+[NEWUSER\Control Panel\Desktop\WindowMetrics]
+"MinAnimate"="0"
+[NEWUSER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced]
+"TaskbarAnimations"=dword:0
+"ListviewAlphaSelect"=dword:0
+"LaunchTo"=dword:1
+"ShowTaskViewButton"=dword:0
+[NEWUSER\Software\Microsoft\Windows\CurrentVersion\Search]
+"SearchboxTaskbarMode"=dword:1
+
+; --- No suggestions and no second setup after a few days
+[NEWUSER\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement]
+"ScoobeSystemSettingEnabled"=dword:0
+[NEWUSER\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager]
+"ContentDeliveryAllowed"=dword:0
+"SilentInstalledAppsEnabled"=dword:0
+"SoftLandingEnabled"=dword:0
+"SystemPaneSuggestionsEnabled"=dword:0
+"SubscribedContent-338388Enabled"=dword:0
+"SubscribedContent-310093Enabled"=dword:0
