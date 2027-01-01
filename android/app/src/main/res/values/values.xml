@@ -1,0 +1,11 @@
+<resources>
+    <color name="icon_back">#FF17120F</color>
+    <color name="ink">#FF14110F</color>
+    <style name="Palax" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:colorAccent">#FFFF6B3D</item>
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:navigationBarColor">#00000000</item>
+    </style>
+    <style name="Palax.Invisible" parent="android:Theme.Translucent.NoTitleBar"/>
+</resources>
