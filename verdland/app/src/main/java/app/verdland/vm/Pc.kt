@@ -132,6 +132,7 @@ object Pc {
             // Android does not let the app start anything from the background right now. SetupKeeper tries again.
             Log.i("Verdland", "setup has to wait", e)
             mutableState.value = before
+            PcService.askToOpen(context)
             return
         }
         update { it.copy(link = newLink ?: it.link, paused = false) }

@@ -9,6 +9,8 @@
     <string name="ready_title">Your PC is ready</string>
     <string name="ready_text">Windows 11 is set up. Tap to open it.</string>
     <string name="setup_stopped">Setting up has stopped</string>
+    <string name="setup_waits">Your PC is not finished yet</string>
+    <string name="setup_waits_text">Tap to go on. What is done so far is kept.</string>
     <string name="starting">Starting your PC</string>
     <string name="suspending">Suspending your PC</string>
     <string name="shutting_down">Shutting down your PC</string>

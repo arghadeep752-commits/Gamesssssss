@@ -8,10 +8,16 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
 
 /** Now and then makes sure that an unfinished setup goes on, in case the phone has closed the app. */
 class SetupKeeper : JobService() {
-    override fun onStartJob(p: JobParameters): Boolean { Pc.continueIfWanted(); return false }
+    override fun onStartJob(p: JobParameters): Boolean {
+        Pc.continueIfWanted()
+        // A download that waits while the phone sleeps gets a moment to notice a connection.
+        Handler(mainLooper).postDelayed({ jobFinished(p, false) }, 5000)
+        return true
+    }
 
     override fun onStopJob(p: JobParameters) = false
 

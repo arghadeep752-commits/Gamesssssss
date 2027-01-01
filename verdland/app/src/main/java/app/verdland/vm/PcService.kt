@@ -57,9 +57,7 @@ class PcService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.channel_pc), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
-        )
+        prepare(this)
         wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "verdland:pc")
         @Suppress("DEPRECATION")
         wifi = applicationContext.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "verdland:download")
@@ -90,8 +88,11 @@ class PcService : Service() {
             stopSelf()
             return
         }
-        if (!wake.isHeld) @Suppress("WakelockTimeout") wake.acquire()
-        if ((s is PcState.Downloading) != wifi.isHeld) if (wifi.isHeld) wifi.release() else wifi.acquire()
+        // Without a connection there is nothing to do: the phone may sleep, and a new connection or SetupKeeper wakes the download.
+        val idle = s is PcState.Downloading && (s.waiting == PcState.Waiting.WIFI || s.waiting == PcState.Waiting.INTERNET)
+        if (idle == wake.isHeld) if (idle) wake.release() else @Suppress("WakelockTimeout") wake.acquire()
+        val fast = s is PcState.Downloading && !idle
+        if (fast != wifi.isHeld) if (fast) wifi.acquire() else wifi.release()
         // Setup reports twice a second; the notification only changes when its text does.
         val key = when (s) {
             is PcState.Downloading -> (if (s.total > 0) s.done * 200 / s.total else 0) to s.waiting
@@ -111,17 +112,9 @@ class PcService : Service() {
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID, n)
     }
 
-    private fun base() = Notification.Builder(this, CHANNEL)
-        .setSmallIcon(R.drawable.ic_notification)
-        .setColor(getColor(R.color.leaf))
-        .setContentIntent(
-            PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE),
-        )
+    private fun tell(title: String, text: String) = tell(this, title, text)
 
-    private fun tell(title: String, text: String) = getSystemService(NotificationManager::class.java)
-        .notify(ID + 1, base().setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true).build())
-
-    private fun notification(s: PcState): Notification = base().setOngoing(true).setOnlyAlertOnce(true).apply {
+    private fun notification(s: PcState): Notification = base(this).setOngoing(true).setOnlyAlertOnce(true).apply {
         when (s) {
             is PcState.Downloading -> {
                 setContentTitle(getString(R.string.downloading))
@@ -187,6 +180,29 @@ class PcService : Service() {
         private const val SUSPEND = "app.verdland.SUSPEND"
         private const val SHUT_DOWN = "app.verdland.SHUT_DOWN"
 
-        fun start(context: Context) { context.startForegroundService(Intent(context, PcService::class.java)) }
+        fun start(context: Context) {
+            context.startForegroundService(Intent(context, PcService::class.java))
+            context.getSystemService(NotificationManager::class.java).cancel(ID + 1)
+        }
+
+        /** Android does not let the setup go on by itself, so one tap is needed. */
+        fun askToOpen(context: Context) {
+            prepare(context)
+            tell(context, context.getString(R.string.setup_waits), context.getString(R.string.setup_waits_text))
+        }
+
+        private fun prepare(context: Context) = context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, context.getString(R.string.channel_pc), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
+        )
+
+        private fun base(c: Context) = Notification.Builder(c, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(c.getColor(R.color.leaf))
+            .setContentIntent(
+                PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE),
+            )
+
+        private fun tell(c: Context, title: String, text: String) = c.getSystemService(NotificationManager::class.java)
+            .notify(ID + 1, base(c).setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true).build())
     }
 }
