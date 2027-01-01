@@ -1,0 +1,8 @@
+menu "Robot"
+    config ROBOT_SIM
+        bool "Build for the QEMU emulator instead of real hardware"
+        default n
+        help
+            Microphone, speaker, screen and button are carried over a TCP
+            connection to test/sim.py on the host, and Ethernet replaces WiFi.
+endmenu

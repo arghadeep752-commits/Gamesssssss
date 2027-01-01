@@ -1,0 +1,5 @@
+/.pio/
+/sdkconfig.robot
+/sdkconfig.sim
+*.old
+__pycache__/

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="hi-Latn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Robot setup</title>
+<style>
+:root{--ink:#1f2d3a;--dim:#5b6b78;--line:#c9d3da;--go:#1d6fd0}
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f5;color:var(--ink);font:17px/1.45 system-ui,sans-serif}
+main{max-width:480px;margin:0 auto;padding:20px 16px 48px}
+.face{width:150px;height:75px;margin:0 auto 12px;background:#0b1620;border-radius:14px;display:flex;gap:30px;align-items:center;justify-content:center}
+.face i{width:28px;height:36px;border-radius:9px;background:#5ac8ff;animation:b 4s infinite}
+@keyframes b{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
+@media(prefers-reduced-motion:reduce){.face i{animation:none}}
+h1{font-size:24px;text-align:center;margin:0 0 20px}
+label{display:block;font-weight:600;margin:18px 0 6px}
+input,select,button{width:100%;font:inherit;color:inherit;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+input:focus,select:focus,button:focus-visible,summary:focus-visible{outline:3px solid #9cc8f5;outline-offset:1px}
+input[type=range]{padding:0;border:0;background:none}
+small{display:block;color:var(--dim);margin-top:6px}
+button{cursor:pointer;font-weight:600}
+.go{background:var(--go);border-color:var(--go);color:#fff;margin-top:26px;min-height:54px}
+.go:disabled{opacity:.6}
+.link{width:auto;min-height:44px;border:0;background:none;color:var(--go);padding:6px 0}
+.show{display:flex;align-items:center;gap:10px;font-weight:400;margin:8px 0 0;min-height:36px}
+.show input{width:22px;min-height:22px}
+#msg{margin:16px 0 0;padding:12px 14px;border-radius:10px;background:#fde9e7;color:#8c231a}
+#msg.ok{background:#e2f4e8;color:#1c5c35}
+#msg:empty{display:none}
+details{margin-top:24px;border-top:1px solid var(--line);padding-top:8px}
+summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';font-size:26px;font-weight:400;color:var(--go)}
+details[open] summary::after{content:'\2212'}
+</style></head><body><main>
+<div class="face" aria-hidden="true"><i></i><i></i></div>
+<h1>Robot setup</h1>
+<form id="f">
+<label for="net">Ghar ka WiFi</label>
+<select id="net"><option value="">Dhoondh raha hoon...</option></select>
+<button type="button" class="link" id="scan">Phir se dhoondo</button>
+<div id="other" hidden><label for="ssid">WiFi ka naam</label><input id="ssid" maxlength="32" autocapitalize="none" autocomplete="off"></div>
+<label for="pass">WiFi password</label>
+<input id="pass" name="pass" type="password" maxlength="64" autocapitalize="none" autocomplete="off">
+<label class="show"><input type="checkbox" id="show"> Password dikhao</label>
+<label for="key">Gemini API key</label>
+<input id="key" name="key" maxlength="128" autocapitalize="none" autocomplete="off" spellcheck="false">
+<small id="keyhint">aistudio.google.com se free milti hai. Copy karke yahan paste karo.</small>
+<label for="name">Robot ka naam</label>
+<input id="name" name="name" maxlength="24">
+<label for="volume">Awaaz kitni tez</label>
+<input id="volume" name="volume" type="range" min="10" max="100" step="5">
+<details><summary>Aur settings</summary>
+<label for="lang">Bhasha</label>
+<select id="lang" name="lang"><option value="hi-IN">Hindi / Hinglish</option><option value="en-IN">English (India)</option><option value="">Apne aap</option></select>
+<label for="voice">Kiski awaaz</label>
+<select id="voice" name="voice"><option>Puck</option><option>Kore</option><option>Charon</option><option>Aoede</option><option>Fenrir</option><option>Leda</option></select>
+<label for="model">AI model</label>
+<input id="model" name="model" maxlength="47" autocapitalize="none" autocomplete="off" placeholder="khaali = apne aap">
+<small>Tabhi badlo jab robot kahe ki model nahi mila.</small>
+</details>
+<div id="msg" role="status"></div>
+<button class="go" id="save">Save karke robot chalu karo</button>
+</form>
+<details><summary>Robot ka software update</summary>
+<input type="file" id="bin" accept=".bin,application/octet-stream" aria-label="Firmware file">
+<button type="button" id="up" style="margin-top:10px">Update karo</button>
+<small>Abhi ka version: <span id="ver"></span></small>
+</details>
+</main><script>
+const $=i=>document.getElementById(i),say=(t,ok)=>{$('msg').textContent=t;$('msg').className=ok?'ok':'';t&&$('msg').scrollIntoView({block:'center'})};
+let st={};
+function nets(l,sel){const n=$('net');n.textContent='';
+ const add=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;n.append(o)};
+ l.forEach(x=>add('='+x.s,x.s+(x.o?' (bina password)':'')+(x.r>-60?'':x.r>-75?' - theek signal':' - kamzor signal')));
+ if(sel&&!l.some(x=>x.s==sel))add('='+sel,sel+' (abhi door hai)');
+ add('','Koi aur naam likho...');if(sel)n.value='='+sel;pick()}
+function pick(){$('other').hidden=$('net').value!=''}
+$('net').onchange=pick;
+async function load(u,first){try{st=await(await fetch(u)).json()}catch(e){say('Robot se sampark toot gaya. Phone ka WiFi dekho aur page dobara kholo.');return}
+ nets(st.nets,first?st.ssid:$('net').value.slice(1)||st.ssid);
+ if(!first)return;
+ for(const k of['name','voice','lang','model','volume']){$(k).value=st[k]}
+ if(st.voice&&$('voice').selectedIndex<0){const o=document.createElement('option');o.textContent=st.voice;$('voice').append(o);$('voice').value=st.voice}
+ $('ver').textContent=st.version;if(st.hasKey){$('key').placeholder='Pehle se save hai';$('keyhint').textContent='Badalni ho tabhi nayi key daalo.'}
+ if(st.note)say(st.note)}
+load('/state',1);
+$('scan').onclick=async()=>{$('scan').textContent='Dhoondh raha hoon...';await load('/scan');$('scan').textContent='Phir se dhoondo'};
+$('show').onchange=()=>$('pass').type=$('show').checked?'text':'password';
+$('f').onsubmit=async e=>{e.preventDefault();
+ const ssid=$('net').value.slice(1)||$('ssid').value;
+ if(!ssid)return say('WiFi chuno ya uska naam likho.');
+ if(!$('key').value.trim()&&!st.hasKey){$('key').focus();return say('Gemini API key daalo.')}
+ const d=new URLSearchParams(new FormData($('f')));d.set('ssid',ssid);d.set('tz',-new Date().getTimezoneOffset());
+ $('save').disabled=true;say('');
+ try{const r=await fetch('/save',{method:'POST',body:d});const t=await r.text();if(r.ok)return say('Save ho gaya! Robot ab chalu ho raha hai. Uska chehra dekho. Yeh page band kar sakte ho.',1);say(t)}
+ catch(e){say('Save nahi hua. Phone robot ke WiFi se juda hai na? Dobara koshish karo.')}
+ $('save').disabled=false};
+$('up').onclick=async()=>{const f=$('bin').files[0];if(!f)return say('Pehle firmware ki .bin file chuno.');
+ $('up').disabled=true;say('Update ho raha hai, robot ko band mat karna...',1);
+ try{const r=await fetch('/update',{method:'POST',body:f});const t=await r.text();say(r.ok?'Update ho gaya! Robot dobara chalu ho raha hai.':t,r.ok)}
+ catch(e){say('Update adhoora reh gaya. Purana software chalta rahega; dobara koshish karo.')}
+ $('up').disabled=false};
+</script></body></html>
