@@ -4,7 +4,9 @@ extends Node3D
 ## hides the rooms that cannot be seen from where the player is.
 ## Photo textures: polyhaven.com (CC0).
 
-const SURFACE := preload("res://hotel/hotel_surface.gdshader")
+const SURFACE := preload("res://hotel/surfaces.gdshader")
+const PACKED_PHOTOS := "res://hotel/model/photos.res"
+const SEEN := "res://hotel/model/seen.res"
 const PHOTOS := "res://hotel/textures/%s.jpg"
 const LIGHTS := "res://hotel/light_night/%s.png"
 
@@ -132,23 +134,35 @@ const SEEN_FROM := {
 const MOON_IN_NORTH := ["stairs", "kit", "lib", "r106", "r107"]
 const SKY_NORTH := 2.734
 
+## Metres of the places for which it is known what can be seen, outside twice as much.
+const CELL := 2.0
+
 ## The hidden rooms follow this node. Without it everything is shown.
 @export var player: Node3D
+
+## All photos of the surfaces, as the layers of one picture (tools/pack.gd).
+static var _photos: Texture2DArray
 
 var _parts := {}
 var _area := ""
 var _made := {}
 var _shaders := {}
+## Which pieces of the building can be seen from where (tools/look_around.gd).
+var _seen: Dictionary = {}
+var _pieces: Array[GeometryInstance3D] = []
+var _cell := Vector3i(999, 0, 0)
 
 
 func _ready() -> void:
 	$Outside.build(dress)
 	_parts["out"] = $Outside
-	for node in $Model.find_children("*", "MeshInstance3D", true, false):
-		if node.name.begins_with("Z_") or node.name.begins_with("Lift_"):
-			dress(node, node.name)
+	for node in $Model.get_children():
 		if node.name.begins_with("Z_"):
+			for piece: MeshInstance3D in node.get_children():
+				dress(piece, node.name)
 			_parts[String(node.name).trim_prefix("Z_")] = node
+		elif node.name.begins_with("Lift_"):
+			dress(node, node.name)
 	# Floors, walls and stairs are thin sheets: make them solid from both sides.
 	for body in find_children("*", "CollisionShape3D", true, false):
 		if body.shape is ConcavePolygonShape3D:
@@ -156,63 +170,55 @@ func _ready() -> void:
 	$Doors.build(dress, player)
 	if player != null and not Engine.is_editor_hint():
 		$NightLights.build(_parts)
-		$Lift.setup(find_child("Lift_Cabin", true, false), find_child("Lift_Panel", true, false), player)
+		$Lift.setup($Model/Lift_Cabin, $Model/Lift_Panel, player)
 		$Doors.changed.connect(_show_rooms)
 		$Hiding.build(dress, _parts, player)
+		_pieces = pieces()
+		if ResourceLoader.exists(SEEN) and load(SEEN).get_meta("count") == _pieces.size():
+			_seen = load(SEEN).get_meta("seen")
 		$Mission.setup(self)
 
 
-## Puts photo and baked light on every surface of a mesh made in Blender.
+## Puts the photos and the baked light on a mesh that was packed by tools/pack.gd.
 func dress(node: MeshInstance3D, light_name: String) -> void:
 	for i in node.mesh.get_surface_count():
-		var original := node.mesh.surface_get_material(i)
-		if original != null:
-			node.set_surface_override_material(i, material(original.resource_name, light_name))
+		node.set_surface_override_material(i, _packed(node.mesh.surface_get_name(i), light_name))
 
 
-func material(surface: String, light_name: String) -> ShaderMaterial:
-	var key := surface + "/" + light_name
+## kind: "plain", "polish" or "both", how the surface is drawn.
+func _packed(kind: String, light_name: String) -> ShaderMaterial:
+	var key := kind + "/" + light_name
 	if _made.has(key):
 		return _made[key]
-	var info: Array = MATERIALS.get(surface, ["", 1.0, Vector3(0.5, 0.5, 0.5), {}])
-	var settings: Dictionary = info[3]
-	var result := ShaderMaterial.new()
-	var variant := ""
-	if settings.has("metal"):
-		variant = "METAL"
-	elif settings.get("polish", 0.0) >= 0.15 and surface in ["marble_floor", "parquet", "tile_floor", "x_cobble"]:
-		variant = "POLISH"
+	if _photos == null:
+		_photos = Texture2DArray.new()
+		_photos.create_from_images(load(PACKED_PHOTOS).get_meta("images"))
+	var variant := []
+	if kind == "polish":
+		variant.append("POLISH")
 	if light_name.ends_with("_closed"):
-		variant = (variant + " DOOR").strip_edges()
+		variant.append("DOOR")
+	if light_name.begins_with("Z_out"):
+		variant.append("OUTSIDE")
+	var result := ShaderMaterial.new()
 	# Cloth and the walls of the lift are a single layer, drawn from both sides.
-	# The washing in the laundry and on the carts has its own back layer.
-	var two_layers := light_name in ["Z_base2", "Z_cor"]
-	result.shader = _shader(variant, light_name == "Lift_Cabin" or (surface == "linen" and not two_layers))
-	var tint: Vector3 = info[2]
-	if info[0] != "":
-		var average: Vector3 = AVERAGE[info[0]]
-		var gray := Vector3.ONE * average.dot(Vector3(0.3, 0.59, 0.11))
-		tint /= average.lerp(gray, settings.get("recolor", 0.0))
-		result.set_shader_parameter("photo", load(PHOTOS % info[0]))
-	result.set_shader_parameter("photo_size", info[1])
-	result.set_shader_parameter("tint", tint)
-	for setting: String in settings:
-		result.set_shader_parameter(setting, settings[setting])
-	var light := LIGHTS % light_name
-	if ResourceLoader.exists(light):
-		result.set_shader_parameter("baked_light", load(light))
+	result.shader = _shader(" ".join(variant), kind == "both")
+	result.set_shader_parameter("photos", _photos)
+	result.set_shader_parameter("baked_light", load(LIGHTS % light_name))
 	if light_name.ends_with("_closed"):
 		result.set_shader_parameter("baked_open", load(LIGHTS % light_name.replace("_closed", "_open")))
-	if light_name.begins_with("Z_out"):
-		# Outside the moonlight is not held back, there it is the main light.
-		result.set_shader_parameter("moonlight_dull", 0.25)
-		result.set_shader_parameter("light_strength", 2.0)
-		result.set_shader_parameter("lamp_limit", 1.0)
-		result.set_shader_parameter("extra_light", Vector3(0.026, 0.037, 0.060))
-		result.set_shader_parameter("night_air", Vector3(0.0045, 0.0075, 0.0145))
-		result.set_shader_parameter("air_density", 0.015)
 	_made[key] = result
 	return result
+
+
+## The numbers of one surface alone, for the blanket of the bed (wake_up.gd).
+func look_of(surface: String, light_name: String) -> Dictionary:
+	var info: Array = MATERIALS[surface]
+	var settings: Dictionary = info[3]
+	var average: Vector3 = AVERAGE[info[0]]
+	var gray := Vector3.ONE * average.dot(Vector3(0.3, 0.59, 0.11))
+	return {"photo": load(PHOTOS % info[0]), "baked_light": load(LIGHTS % light_name), "photo_size": info[1],
+			"tint": info[2] / average.lerp(gray, settings.get("recolor", 0.0)), "recolor": settings.get("recolor", 0.0)}
 
 
 func _shader(variant: String, both_sides: bool) -> Shader:
@@ -233,13 +239,31 @@ func _process(_delta: float) -> void:
 		return
 	var at := player.global_position
 	_turn_sky()
+	var area := area_at(at)
+	if area != "" and area != _area:
+		_area = area
+		_show_rooms()
+	_show_pieces()
+
+
+## The part of the building around a place, see AREAS.
+func area_at(at: Vector3) -> String:
 	for area: Array in AREAS:
 		if at.x >= area[1] and at.x <= area[2] and at.z >= area[3] and at.z <= area[4] \
 				and at.y >= area[5] and at.y <= area[6]:
-			if area[0] != _area:
-				_area = area[0]
-				_show_rooms()
-			return
+			return area[0]
+	return ""
+
+
+## False when somebody at this place is surely hidden by walls. Then his
+## movements do not have to be calculated.
+func may_see(at: Vector3) -> bool:
+	var area := area_at(at)
+	if area == "" or area == "lift" or area == _area:
+		return true
+	if area == "stairs":
+		return _parts["lobby"].visible or _parts["cor"].visible
+	return area != "base" and _area != "base" and _parts[area].visible
 
 
 ## A room behind a shut door does not have to be drawn either.
@@ -252,12 +276,39 @@ func _show_rooms() -> void:
 	$Doors.show_with(_parts)
 
 
+## Everything of the building that never moves, always in the same order.
+func pieces() -> Array[GeometryInstance3D]:
+	var all: Array[GeometryInstance3D] = [$Sky]
+	for frame: Node in [$Model, $Outside]:
+		for node: MeshInstance3D in frame.find_children("*", "MeshInstance3D", true, false):
+			for start: String in ["P_", "Own", "Ward_", "Shed_"]:
+				if node.name.begins_with(start):
+					all.append(node)
+	return all
+
+
+## Of the rooms that are shown, only those pieces are drawn that can be seen from
+## where his head is. This was found out before, for every place he can be at.
+func _show_pieces() -> void:
+	var cell := cell_at(player.get_node("Head/Camera3D").global_position)
+	if cell == _cell or _seen.is_empty():
+		return
+	_cell = cell
+	var seen: PackedByteArray = _seen.get(cell, PackedByteArray())
+	for i in _pieces.size():
+		_pieces[i].layers = 1 if seen.is_empty() or seen[i >> 3] & (1 << (i & 7)) != 0 else 0
+
+
+static func cell_at(head: Vector3) -> Vector3i:
+	var size := CELL if absf(head.x) < 22.3 and absf(head.z) < 15.3 else CELL * 2.0
+	return Vector3i(floori(head.x / size), (1 if head.y > 3.0 else (-1 if head.y < -1.0 else 0)) + (0 if size == CELL else 10), floori(head.z / size))
+
+
 ## The lobby has windows on both sides: there it depends on where the player looks.
 func _turn_sky() -> void:
 	var north := _area in MOON_IN_NORTH
 	if _area == "lobby" or _area == "cor":
 		north = -player.global_basis.z.z < 0.0
 	var turn := Vector3(0.0, SKY_NORTH if north else 0.0, 0.0)
-	var environment: Environment = $WorldEnvironment.environment
-	if environment.sky_rotation != turn:
-		environment.sky_rotation = turn
+	if $Sky.rotation != turn:
+		$Sky.rotation = turn

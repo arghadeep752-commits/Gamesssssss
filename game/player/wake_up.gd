@@ -172,26 +172,22 @@ func _ground(at: Vector3) -> float:
 func _make_cover(rooms: Node) -> void:
 	var ahead := -_bed.basis.z
 	var hips := _bed.origin + ahead * TORSO * 0.88
-	for node: MeshInstance3D in rooms.find_children("Z_*", "MeshInstance3D", true, false):
-		if not (node.global_transform * node.mesh.get_aabb()).has_point(hips):
-			continue
-		for i in node.mesh.get_surface_count():
-			var original := node.mesh.surface_get_material(i)
-			if original == null or original.resource_name != "blanket":
-				continue
-			var arrays := node.mesh.surface_get_arrays(i)
-			var top := []
-			for k in arrays[Mesh.ARRAY_VERTEX].size():
-				var at: Vector3 = node.global_transform * arrays[Mesh.ARRAY_VERTEX][k]
-				if arrays[Mesh.ARRAY_NORMAL][k].y > 0.9 and absf(at.y - _bed.origin.y + 0.42) < 0.12 and Vector2(at.x - hips.x, at.z - hips.z).length() < 1.8:
-					top.append([at, arrays[Mesh.ARRAY_TEX_UV][k], arrays[Mesh.ARRAY_TEX_UV2][k]])
-			if top.size() > 8:
-				_cut_cover(top, hips, node.get_surface_override_material(i))
-				return
+	var node: MeshInstance3D = rooms.get_node_or_null("Blanket")
+	if node == null:
+		return
+	var arrays := node.mesh.surface_get_arrays(0)
+	var top := []
+	for k in arrays[Mesh.ARRAY_VERTEX].size():
+		var at: Vector3 = node.global_transform * arrays[Mesh.ARRAY_VERTEX][k]
+		if arrays[Mesh.ARRAY_NORMAL][k].y > 0.9 and absf(at.y - _bed.origin.y + 0.42) < 0.12 and Vector2(at.x - hips.x, at.z - hips.z).length() < 1.8:
+			top.append([at, arrays[Mesh.ARRAY_TEX_UV][k], arrays[Mesh.ARRAY_TEX_UV2][k]])
+	node.free()
+	if top.size() > 8:
+		_cut_cover(top, hips, rooms.get_parent().look_of("blanket", "Z_r103"))
 
 
 ## top: points of the blanket on the bed, [place, UV, UV2].
-func _cut_cover(top: Array, hips: Vector3, like: ShaderMaterial) -> void:
+func _cut_cover(top: Array, hips: Vector3, look: Dictionary) -> void:
 	# Three corners tell how photo and baked light lie on the blanket.
 	var a: Array = top[0]
 	var b: Array = top[0]
@@ -236,9 +232,7 @@ func _cut_cover(top: Array, hips: Vector3, like: ShaderMaterial) -> void:
 	_cover.extra_cull_margin = 0.5
 	_cover_material = ShaderMaterial.new()
 	_cover_material.shader = COVER
-	for setting in ["photo", "baked_light", "tint", "recolor", "photo_size", "light_strength", "moonlight_dull", "night_air", "air_density"]:
-		var value: Variant = like.get_shader_parameter(setting)
-		if value != null:
-			_cover_material.set_shader_parameter(setting, value)
+	for setting: String in look:
+		_cover_material.set_shader_parameter(setting, look[setting])
 	_cover.material_override = _cover_material
 

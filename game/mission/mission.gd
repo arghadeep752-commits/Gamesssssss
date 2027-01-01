@@ -13,6 +13,7 @@ const PROP := preload("res://mission/prop.gdshader")
 const DISPLAY := preload("res://mission/display.gdshader")
 const SHADOW := preload("res://items/item_shadow.gdshader")
 const PROPS := preload("res://mission/props.glb")
+const OUTLINES := preload("res://hotel/model/outlines.scn")
 const GATE := preload("res://hotel/outside/gate.glb")
 const Highlight := preload("res://items/highlight.gd")
 const SOUND := "res://mission/sounds/%s.wav"
@@ -85,6 +86,7 @@ var _looked := Vector2.ZERO
 var _digits: ShaderMaterial
 var _led := StandardMaterial3D.new()
 var _meshes := {}
+var _outlines: Node
 
 
 ## Called by hotel.gd when the rest of the hotel is ready.
@@ -105,7 +107,9 @@ func setup(hotel: Node3D) -> void:
 		_meshes[String(node.name)] = [node.mesh, node.transform]
 	model.free()
 	_build_gate()
+	_outlines = OUTLINES.instantiate()
 	_lay_out_items()
+	_outlines.free()
 	_light_gate.call_deferred()
 
 
@@ -304,7 +308,7 @@ func _put_item(kind: String, at: Vector3, turn: float) -> void:
 	item.grip = Vector3(box.position.x + box.size.x * (0.30 if ITEMS[kind][2] else 0.38), box.get_center().y, box.get_center().z)
 	var highlight := Highlight.new()
 	highlight.name = "Highlight"
-	highlight.setup(mesh.mesh)
+	highlight.setup(mesh.mesh, _outlines.get_node("Item_" + kind).mesh)
 	item.add_child(highlight)
 	item.lie_still = true
 	item.transform = Transform3D(Basis(Vector3.UP, turn), at - Vector3.UP * (box.position.y - 0.001))

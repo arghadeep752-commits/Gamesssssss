@@ -1,9 +1,9 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://hotel/hotel.gd" id="1_hotel"]
-[ext_resource type="PackedScene" path="res://hotel/hotel.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://hotel/model/hotel.scn" id="2_model"]
 [ext_resource type="Script" path="res://hotel/outside/outside.gd" id="3_outside"]
-[ext_resource type="PackedScene" path="res://hotel/outside/outside.glb" id="4_garden"]
+[ext_resource type="PackedScene" path="res://hotel/model/outside.scn" id="4_garden"]
 [ext_resource type="Shader" path="res://sky/night_sky.gdshader" id="5_sky"]
 [ext_resource type="Texture2D" path="res://sky/night_photo.png" id="6_photo"]
 [ext_resource type="Script" path="res://hotel/night_lights.gd" id="7_lights"]
@@ -13,23 +13,18 @@
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="11_player"]
 [ext_resource type="Script" path="res://enemies/hunt.gd" id="12_hunt"]
 [ext_resource type="Script" path="res://enemies/enemy.gd" id="13_enemy"]
-[ext_resource type="PackedScene" path="res://enemies/granny_model.scn" id="14_granny"]
-[ext_resource type="PackedScene" path="res://enemies/grandpa_model.scn" id="15_grandpa"]
+[ext_resource type="PackedScene" path="res://hotel/model/granny.scn" id="14_granny"]
+[ext_resource type="PackedScene" path="res://hotel/model/grandpa.scn" id="15_grandpa"]
 [ext_resource type="Script" path="res://hotel/hiding.gd" id="16_hiding"]
 [ext_resource type="Script" path="res://mission/mission.gd" id="17_mission"]
+[ext_resource type="ArrayMesh" path="res://sky/dome.res" id="20_dome"]
 
 [sub_resource type="ShaderMaterial" id="SkyMaterial"]
 shader = ExtResource("5_sky")
 shader_parameter/photo = ExtResource("6_photo")
 
-[sub_resource type="Sky" id="Sky"]
-sky_material = SubResource("SkyMaterial")
-process_mode = 1
-radiance_size = 0
-
 [sub_resource type="Environment" id="Night"]
-background_mode = 2
-sky = SubResource("Sky")
+background_mode = 1
 ambient_light_source = 1
 reflected_light_source = 1
 
@@ -47,6 +42,12 @@ player = NodePath("../Player")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Night")
+
+[node name="Sky" type="MeshInstance3D" parent="."]
+material_override = SubResource("SkyMaterial")
+cast_shadow = 0
+custom_aabb = AABB(-200, -200, -200, 400, 400, 400)
+mesh = ExtResource("20_dome")
 
 [node name="NightLights" type="Node3D" parent="." groups=["night_lights"]]
 script = ExtResource("7_lights")

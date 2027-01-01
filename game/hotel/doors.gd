@@ -1,13 +1,13 @@
 @tool
 extends Node3D
-## All doors of the hotel that can be opened. The leaves come from doors.glb,
-## those of the front door from outside.glb. Every door is a child of this node.
+## All doors of the hotel that can be opened. The leaves come from model/doors.scn,
+## those of the front door from model/outside.scn. Every door is a child of this node.
 
 ## A door begins to move or stands still again.
 signal changed
 
 const Door := preload("res://hotel/door.gd")
-const MODEL := preload("res://hotel/doors.glb")
+const MODEL := preload("res://hotel/model/doors.scn")
 
 ## door: leaves as [mesh, hinge, angle when shut, turn to open], in degrees
 const DOORS := {

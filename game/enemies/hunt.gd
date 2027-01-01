@@ -120,6 +120,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_dark.visible = _dark.color.a > 0.0
 	var chase := false
 	for enemy in _enemies:
 		chase = chase or enemy.is_chasing() or enemy.state == Enemy.State.HIT

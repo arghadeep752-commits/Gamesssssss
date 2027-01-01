@@ -12,9 +12,9 @@ const float NIGHT_WHITE = 3.5;
 const vec3 NIGHT_SHADOW = vec3(0.0008, 0.0016, 0.0038);
 
 // opengl: true for the OpenGL renderer, which already shows more contrast.
-vec3 night_grade(vec3 color, vec2 screen_uv, bool opengl) {
+mediump vec3 night_grade(mediump vec3 color, vec2 screen_uv, bool opengl) {
 	// Darker corners, like a film camera.
-	vec2 corner = screen_uv - 0.5;
+	mediump vec2 corner = screen_uv - 0.5;
 	color *= NIGHT_EXPOSURE * (opengl ? 1.9 : 1.0) * (1.0 - 0.85 * dot(corner, corner));
 	// Soft shoulder: lamps glow without burning out.
 	color = color * (1.0 + color / (NIGHT_WHITE * NIGHT_WHITE)) / (1.0 + color);

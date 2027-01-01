@@ -35,6 +35,7 @@ func play(hotel: Node3D, mission: Node, leaves: Dictionary) -> void:
 	_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen.add_child(_dark)
+	_dark.hide()
 
 	# First he steps back to the middle of the way.
 	var from := head.global_transform.orthonormalized()
@@ -73,6 +74,7 @@ func play(hotel: Node3D, mission: Node, leaves: Dictionary) -> void:
 			closed = true
 			hunt.stand_in_front([Vector3(-0.85, GROUND, 42.4), Vector3(0.95, GROUND, 42.1)], Vector3(0.1, 0.0, 54.0))
 		hunt.keep_lit(get_process_delta_time())
+	_dark.show()
 	await create_tween().tween_property(_dark, "color", Color(0, 0, 0, 1), 1.0).finished
 	await get_tree().create_timer(0.6).timeout
 	_mission.play_sound("gate_stop", camera.global_position, -4.0)

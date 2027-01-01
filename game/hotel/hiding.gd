@@ -1,10 +1,10 @@
 extends Node3D
 ## All places of the hotel and its garden where the player can hide. The models
-## and their light come from Blender (wardrobes.glb and outside/gate.glb).
+## and their light come from Blender (model/wardrobes.scn and model/shed.scn).
 
 const HidingPlace := preload("res://hotel/hiding_place.gd")
-const MODEL := preload("res://hotel/wardrobes.glb")
-const GARDEN := preload("res://hotel/outside/gate.glb")
+const MODEL := preload("res://hotel/model/wardrobes.scn")
+const GARDEN := preload("res://hotel/model/shed.scn")
 
 ## name in the model: [place on the floor, turn in degrees, part of the building, it is
 ## not in the collision of the hotel yet]

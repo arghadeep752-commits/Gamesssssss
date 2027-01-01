@@ -8,6 +8,8 @@ extends Node3D
 const PLANT := preload("res://hotel/outside/plant.gdshader")
 const GROUND := preload("res://hotel/outside/ground.gdshader")
 const GLASS := preload("res://hotel/outside/glass.gdshader")
+## Grass and ferns, made from the files next to this script by tools/pack.gd.
+const PLANTS := preload("res://hotel/model/plants.scn")
 const SKY_PHOTO := preload("res://sky/night_photo.png")
 const PHOTOS := "res://hotel/textures/%s"
 ## Which light map belongs to which part of the model.
@@ -41,7 +43,7 @@ func build(dress: Callable) -> void:
 	var model: Node = get_node("Model")
 	var firs := {}
 	var places := {}
-	for node in model.find_children("*", "Node3D", true, false):
+	for node in model.get_children():
 		var title := String(node.name)
 		if title.begins_with("FirAt_"):
 			var side := _side_of(node.global_position)
@@ -57,24 +59,25 @@ func build(dress: Callable) -> void:
 			_dress(node, part, dress)
 	for key: Array in places:
 		_plant_firs(key[0], firs[key[1]].mesh, places[key])
-	for side: String in _plants:
-		for kind: String in ["grass", "ferns"]:
-			var file := "res://hotel/outside/%s_%s.res" % [kind, side]
-			if ResourceLoader.exists(file):
-				var tufts := MultiMeshInstance3D.new()
-				tufts.multimesh = load(file)
-				var values := {"baked_light": load("res://hotel/light_night/Z_out_ground.png")}
-				if kind == "grass":
-					values["photo_size"] = Vector2(1.0 / 3.0, 1.0)
-					values["tint"] = Vector3(1.35, 1.20, 1.05)
-					values["reach"] = 21.0
-				else:
-					values["tint"] = Vector3(1.0, 1.0, 0.95)
-					values["reach"] = 45.0
-				tufts.material_override = _plant("TUFT CUT", "grass_tufts.png" if kind == "grass" else "fern.png", values)
-				tufts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				add_child(tufts)
-				_plants[side].append(tufts)
+	var tufts := PLANTS.instantiate()
+	for node: MultiMeshInstance3D in tufts.get_children():
+		var grass := "grass" in node.name
+		var values := {}
+		if grass:
+			values["photo_size"] = Vector2(1.0 / 3.0, 1.0)
+			values["tint"] = Vector3(1.35, 1.20, 1.05)
+			values["reach"] = 21.0
+		else:
+			values["tint"] = Vector3(1.0, 1.0, 0.95)
+			values["reach"] = 45.0
+		node.material_override = _plant("TUFT CUT", "grass_tufts.png" if grass else "fern.png", values)
+		# The distance counts from the middle of these 14 x 14 metres.
+		node.visibility_range_end = values["reach"] + 10.0
+		node.owner = null
+		tufts.remove_child(node)
+		add_child(node)
+		_plants[node.name.left(1)].append(node)
+	tufts.free()
 	_frame_front_door()
 	_smooth_porch_steps()
 
@@ -141,10 +144,16 @@ func _side_of(at: Vector3) -> String:
 	return "w" if at.x < 0.0 else "e"
 
 
-func _dress(node: MeshInstance3D, part: String, dress: Callable) -> void:
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if part[0] in ["h", "y", "w"]:
-		dress.call(node, HOUSE_LIGHT if part[0] == "h" else YARD_LIGHT)
+func _dress(frame: Node3D, part: String, dress: Callable) -> void:
+	for piece: MeshInstance3D in frame.get_children():
+		if piece.name.begins_with("Own"):
+			_dress_own(piece, part)
+		else:
+			dress.call(piece, HOUSE_LIGHT if part[0] == "h" else YARD_LIGHT)
+
+
+## Panes, water, ground and trees have their own materials.
+func _dress_own(node: MeshInstance3D, part: String) -> void:
 	for i in node.mesh.get_surface_count():
 		var surface := node.mesh.surface_get_material(i).resource_name
 		var material: ShaderMaterial = null
@@ -266,4 +275,4 @@ func _show(sides: String, _near: String, house: Array) -> void:
 			beside = beside or side in BESIDE[other]
 		_parts["w" + side].visible = beside
 		for plants: Node3D in _plants[side]:
-			plants.visible = beside if plants.multimesh.instance_count < 60 else side in sides
+			plants.visible = side in sides if "grass" in plants.name else beside

@@ -10,6 +10,7 @@ const LIFT_FRONT := Vector3(7.0, 0.0, -4.1)
 const LIFT_INSIDE := Vector3(7.0, 0.0, -6.5)
 
 const EYE_GLOW := preload("res://enemies/eye_glow.gdshader")
+const SHADER := preload("res://enemies/enemy.gdshader")
 const GRANDPA_HEAD := "head_06"
 ## Middle of his eyes, measured from the head bone.
 const GRANDPA_EYES: Array[Vector3] = [Vector3(0.00137, 0.00496, -0.00211), Vector3(-0.00123, 0.00494, -0.00208)]
@@ -79,6 +80,9 @@ var _light_clock := 0.0
 var _light: Array[Vector3] = []
 var _light_goal: Array[Vector3] = []
 var _materials: Array[ShaderMaterial] = []
+## Meshes that follow the bones: [skeleton, bones, how they were at first, material]
+var _skins: Array[Array] = []
+static var _skin_shader: Shader
 var _animation: AnimationPlayer
 var _eye_glow := ShaderMaterial.new()
 var _head: Node3D
@@ -96,8 +100,50 @@ func _ready() -> void:
 		var material: ShaderMaterial = mesh.mesh.surface_get_material(0).duplicate()
 		mesh.material_override = material
 		_materials.append(material)
+		if mesh.has_meta("bones"):
+			if _skin_shader == null:
+				_skin_shader = Shader.new()
+				_skin_shader.code = SHADER.code.replace("// VARIANT\n", "#define SKIN\n")
+			material.shader = _skin_shader
+			_skins.append([mesh.get_parent(), mesh.get_meta("bones"), mesh.get_meta("binds"), material])
+			var size := 2.4 / mesh.global_basis.get_scale().x
+			mesh.custom_aabb = AABB(mesh.global_transform.affine_inverse() * (global_position + Vector3.UP) - Vector3.ONE * size * 0.5, Vector3.ONE * size)
+	# The bones are ready when this runs.
+	process_priority = 1
 	_play(idle_clip)
 	_light_eyes(body)
+
+
+## Nothing of it is calculated while walls hide it from the player.
+func _process(_delta: float) -> void:
+	var seen: bool = state == State.HIT or _hunt.get_parent().may_see(global_position)
+	if seen != visible:
+		visible = seen
+		_animation.active = seen
+		_light.clear()
+		_light_clock = 0.0
+	if not seen:
+		return
+	var camera := get_viewport().get_camera_3d()
+	var way := global_position + Vector3.UP - camera.global_position
+	if way.length() > 3.0 and way.dot(-camera.global_basis.z) < -1.5:
+		return
+	for skin: Array in _skins:
+		var skeleton: Skeleton3D = skin[0]
+		var bones: PackedInt32Array = skin[1]
+		var binds: Array[Transform3D] = skin[2]
+		var rows := PackedVector4Array()
+		rows.resize(bones.size() * 3)
+		for i in bones.size():
+			var at := skeleton.get_bone_global_pose(bones[i]) * binds[i]
+			var x := at.basis.x
+			var y := at.basis.y
+			var z := at.basis.z
+			var o := at.origin
+			rows[i * 3] = Vector4(x.x, y.x, z.x, o.x)
+			rows[i * 3 + 1] = Vector4(x.y, y.y, z.y, o.y)
+			rows[i * 3 + 2] = Vector4(x.z, y.z, z.z, o.z)
+		skin[3].set_shader_parameter("bones", rows)
 
 
 ## Both eyes shine white in the dark, with a little light around them.
@@ -482,6 +528,8 @@ func _play(clip: String, pace := 1.0) -> float:
 
 
 func _update_light(delta: float) -> void:
+	if not visible:
+		return
 	if _head != null:
 		if _face == Vector3.ZERO and _animation.current_animation_position > 0.0:
 			# While it stands still at the start, the face looks straight ahead.

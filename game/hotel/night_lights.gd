@@ -5,8 +5,8 @@ extends Node3D
 
 const BEAM := preload("res://hotel/moonbeam.gdshader")
 const GLOW := preload("res://hotel/lamp_glow.gdshader")
-## Sheets of light behind one window.
-const SHEETS := 3
+## Made from the lists below by tools/pack.gd.
+const MODEL := preload("res://hotel/model/lights.scn")
 
 ## room: [floor height, direction of the moonlight, windows], and a window is
 ## [side of the room, wall position, middle, width, from height, to height].
@@ -120,6 +120,7 @@ const SKY_LIGHT := Vector3(0.05, 0.07, 0.12)
 
 ## [position, colour times strength] of every lamp.
 var _lamps: Array[Array] = []
+var _near := {}
 
 
 ## Light that falls on a thing at this place, from the lamps nearby that are not
@@ -132,11 +133,17 @@ func light_at(at: Vector3) -> Array[Vector3]:
 				for place: Array in LAMPS[room][kind]:
 					_lamps.append([_to_godot(Vector3(place[0], place[1], place[2])),
 							(FIRE_LIGHT if kind == "fire" else LAMP_LIGHT) * POWER[kind]])
+	# The lamps that are near enough are found once for every two metres.
+	var cell := Vector3i((at * 0.5).floor())
+	if not _near.has(cell):
+		var middle := (Vector3(cell) + Vector3.ONE * 0.5) * 2.0
+		_near[cell] = _lamps.filter(func(lamp: Array) -> bool:
+			return lamp[1].x / (pow(maxf(middle.distance_to(lamp[0]) - 1.74, 0.0), 2.0) + 0.35) >= 0.012)
 	var space := get_world_3d().direct_space_state
 	var player: CollisionObject3D = get_parent().player
 	var towards := Vector3.ZERO
 	var sum := Vector3.ZERO
-	for lamp: Array in _lamps + [[get_node("../Lift").lamp_position(), LAMP_LIGHT * 2.0]]:
+	for lamp: Array in _near[cell] + [[get_node("../Lift").lamp_position(), LAMP_LIGHT * 2.0]]:
 		var way: Vector3 = lamp[0] - at
 		var share: Vector3 = lamp[1] / (way.length_squared() + 0.35)
 		if share.x < 0.012:
@@ -165,78 +172,16 @@ func build(rooms: Dictionary) -> void:
 	beam.shader = BEAM
 	var glow := ShaderMaterial.new()
 	glow.shader = GLOW
-	for room: String in rooms:
-		if WINDOWS.has(room):
-			_attach(rooms[room], _beams(WINDOWS[room]), beam)
-		if LAMPS.has(room):
-			var halos := MultiMeshInstance3D.new()
-			halos.multimesh = _halos(LAMPS[room])
-			halos.material_override = glow
-			halos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			rooms[room].add_child(halos)
-			halos.global_transform = Transform3D.IDENTITY
-
-
-func _attach(room: Node3D, mesh: Mesh, material: Material) -> void:
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.material_override = material
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	room.add_child(node)
-	node.global_transform = Transform3D.IDENTITY
-
-
-func _beams(groups: Array) -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for group: Array in groups:
-		var ground: float = group[0]
-		var way: Vector3 = group[1].normalized()
-		for window: Array in group[2]:
-			var middle := Vector3(window[2], window[1], ground)
-			var wide := Vector3(window[3] * 0.5, 0, 0)
-			if window[0] in ["W", "E"]:
-				middle = Vector3(window[1], window[2], ground)
-				wide = Vector3(0, window[3] * 0.5, 0)
-			var bottom: float = window[4]
-			var top: float = window[5]
-			for i in SHEETS:
-				# Upright sheets, seen from the side, and lying ones, seen from the front.
-				var share := (i + 0.5) / SHEETS
-				var foot := middle + wide * (share * 2.0 - 1.0) * 0.9 + Vector3(0, 0, bottom)
-				_sheet(tool, foot, foot + Vector3(0, 0, top - bottom), way, bottom / -way.z, top / -way.z, top / -way.z)
-				var height := lerpf(bottom, top, share)
-				var side := middle + Vector3(0, 0, height)
-				_sheet(tool, side - wide, side + wide, way, height / -way.z, height / -way.z, top / -way.z)
-	return tool.commit()
-
-
-## One sheet from the window along the light until it reaches the floor.
-func _sheet(tool: SurfaceTool, a: Vector3, b: Vector3, way: Vector3, far_a: float, far_b: float, whole: float) -> void:
-	var points := [a, b, b + way * far_b, a + way * far_a]
-	var uvs := [Vector2(0, 0), Vector2(0, 1), Vector2(far_b, 1), Vector2(far_a, 0)]
-	for k: int in [0, 1, 2, 0, 2, 3]:
-		tool.set_uv(uvs[k])
-		tool.set_uv2(Vector2(whole, 0))
-		tool.add_vertex(_to_godot(points[k]))
-
-
-func _halos(lamps: Dictionary) -> MultiMesh:
-	var all := []
-	for kind: String in lamps:
-		for at: Array in lamps[kind]:
-			all.append([_to_godot(Vector3(at[0], at[1], at[2])), KINDS[kind][0], KINDS[kind][1]])
-	var result := MultiMesh.new()
-	result.transform_format = MultiMesh.TRANSFORM_3D
-	result.use_colors = true
-	result.mesh = QuadMesh.new()
-	result.instance_count = all.size()
-	for i in all.size():
-		result.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * all[i][1]), all[i][0]))
-		result.set_instance_color(i, all[i][2])
-	return result
+	var model := MODEL.instantiate()
+	for node: GeometryInstance3D in model.get_children():
+		var title := String(node.name)
+		node.material_override = glow if title.begins_with("Halo") else beam
+		node.owner = null
+		model.remove_child(node)
+		rooms[title.get_slice("_", 1)].add_child(node)
+		node.global_transform = Transform3D.IDENTITY
+	model.free()
 
 
 func _to_godot(at: Vector3) -> Vector3:
 	return Vector3(at.x, at.z, -at.y)
-

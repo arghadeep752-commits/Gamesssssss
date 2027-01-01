@@ -14,7 +14,6 @@ uniform vec3 tint = vec3(1.0);
 uniform float cut_out = 0.42;
 // Tufts farther away than this are not drawn.
 uniform float reach = 40.0;
-uniform sampler2D baked_light : repeat_disable, filter_linear, hint_default_black;
 
 #include "res://hotel/outside/night_lit.gdshaderinc"
 
@@ -23,12 +22,9 @@ varying vec3 lit;
 void vertex() {
 #ifdef TUFT
 	UV *= photo_size;
-	vec3 root = MODEL_MATRIX[3].xyz;
-	// The same place in the light map of the ground. North is up there.
-	vec3 ground = textureLod(baked_light, vec2((root.x + 37.0) / 74.0, (root.z + 29.0) / 76.0), 0.0).rgb;
-	// Darker near the ground.
-	lit = ground * mix(0.66, 1.06, clamp(VERTEX.y * 3.0, 0.0, 1.0));
-	float away = distance(root, CAMERA_POSITION_WORLD);
+	// The light of the ground at the same place.
+	lit = INSTANCE_CUSTOM.rgb * mix(0.66, 1.06, clamp(VERTEX.y * 3.0, 0.0, 1.0));
+	float away = distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD);
 	// They shrink into the ground before they vanish.
 	VERTEX *= 1.0 - smoothstep(reach * 0.72, reach, away);
 #else
