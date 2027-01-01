@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.verdland.ui.AboutScreen
@@ -76,7 +75,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             // It may still be putting away what was open.
             val state = Pc.state.first { it !is PcState.Suspending }
-            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+            // Not the lifecycle's state: inside onStart() that does not count as started yet.
+            if (!Visits.onScreen.value) return@launch
             if (state is PcState.Off) Pc.start()
             if (state is PcState.Off || state is PcState.Starting || state is PcState.Running) openPc()
         }
