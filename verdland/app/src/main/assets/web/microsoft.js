@@ -15,15 +15,16 @@
   var timer = setInterval(function () {
     var iso = Array.prototype.find.call(document.links, function (a) { return /\.iso(\?|$)/i.test(a.href); });
     if (iso) { clearInterval(timer); Verdland.link(iso.href); return; }
-    if (++waited > 90) { clearInterval(timer); Verdland.stuck(); return; }
+    // Each step gets a minute and a half, for slow connections.
+    if (++waited > 180) { clearInterval(timer); Verdland.stuck(); return; }
     var edition = document.querySelector("#product-edition"), language = document.querySelector("#product-languages");
     var next = document.querySelector("#submit-product-edition"), confirm = document.querySelector("#submit-sku");
     if (step === 0 && edition && next && edition.options.length > 1) {
-      if (pick(edition, function (o) { return /^\d+$/.test(o.value) && /Windows 11/i.test(o.text); })) { step = 1; setTimeout(function () { next.click(); }, 300); }
+      if (pick(edition, function (o) { return /^\d+$/.test(o.value) && /Windows 11/i.test(o.text); })) { step = 1; waited = 0; setTimeout(function () { next.click(); }, 300); }
     } else if (step === 1 && language && confirm && language.options.length > 1) {
       var ok = pick(language, function (o) { return o.text.trim() === wanted; }) ||
         pick(language, function (o) { return /^English \(United States\)$/.test(o.text.trim()); });
-      if (ok) { step = 2; setTimeout(function () { confirm.click(); }, 300); }
+      if (ok) { step = 2; waited = 0; setTimeout(function () { confirm.click(); }, 300); }
     }
   }, 500);
 })();

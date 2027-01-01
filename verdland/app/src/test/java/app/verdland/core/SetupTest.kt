@@ -125,6 +125,70 @@ class SetupTest {
         assertEquals(10, File(temp.root, "win.iso.part").length())
     }
 
+    /** A bad connection: every answer breaks off somewhere, is an error, or does not come at all. Each link works for a while only. */
+    @Test fun downloadSurvivesAWeakConnection() {
+        val data = Random(3).nextBytes(2_000_000)
+        val target = File(temp.root, "win.iso")
+        val chance = Random(4)
+        var answers = 0
+        var offline = 0
+        var waited = 0
+        var links = 0
+        val server = ServerSocket(0, 5, InetAddress.getLoopbackAddress())
+        thread(isDaemon = true) {
+            while (true) runCatching {
+                server.accept().use { c ->
+                    val head = c.getInputStream().bufferedReader().let { r -> generateSequence { r.readLine() }.takeWhile { it.isNotEmpty() }.toList() }
+                    val from = head.find { it.startsWith("Range: ") }?.removePrefix("Range: bytes=")?.removeSuffix("-")?.toInt() ?: 0
+                    val out = c.getOutputStream()
+                    answers++
+                    when {
+                        answers in 20..40 -> Unit // nothing at all, many times in a row
+                        answers % 25 == 0 -> out.write("HTTP/1.1 403 x\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                        answers % 7 == 0 -> out.write("HTTP/1.1 503 x\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                        else -> {
+                            val size = data.size - from
+                            out.write("HTTP/1.1 ${if (from > 0) 206 else 200} x\r\nContent-Length: $size\r\nETag: a\r\nContent-Range: bytes $from-${data.size - 1}/${data.size}\r\n\r\n".toByteArray())
+                            out.write(data, from, minOf(size, chance.nextInt(60_000)))
+                        }
+                    }
+                }
+            }.onFailure { if (server.isClosed) return@thread }
+        }
+        server.use {
+            while (!target.exists()) try {
+                links++
+                // Now and then the phone has no connection at all.
+                Downloader("http://127.0.0.1:${server.localPort}/$links.iso", target, "test", { chance.nextInt(5) > 0 || offline++ < 0 }, second = 1)
+                    .run({ false }, { waited++ }) { _, _ -> }
+            } catch (e: LinkExpired) {
+                assertTrue(links < 20)
+            }
+        }
+        assertArrayEquals(data, target.readBytes())
+        assertTrue("$answers answers, $links links, $offline times offline", answers > 50 && links > 2 && offline > 5 && waited >= offline)
+        assertEquals(listOf("win.iso"), temp.root.list()!!.toList())
+    }
+
+    @Test fun anotherFileIsNotGluedToTheOldOne() {
+        val target = File(temp.root, "win.iso")
+        val old = Random(5).nextBytes(900_000)
+        var stop = false
+        serve(old, cutAfter = 300_000) { url, _ -> Downloader(url, target, "test", second = 1).run({ stop }, { stop = true }) { done, _ -> if (done > 0) stop = true } }
+        assertTrue(File(temp.root, "win.iso.part").length() in 1..300_000)
+        val new = Random(6).nextBytes(1_000_000)
+        serve(new) { url, _ -> Downloader(url, target, "test", second = 1).run({ false }) { _, _ -> } }
+        assertArrayEquals(new, target.readBytes())
+    }
+
+    @Test fun fullStorageIsNotRetried() {
+        // A folder that does not exist stands for a storage that takes nothing.
+        serve(ByteArray(10)) { url, requests ->
+            assertThrows(StorageProblem::class.java) { Downloader(url, File(temp.root, "none/win.iso"), "test", second = 1).run({ false }) { _, _ -> } }
+            assertEquals(1, requests.size)
+        }
+    }
+
     // --- Putting Windows onto the disk
 
     private fun tool(script: String) = Deployer { ProcessBuilder("sh", "-c", script, "tool", *it.toTypedArray()).redirectErrorStream(true).start() }

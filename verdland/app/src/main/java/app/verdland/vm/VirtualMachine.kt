@@ -200,5 +200,7 @@ class VirtualMachine(
         }
         suspended = true
         runCatching { control.command("quit") }
+        // Everything is saved; an engine that does not leave by itself only keeps the memory occupied.
+        vm?.let { if (!it.waitFor(10, TimeUnit.SECONDS)) it.destroyForcibly() }
     }
 }

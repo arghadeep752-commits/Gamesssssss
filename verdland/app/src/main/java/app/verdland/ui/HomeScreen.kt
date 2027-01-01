@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -52,7 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun HomeScreen(config: PcConfig?, state: PcState, go: (Place) -> Unit, openPc: () -> Unit) = Box(
+fun HomeScreen(config: PcConfig?, state: PcState, go: (Place) -> Unit, create: (PcConfig) -> Unit, openPc: () -> Unit) = Box(
     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(), contentAlignment = Alignment.TopCenter,
 ) {
     Column(Modifier.widthIn(max = 620.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
@@ -61,23 +63,36 @@ fun HomeScreen(config: PcConfig?, state: PcState, go: (Place) -> Unit, openPc: (
             Text("Verdland", Modifier.padding(start = 10.dp).weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
             IconButton({ go(Place.ABOUT) }) { Icon(Icons.Info, "About Verdland") }
         }
-        if (config == null) Welcome(go) else MyPc(config, state, go, openPc)
+        if (config == null) Welcome(go, create) else MyPc(config, state, go, openPc)
     }
 }
 
 @Composable
-private fun Welcome(go: (Place) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+private fun Welcome(go: (Place) -> Unit, create: (PcConfig) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
     Monitor(null, 16 / 9f, Modifier.padding(top = 6.dp), null)
     Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("A real Windows 11 PC, inside your phone", style = MaterialTheme.typography.displaySmall)
         Text(
-            "Verdland downloads Windows from Microsoft, sets it up by itself and keeps it on your phone. No computer, no cloud, no commands.",
+            "One tap, once: Verdland gets Windows from Microsoft (about 8.5 GB) and sets it up in the background, also on slow internet. After that it opens with the app.",
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
     val phone = Pc.phone
     val check = checks(phone)
-    MainButton("Create my PC", Icons.Spark, enabled = phone.is64Bit) { go(Place.CREATE) }
+    val links = LocalUriHandler.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        MainButton("Get my Windows PC", Icons.Spark, enabled = phone.is64Bit && phone.freeBytes >= Phone.NEEDED_BYTES) {
+            create(PcConfig.suitedTo(phone).copy(language = WindowsLanguages.forPhone()))
+        }
+        Text(
+            "By tapping you accept the Microsoft Software License Terms for Windows 11. Windows needs its own licence; without one it runs, but asks you to activate it.",
+            Modifier.padding(top = 8.dp, start = 6.dp, end = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+        )
+        Row {
+            TextButton({ runCatching { links.openUri(LICENSE_TERMS) } }) { Text("Read the terms") }
+            TextButton({ go(Place.CREATE) }, enabled = phone.is64Bit) { Text("Choose the details") }
+        }
+    }
     SectionTitle("This phone")
     Panel {
         CheckRow(check.memory, "${phone.ramGb} GB of memory", check.memoryText)
@@ -141,7 +156,7 @@ private fun MyPc(config: PcConfig, state: PcState, go: (Place) -> Unit, openPc: 
     ) { StatusChip(state, Modifier.padding(12.dp)) }
 
     Column {
-        Text("${config.user}’s PC", style = MaterialTheme.typography.headlineMedium)
+        Text(config.title, style = MaterialTheme.typography.headlineMedium)
         Text("${config.windowsName} · ${memory(config.ramMb)} memory · ${config.cores} cores", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     when (state) {

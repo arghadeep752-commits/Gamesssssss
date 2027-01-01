@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Environment
 import android.os.storage.StorageManager
@@ -20,6 +22,18 @@ class Phone(private val context: Context) {
 
     /** The phone lets apps use its processor's virtualisation. */
     val kvm get() = File("/dev/kvm").let { it.canRead() && it.canWrite() }
+
+    /** The connection that the phone uses right now. */
+    val connection: Connection
+        get() = context.getSystemService(ConnectivityManager::class.java).run { getNetworkCapabilities(activeNetwork) }.let {
+            when {
+                it?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true -> Connection.NONE
+                it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) -> Connection.FREE
+                else -> Connection.METERED
+            }
+        }
+
+    enum class Connection { NONE, METERED, FREE }
 
     val freeBytes get() = context.filesDir.usableSpace
     val totalBytes get() = context.filesDir.totalSpace

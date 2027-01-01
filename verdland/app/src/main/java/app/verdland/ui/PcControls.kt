@@ -89,7 +89,7 @@ fun PcControls(pc: PcView, toggleKeyboard: () -> Unit, paste: () -> Unit, leave:
             is PcState.Starting -> {
                 // What was open is shown at once; it reacts as soon as its memory has been read back.
                 if (s.resuming) LastPicture()
-                Waiting(if (s.resuming) "Continuing where you left off" else "Starting your PC", null, if (s.resuming) 0.45f else 0.86f)
+                if (s.resuming) Waking(Modifier.align(Alignment.BottomCenter)) else Waiting("Starting your PC", null)
             }
             is PcState.Suspending -> Waiting("Saving everything that is open", s.progress)
             else -> Unit
@@ -122,7 +122,7 @@ fun PcControls(pc: PcView, toggleKeyboard: () -> Unit, paste: () -> Unit, leave:
                 }
                 Tool(Icons.Command, if (keys) "Hide special keys" else "Special keys") { keys = !keys; open = false }
                 Tool(Icons.Paste, "Type copied text") { open = false; paste() }
-                Tool(Icons.Home, "Back to my phone", "The PC keeps running") { open = false; leave() }
+                Tool(Icons.Home, "Verdland home", "Settings. The PC keeps running") { open = false; leave() }
                 Tool(Icons.Pause, "Suspend", "Continue later where you left off") { open = false; Pc.suspend() }
                 Tool(Icons.Power, if (state is PcState.ShuttingDown) "Turn off now" else "Shut down") {
                     open = false
@@ -142,8 +142,18 @@ private fun LastPicture() {
     picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
 }
 
+/** A small sign that the picture is not live yet. It is gone in seconds. */
 @Composable
-private fun Waiting(text: String, progress: Float?, shade: Float = 0.86f) = Box(Modifier.fillMaxSize().background(Night.copy(alpha = shade)), Alignment.Center) {
+private fun Waking(modifier: Modifier) = Row(
+    modifier.padding(bottom = 8.dp).clip(CircleShape).background(Glass).padding(horizontal = 14.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+) {
+    CircularProgressIndicator(Modifier.size(14.dp), color = Mint, strokeWidth = 2.dp)
+    Text("Waking up", style = MaterialTheme.typography.labelMedium, color = Color(0xFFEAF6EE))
+}
+
+@Composable
+private fun Waiting(text: String, progress: Float?) = Box(Modifier.fillMaxSize().background(Night.copy(alpha = 0.86f)), Alignment.Center) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         if (progress == null) CircularProgressIndicator(color = Mint) else ProgressLine(progress, Modifier.width(220.dp))
         Text(text, style = MaterialTheme.typography.titleMedium, color = Color(0xFFEAF6EE))

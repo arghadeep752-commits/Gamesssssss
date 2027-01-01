@@ -56,8 +56,8 @@ fun SettingsScreen(config: PcConfig, state: PcState, onBack: () -> Unit) {
             Line()
             Setting(
                 Icons.Pause, "Suspend when you are away", if (config.awayMinutes == 0) "Never" else "",
-                if (config.awayMinutes == 0) "The PC keeps running in the background and uses the battery" else "Open programs are kept, and the PC is back in seconds",
-            ) { Segments(listOf(10, 60, 0), config.awayMinutes, { if (it == 0) "Never" else if (it == 60) "1 hour" else "$it minutes" }) { n -> Pc.update { it.copy(awayMinutes = n) } } }
+                if (config.awayMinutes == 0) "The PC keeps running in the background and uses the battery" else "Open programs are kept, and the PC is back in seconds. Downloads in Windows pause meanwhile",
+            ) { Segments(listOf(2, 10, 60, 0), config.awayMinutes, { if (it == 0) "Never" else if (it == 60) "1 hour" else "$it min" }) { n -> Pc.update { it.copy(awayMinutes = n) } } }
         }
         Panel {
             SwitchRow(Icons.Sound, "Sound", "Heard while the PC is on the screen", config.sound) { on -> Pc.update { it.copy(sound = on) } }
@@ -76,7 +76,7 @@ fun SettingsScreen(config: PcConfig, state: PcState, onBack: () -> Unit) {
         if (state !is PcState.Off) Text("Shut the PC down before you delete it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     when (asking) {
-        "delete" -> Ask("Delete ${config.user}’s PC?", "Windows, your programs and all files inside the PC are deleted from this phone. This cannot be undone.", "Delete", danger = true, onNo = { asking = null }) {
+        "delete" -> Ask("Delete ${config.title}?", "Windows, your programs and all files inside the PC are deleted from this phone. This cannot be undone.", "Delete", danger = true, onNo = { asking = null }) {
             asking = null
             Pc.delete()
             onBack()

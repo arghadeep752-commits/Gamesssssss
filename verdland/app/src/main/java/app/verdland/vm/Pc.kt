@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.util.Log
+import app.verdland.Visits
 import app.verdland.core.DeployError
 import app.verdland.core.Deployer
 import app.verdland.core.Downloader
@@ -24,6 +25,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
@@ -36,12 +38,15 @@ sealed interface PcState {
     data object None : PcState
     data class Off(val suspended: Boolean) : PcState
 
-    data class Downloading(val done: Long, val total: Long, val bytesPerSecond: Long) : PcState
+    /** [waiting]: why nothing is coming in right now. It goes on by itself. */
+    data class Downloading(val done: Long, val total: Long, val bytesPerSecond: Long, val waiting: Waiting? = null) : PcState
     data class Preparing(val phase: String, val progress: Float) : PcState
     /** Windows sets itself up. [seconds] since its first start. */
     data class FirstStart(val seconds: Long) : PcState
     /** Setup stopped. [needsLink]: the user has to get a new download link. */
     data class SetupStopped(val message: String?, val needsLink: Boolean = false) : PcState
+
+    enum class Waiting { LINK, INTERNET, WIFI, RETRY }
 
     data class Starting(val resuming: Boolean) : PcState
     data object Running : PcState
@@ -119,14 +124,23 @@ object Pc {
 
     fun continueSetup(newLink: String? = null) {
         if (job?.isActive == true) return
-        if (newLink != null) update { it.copy(link = newLink) }
-        mutableState.value = PcState.Preparing("start", 0f)
-        PcService.start(context)
+        val before = state.value
+        mutableState.value = if (config.value?.stage == Stage.DOWNLOAD) PcState.Downloading(0, 0, 0) else PcState.Preparing("start", 0f)
+        try {
+            PcService.start(context)
+        } catch (e: IllegalStateException) {
+            // Android does not let the app start anything from the background right now. SetupKeeper tries again.
+            Log.i("Verdland", "setup has to wait", e)
+            mutableState.value = before
+            return
+        }
+        update { it.copy(link = newLink ?: it.link, paused = false) }
+        SetupKeeper.watch(context, true)
         job = scope.launch {
             try {
                 setUp()
             } catch (e: LinkExpired) {
-                mutableState.value = PcState.SetupStopped("Microsoft's download link is valid for one day and has expired. Get a new one to continue: nothing is downloaded twice.", needsLink = true)
+                mutableState.value = PcState.SetupStopped("Microsoft’s download page needs you for a moment. What is downloaded so far is kept.", needsLink = true)
             } catch (e: Exception) {
                 Log.w("Verdland", "setup stopped", e)
                 if (isActive) mutableState.value = PcState.SetupStopped(explain(e))
@@ -134,9 +148,16 @@ object Pc {
         }
     }
 
+    /** Goes on with an unfinished setup that the user did not stop, for example after the phone was restarted. */
+    fun continueIfWanted() {
+        val c = config.value ?: return
+        val s = state.value
+        if (c.stage != Stage.READY && !c.paused && s is PcState.SetupStopped && s.message == null) continueSetup()
+    }
+
     private suspend fun CoroutineScope.setUp() {
         if (config.value!!.stage == Stage.DOWNLOAD) {
-            config.value!!.link?.let { download(it) }
+            if (config.value!!.isoUri == null) getWindows()
             if (!isActive) return
             update { it.copy(stage = Stage.PREPARE) }
         }
@@ -147,12 +168,59 @@ object Pc {
         firstStart()
     }
 
+    /** Downloads Windows, and gets new links for as long as it takes: each is valid for one day. */
+    private suspend fun CoroutineScope.getWindows() {
+        var useless = 0
+        while (isActive && !iso.exists()) {
+            val before = downloaded
+            try {
+                download(config.value!!.link ?: findLink() ?: return)
+            } catch (e: LinkExpired) {
+                useless = if (downloaded > before) 0 else useless + 1
+                if (useless >= 3) throw e
+                update { it.copy(link = null) }
+            }
+        }
+    }
+
+    private suspend fun CoroutineScope.findLink(): String? {
+        var stuck = 0
+        while (isActive) {
+            if (!connected()) { waitFor(waiting()); delay(1000); continue }
+            waitFor(PcState.Waiting.LINK)
+            when (val answer = MicrosoftWeb.findLink(context, config.value!!.language ?: "English (United States)")) {
+                is MicrosoftWeb.Answer.Link -> { update { it.copy(link = answer.link) }; return answer.link }
+                MicrosoftWeb.Answer.Offline -> { waitFor(waiting()); delay(15_000) }
+                MicrosoftWeb.Answer.Stuck -> {
+                    if (++stuck >= 4 || Visits.onScreen.value) throw LinkExpired()
+                    // Microsoft lets nobody ask too often.
+                    waitFor(waiting())
+                    delay(stuck * 10 * 60_000L)
+                }
+            }
+        }
+        return null
+    }
+
+    private val downloaded get() = Downloader.part(iso).length()
+
+    private fun connected() = phone.connection.let { it == Phone.Connection.FREE || it == Phone.Connection.METERED && config.value?.mobileData == true }
+
+    private fun waiting() = when {
+        connected() -> PcState.Waiting.RETRY
+        phone.connection == Phone.Connection.METERED -> PcState.Waiting.WIFI
+        else -> PcState.Waiting.INTERNET
+    }
+
+    private fun CoroutineScope.waitFor(what: PcState.Waiting) {
+        if (isActive) mutableState.update { PcState.Downloading(downloaded, (it as? PcState.Downloading)?.total ?: 0, 0, what) }
+    }
+
     private fun CoroutineScope.download(link: String) {
         var lastBytes = -1L
         var lastTime = 0L
         var speed = 0.0
-        mutableState.value = PcState.Downloading(0, 0, 0)
-        Downloader(link, iso, WebAgent.get(context)).run({ !isActive }) { done, total ->
+        Downloader(link, iso, WebAgent.get(context), ::connected).run({ !isActive }, { waitFor(waiting()) }) { done, total ->
             val now = System.nanoTime()
             if (lastBytes in 0..done && now > lastTime) {
                 val current = (done - lastBytes) * 1e9 / (now - lastTime)
@@ -204,7 +272,7 @@ object Pc {
     private suspend fun CoroutineScope.firstStart() {
         boot(resume = false)
         while (isActive && machine != null && state.value !is PcState.Running) {
-            machine?.let { mutableState.value = PcState.FirstStart(it.seconds) }
+            machine?.let { vm -> mutableState.update { if (it is PcState.Running) it else PcState.FirstStart(vm.seconds) } }
             delay(1000)
         }
     }
@@ -235,6 +303,8 @@ object Pc {
 
     /** Stops setting up. What was downloaded so far is kept. */
     fun pauseSetup() {
+        update { it.copy(paused = true) }
+        SetupKeeper.watch(context, false)
         job?.cancel()
         deployer?.cancel()
         val running = machine
@@ -276,6 +346,7 @@ object Pc {
         if (config.value?.stage != Stage.FIRST_START) return
         update { it.copy(stage = Stage.READY, password = "", link = null, isoUri = null) }
         iso.delete()
+        SetupKeeper.watch(context, false)
         mutableState.value = PcState.Running
         savePicture()
     }
@@ -370,7 +441,7 @@ object Pc {
     fun savePictureLater() { scope.launch { savePicture() } }
 
     /** Bytes that the PC really takes on the phone; its disk file has large empty parts. */
-    fun usedBytes(): Long = listOf(folder, iso, File(iso.path + ".part")).sumOf { top ->
+    fun usedBytes(): Long = listOf(folder, iso, Downloader.part(iso)).sumOf { top ->
         top.walkBottomUp().filter { it.isFile }.sumOf { f -> runCatching { Os.stat(f.path).st_blocks * 512 }.getOrDefault(0L) }
     }
 
@@ -382,7 +453,8 @@ object Pc {
             repeat(50) { if (machine != null) delay(100) }
             folder.deleteRecursively()
             iso.delete()
-            File(iso.path + ".part").delete()
+            Downloader.discard(iso)
+            SetupKeeper.watch(context, false)
             mutableConfig.value = null
             mutableState.value = PcState.None
         }

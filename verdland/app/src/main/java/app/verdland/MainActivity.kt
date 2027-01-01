@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         if (!Visits.arrived) return
         Visits.arrived = false
+        Pc.continueIfWanted()
         val c = Pc.config.value
         if (c?.stage == Stage.READY && c.openAtOnce && atHome && Pc.notice.value == null) openAtOnce()
     }
@@ -91,43 +92,39 @@ private fun Verdland(atHome: (Boolean) -> Unit, openPc: () -> Unit) {
     val state by Pc.state.collectAsStateWithLifecycle()
     val notice by Pc.notice.collectAsStateWithLifecycle()
     var place by rememberSaveable { mutableStateOf(Place.HOME) }
-    var order by remember { mutableStateOf<PcConfig?>(null) }
-    var language by rememberSaveable { mutableStateOf(WindowsLanguages.forPhone()) }
     var license by remember { mutableStateOf<Component?>(null) }
 
     val unfinished = config?.let { it.stage != Stage.READY } == true
     val shown = when {
         unfinished && place != Place.MICROSOFT -> Place.SETUP
         place == Place.SETUP || (place == Place.SETTINGS && config == null) -> Place.HOME
-        place == Place.MICROSOFT && order == null && !unfinished -> Place.CREATE
+        place == Place.MICROSOFT && !unfinished -> Place.HOME
         place == Place.LICENSE && license == null -> Place.LICENSES
         else -> place
     }
     LaunchedEffect(shown) { atHome(shown == Place.HOME); if (shown != place) place = shown }
+    val create = { c: PcConfig -> Pc.create(c); place = Place.SETUP }
     val back = {
         place = when (shown) {
-            Place.MICROSOFT -> if (unfinished) Place.SETUP else Place.CREATE
+            Place.MICROSOFT -> Place.SETUP
             Place.LICENSES -> Place.ABOUT
             Place.LICENSE -> Place.LICENSES
             else -> Place.HOME
         }
     }
+    // The user has been waiting for this moment.
+    var settingUp by remember { mutableStateOf(false) }
+    LaunchedEffect(state) {
+        if (settingUp && state is PcState.Running) openPc()
+        settingUp = state is PcState.FirstStart
+    }
     BackHandler(shown != Place.HOME && shown != Place.SETUP) { back() }
 
     AnimatedContent(shown, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), { fadeIn() togetherWith fadeOut() }, label = "place") { p ->
         when (p) {
-            Place.HOME -> HomeScreen(config, state, { place = it }, openPc)
-            Place.CREATE -> CreateScreen(
-                back,
-                onDownload = { c, l -> order = c; language = l; place = Place.MICROSOFT },
-                onCreate = { Pc.create(it); place = Place.SETUP },
-            )
-            Place.MICROSOFT -> MicrosoftPage(language, back) { link ->
-                val new = order
-                order = null
-                if (unfinished) Pc.continueSetup(link) else if (new != null) Pc.create(new.copy(link = link))
-                place = Place.SETUP
-            }
+            Place.HOME -> HomeScreen(config, state, { place = it }, create, openPc)
+            Place.CREATE -> CreateScreen(back, create)
+            Place.MICROSOFT -> MicrosoftPage(config?.language ?: WindowsLanguages.forPhone(), back) { link -> Pc.continueSetup(link); place = Place.SETUP }
             Place.SETUP -> config?.let { SetupScreen(it, state) { place = Place.MICROSOFT } }
             Place.SETTINGS -> config?.let { SettingsScreen(it, state, back) }
             Place.ABOUT -> AboutScreen(back) { place = Place.LICENSES }

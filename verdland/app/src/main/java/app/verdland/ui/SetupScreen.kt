@@ -1,7 +1,14 @@
 package app.verdland.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -29,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.verdland.vm.Pc
@@ -40,8 +48,13 @@ import app.verdland.vm.Stage
 @Composable
 fun SetupScreen(config: PcConfig, state: PcState, onNewLink: () -> Unit) {
     var asking by remember { mutableStateOf<String?>(null) }
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    val context = LocalContext.current
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { askForBackground(context) }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else askForBackground(context)
+    }
 
     val step = when {
         state is PcState.FirstStart -> 2
@@ -53,7 +66,7 @@ fun SetupScreen(config: PcConfig, state: PcState, onNewLink: () -> Unit) {
     val stopped = state as? PcState.SetupStopped
     Page(if (stopped != null) "Your PC is not finished yet" else "Creating your PC", null, footer = {
         if (stopped != null) {
-            if (stopped.needsLink) MainButton("Get a new link", Icons.Globe, onClick = onNewLink)
+            if (stopped.needsLink) MainButton("Open Microsoft’s page", Icons.Globe, onClick = onNewLink)
             else MainButton("Continue", Icons.Play) { Pc.continueSetup() }
             SoftButton("Delete this PC", Icons.Trash, Modifier.fillMaxWidth()) { asking = "delete" }
         } else SoftButton("Stop", Icons.Close, Modifier.fillMaxWidth()) { asking = "stop" }
@@ -65,7 +78,10 @@ fun SetupScreen(config: PcConfig, state: PcState, onNewLink: () -> Unit) {
             Step(1, "Get Windows from Microsoft", if (config.isoUri != null) "Using your ISO file" else null, step, 0) {
                 if (state is PcState.Downloading) {
                     ProgressLine(if (state.total > 0) state.done.toFloat() / state.total else null)
-                    Detail(if (state.total > 0) "${gigabytes(state.done)} of ${gigabytes(state.total)}${remaining(state)}" else "Connecting…")
+                    val amount = if (state.total > 0) "${gigabytes(state.done)} of ${gigabytes(state.total)}" else if (state.done > 0) "${gigabytes(state.done)} so far" else null
+                    val now = state.waiting?.let { explain(it) } ?: remaining(state) ?: if (amount == null) "Connecting…" else null
+                    Detail(listOfNotNull(amount, now).joinToString(" · "))
+                    if (state.waiting == PcState.Waiting.WIFI) SoftButton("Use mobile data", Icons.Globe) { Pc.update { it.copy(mobileData = true) } }
                 }
             }
             Line()
@@ -86,7 +102,7 @@ fun SetupScreen(config: PcConfig, state: PcState, onNewLink: () -> Unit) {
         if (stopped?.message != null) Note(stopped.message, warning = true)
         else if (stopped == null) Note(
             if (step == 2) "Keep your phone on the charger. You can use other apps, and a message tells you when your PC is ready. It only takes this long once."
-            else "You can use other apps in the meantime. Keep your phone on Wi-Fi and close to its charger.",
+            else "You can close Verdland and use your phone: this goes on in the background, also on slow internet and after a restart. A message tells you when your PC is ready.",
         )
     }
     when (asking) {
@@ -98,10 +114,26 @@ fun SetupScreen(config: PcConfig, state: PcState, onNewLink: () -> Unit) {
     }
 }
 
-private fun remaining(s: PcState.Downloading): String {
-    if (s.bytesPerSecond < 10_000) return ""
+/** The phone's battery saver must not stop a setup that takes hours. Asked once. */
+@SuppressLint("BatteryLife")
+private fun askForBackground(context: Context) {
+    if (Pc.config.value?.askedForBackground != false) return
+    Pc.update { it.copy(askedForBackground = true) }
+    if (context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)) return
+    runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))) }
+}
+
+fun explain(w: PcState.Waiting) = when (w) {
+    PcState.Waiting.LINK -> "asking Microsoft for the download"
+    PcState.Waiting.INTERNET -> "waiting for the internet"
+    PcState.Waiting.WIFI -> "waiting for Wi-Fi"
+    PcState.Waiting.RETRY -> "weak connection, trying again"
+}
+
+private fun remaining(s: PcState.Downloading): String? {
+    if (s.bytesPerSecond < 1000) return null
     val minutes = (s.total - s.done) / s.bytesPerSecond / 60
-    return " · " + when { minutes < 1 -> "less than a minute left"; minutes < 90 -> "about ${minutes + 1} min left"; else -> "about ${(minutes + 30) / 60} hours left" }
+    return when { minutes < 1 -> "less than a minute left"; minutes < 90 -> "about ${minutes + 1} min left"; else -> "about ${(minutes + 30) / 60} hours left" }
 }
 
 @Composable

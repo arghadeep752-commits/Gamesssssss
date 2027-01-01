@@ -45,7 +45,7 @@ const val LICENSE_TERMS = "https://www.microsoft.com/useterms"
 
 /** Everything a new PC needs, on one page. */
 @Composable
-fun CreateScreen(onBack: () -> Unit, onDownload: (PcConfig, language: String) -> Unit, onCreate: (PcConfig) -> Unit) {
+fun CreateScreen(onBack: () -> Unit, onCreate: (PcConfig) -> Unit) {
     val context = LocalContext.current
     val phone = Pc.phone
     var fromMicrosoft by rememberSaveable { mutableStateOf(true) }
@@ -72,26 +72,27 @@ fun CreateScreen(onBack: () -> Unit, onDownload: (PcConfig, language: String) ->
     }
 
     val needed = if (fromMicrosoft) Phone.NEEDED_BYTES else Phone.NEEDED_BYTES_WITH_ISO
-    val nameProblem = GuestFiles.userNameProblem(name.trim())
+    val user = name.trim().ifEmpty { PcConfig.ME }
+    val nameProblem = GuestFiles.userNameProblem(user)
     val sourceProblem = if (!fromMicrosoft && isoUri == null) "Choose your ISO file" else null
     val ready = nameProblem == null && sourceProblem == null && accepted && phone.freeBytes >= needed
 
-    Page("Create my PC", onBack, footer = {
+    Page("Choose the details", onBack, footer = {
         if (phone.freeBytes < needed) Note("Not enough free storage: ${gigabytes(needed)} are needed, ${gigabytes(phone.freeBytes)} are free.", warning = true)
         else if (tried && !ready) Note(listOfNotNull(sourceProblem, nameProblem, "Accept Microsoft’s licence terms".takeIf { !accepted }).first(), warning = true)
         MainButton(if (fromMicrosoft) "Get Windows and create my PC" else "Create my PC", Icons.Spark) {
             tried = true
             if (!ready) return@MainButton
-            val (w, h) = phone.screenFor(720)
-            val c = PcConfig(
-                isoUri = isoUri.takeIf { !fromMicrosoft }, edition = if (pro) "Professional" else "Core", user = name.trim(), password = password,
-                diskGb = disk, fewerApps = fewerApps, ramMb = phone.recommendedRamMb, cores = phone.recommendedCores, width = w, height = h,
+            onCreate(
+                PcConfig.suitedTo(phone, user).copy(
+                    isoUri = isoUri.takeIf { !fromMicrosoft }, language = language, edition = if (pro) "Professional" else "Core",
+                    password = password, diskGb = disk, fewerApps = fewerApps,
+                ),
             )
-            if (fromMicrosoft) onDownload(c, language) else onCreate(c)
         }
     }) {
         SectionTitle("Where Windows comes from")
-        ChoiceCard(Icons.Download, "Download it from Microsoft", "The official Windows 11 for ARM, about 8.5 GB. Use Wi-Fi", fromMicrosoft) { fromMicrosoft = true }
+        ChoiceCard(Icons.Download, "Download it from Microsoft", "The official Windows 11 for ARM, about 8.5 GB", fromMicrosoft) { fromMicrosoft = true }
         ChoiceCard(Icons.Disc, isoName ?: "Use an ISO file I have", if (isoName != null) "Tap to choose another file" else "A Windows 11 ARM64 installation image", !fromMicrosoft) {
             if (fromMicrosoft && isoUri != null) fromMicrosoft = false else picker.launch(arrayOf("*/*"))
         }
@@ -106,7 +107,7 @@ fun CreateScreen(onBack: () -> Unit, onDownload: (PcConfig, language: String) ->
 
         SectionTitle("You")
         OutlinedTextField(
-            name, { name = it.take(20) }, Modifier.fillMaxWidth(), label = { Text("Your name in Windows") }, singleLine = true,
+            name, { name = it.take(20) }, Modifier.fillMaxWidth(), label = { Text("Your name in Windows (optional)") }, singleLine = true,
             isError = tried && nameProblem != null, supportingText = if (tried && nameProblem != null) ({ Text(nameProblem) }) else null,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next), shape = MaterialTheme.shapes.medium,
         )

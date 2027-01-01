@@ -21,6 +21,7 @@ import android.os.PowerManager
 import app.verdland.MainActivity
 import app.verdland.R
 import app.verdland.Visits
+import app.verdland.ui.explain
 import app.verdland.ui.gigabytes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +63,11 @@ class PcService : Service() {
         wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "verdland:pc")
         @Suppress("DEPRECATION")
         wifi = applicationContext.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "verdland:download")
-        show(notification(Pc.state.value))
+        try {
+            show(notification(Pc.state.value))
+        } catch (e: IllegalStateException) {
+            stopSelf() // brought back at a time when Android does not allow it; SetupKeeper tries again
+        }
         registerReceiver(battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
         scope.launch { Pc.state.collect(::follow) }
@@ -89,7 +94,7 @@ class PcService : Service() {
         if ((s is PcState.Downloading) != wifi.isHeld) if (wifi.isHeld) wifi.release() else wifi.acquire()
         // Setup reports twice a second; the notification only changes when its text does.
         val key = when (s) {
-            is PcState.Downloading -> if (s.total > 0) s.done * 200 / s.total else 0
+            is PcState.Downloading -> (if (s.total > 0) s.done * 200 / s.total else 0) to s.waiting
             is PcState.Preparing -> (s.progress * 100).toInt() to s.phase
             is PcState.FirstStart -> s.seconds / 60
             is PcState.Suspending -> "suspending"
@@ -121,9 +126,12 @@ class PcService : Service() {
             is PcState.Downloading -> {
                 setContentTitle(getString(R.string.downloading))
                 if (s.total > 0) {
-                    setContentText("${gigabytes(s.done)} of ${gigabytes(s.total)}")
+                    setContentText("${gigabytes(s.done)} of ${gigabytes(s.total)}" + (s.waiting?.let { " · " + explain(it) } ?: ""))
                     setProgress(1000, (s.done * 1000 / s.total).toInt(), false)
-                } else setProgress(0, 0, true)
+                } else {
+                    s.waiting?.let { setContentText(explain(it)) }
+                    setProgress(0, 0, true)
+                }
             }
             is PcState.Preparing -> {
                 setContentTitle(getString(R.string.preparing))
@@ -156,8 +164,10 @@ class PcService : Service() {
             SUSPEND -> Pc.suspend()
             SHUT_DOWN -> Pc.shutDown()
         }
+        // Android had closed the app in the middle of the setup, and brings the service back.
+        if (intent == null) Pc.continueIfWanted()
         if (!Pc.state.value.busy) follow(Pc.state.value)
-        return START_NOT_STICKY
+        return if (Pc.config.value?.stage == Stage.READY) START_NOT_STICKY else START_STICKY
     }
 
     override fun onDestroy() {
