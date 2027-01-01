@@ -38,7 +38,10 @@
 [SYSTEM\ControlSet001\Control\Session Manager\Power]
 "HiberbootEnabled"=dword:0
 
-; --- Straight to the desktop
+; --- Straight to the desktop. Without the first setting, Windows signs in a temporary user first, to
+; --- show the setup pages that unattend.xml turns off anyway; that takes ten minutes and more here.
+[SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE]
+"SkipMachineOOBE"=dword:1
 [SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System]
 "EnableFirstLogonAnimation"=dword:0
 [SOFTWARE\Policies\Microsoft\Windows\OOBE]
