@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -23,6 +24,8 @@ object MicrosoftWeb {
         /** The page wants something that only a person can do. */
         data object Stuck : Answer
         data object Offline : Answer
+        /** The phone closed the page, for example because memory was short. */
+        data object Closed : Answer
     }
 
     /** Only a file from one of Microsoft's own servers counts as Windows. */
@@ -57,6 +60,11 @@ object MicrosoftWeb {
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) onAnswer(Answer.Offline)
             }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                onAnswer(Answer.Closed)
+                return true // without this, Android closes the whole app
+            }
         }
         loadUrl(PAGE)
     }
@@ -71,8 +79,9 @@ object MicrosoftWeb {
         }
         // A page without a size may leave out what it thinks nobody sees.
         page.layout(0, 0, 1080, 1920)
+        page.settings.blockNetworkImage = true // nobody sees the pictures, and a slow connection has better things to do
         try {
-            withTimeoutOrNull(600_000) { answer.await() } ?: Answer.Offline
+            withTimeoutOrNull(900_000) { answer.await() } ?: Answer.Offline
         } finally {
             page.destroy()
         }

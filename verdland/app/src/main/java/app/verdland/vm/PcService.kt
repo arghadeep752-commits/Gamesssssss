@@ -39,6 +39,7 @@ class PcService : Service() {
     private lateinit var wake: PowerManager.WakeLock
     private lateinit var wifi: WifiManager.WifiLock
     private var lastKey: Any? = null
+    private var justSetUp = false
 
     private val battery = object : BroadcastReceiver() {
         override fun onReceive(context: Context, i: Intent) {
@@ -74,7 +75,8 @@ class PcService : Service() {
             combine(Visits.onScreen, Pc.state, Pc.config) { seen, state, c -> if (!seen && state is PcState.Running) c?.awayMinutes ?: 0 else 0 }
                 .distinctUntilChanged().collectLatest { minutes ->
                     if (minutes > 0) {
-                        delay(minutes * 60_000L)
+                        // After its very first start Windows has some work left that the user should not have to wait for.
+                        delay((if (justSetUp) maxOf(minutes, 10) else minutes) * 60_000L)
                         Pc.suspend(quietly = true)
                     }
                 }
@@ -102,7 +104,10 @@ class PcService : Service() {
             else -> s
         }
         if (key != lastKey) {
-            if (s is PcState.Running && lastKey is Long) tell(getString(R.string.ready_title), getString(R.string.ready_text))
+            if (s is PcState.Running && lastKey is Long) {
+                justSetUp = true
+                tell(getString(R.string.ready_title), getString(R.string.ready_text))
+            }
             lastKey = key
             show(notification(s))
         }

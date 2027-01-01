@@ -58,7 +58,7 @@ fun MicrosoftPage(language: String, onBack: () -> Unit, onLink: (String) -> Unit
                     when (answer) {
                         is MicrosoftWeb.Answer.Link -> if (!taken) { taken = true; onLink(answer.link) }
                         MicrosoftWeb.Answer.Stuck -> mode = "manual"
-                        MicrosoftWeb.Answer.Offline -> mode = "offline"
+                        MicrosoftWeb.Answer.Offline, MicrosoftWeb.Answer.Closed -> mode = "offline"
                     }
                 }
             }, Modifier.fillMaxSize(), onRelease = { it.destroy() })

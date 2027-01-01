@@ -186,12 +186,18 @@ object Pc {
 
     private suspend fun CoroutineScope.findLink(): String? {
         var stuck = 0
+        var closed = 0
         while (isActive) {
             if (!connected()) { waitFor(waiting()); delay(1000); continue }
             waitFor(PcState.Waiting.LINK)
             when (val answer = MicrosoftWeb.findLink(context, config.value!!.language ?: "English (United States)")) {
                 is MicrosoftWeb.Answer.Link -> { update { it.copy(link = answer.link) }; return answer.link }
                 MicrosoftWeb.Answer.Offline -> { waitFor(waiting()); delay(15_000) }
+                MicrosoftWeb.Answer.Closed -> {
+                    if (++closed >= 5) throw LinkExpired()
+                    waitFor(waiting())
+                    delay(closed * 10_000L)
+                }
                 MicrosoftWeb.Answer.Stuck -> {
                     if (++stuck >= 4 || Visits.onScreen.value) throw LinkExpired()
                     // Microsoft lets nobody ask too often.
