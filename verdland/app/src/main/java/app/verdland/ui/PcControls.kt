@@ -1,10 +1,12 @@
 package app.verdland.ui
 
+import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,14 +41,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -58,6 +64,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.verdland.core.Keys
 import app.verdland.vm.Pc
 import app.verdland.vm.PcState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val Glass = Color(0xF20E2119)
 
@@ -78,7 +86,11 @@ fun PcControls(pc: PcView, toggleKeyboard: () -> Unit, paste: () -> Unit, leave:
         AndroidView({ pc }, Modifier.fillMaxSize())
 
         when (val s = state) {
-            is PcState.Starting -> Waiting(if (s.resuming) "Continuing where you left off" else "Starting your PC", null)
+            is PcState.Starting -> {
+                // What was open is shown at once; it reacts as soon as its memory has been read back.
+                if (s.resuming) LastPicture()
+                Waiting(if (s.resuming) "Continuing where you left off" else "Starting your PC", null, if (s.resuming) 0.45f else 0.86f)
+            }
             is PcState.Suspending -> Waiting("Saving everything that is open", s.progress)
             else -> Unit
         }
@@ -123,7 +135,15 @@ fun PcControls(pc: PcView, toggleKeyboard: () -> Unit, paste: () -> Unit, leave:
 }
 
 @Composable
-private fun Waiting(text: String, progress: Float?) = Box(Modifier.fillMaxSize().background(Night.copy(alpha = 0.86f)), Alignment.Center) {
+private fun LastPicture() {
+    val picture by produceState<ImageBitmap?>(null) {
+        value = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(Pc.picture.path)?.asImageBitmap() }.getOrNull() }
+    }
+    picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+}
+
+@Composable
+private fun Waiting(text: String, progress: Float?, shade: Float = 0.86f) = Box(Modifier.fillMaxSize().background(Night.copy(alpha = shade)), Alignment.Center) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         if (progress == null) CircularProgressIndicator(color = Mint) else ProgressLine(progress, Modifier.width(220.dp))
         Text(text, style = MaterialTheme.typography.titleMedium, color = Color(0xFFEAF6EE))

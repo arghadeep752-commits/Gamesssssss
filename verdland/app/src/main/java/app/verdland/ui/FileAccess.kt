@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import app.verdland.Visits
 import app.verdland.vm.Pc
 
 /** Whether Verdland may show the phone's files to Windows, and the way to ask for it. */
@@ -27,6 +28,7 @@ fun rememberFileAccess(): FileAccess {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = Pc.phone.canUseFiles }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { allowed = Pc.phone.canUseFiles }
     return FileAccess(allowed) {
+        Visits.backSoon()
         if (Build.VERSION.SDK_INT >= 30) {
             runCatching {
                 context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")))

@@ -20,11 +20,16 @@ import android.os.IBinder
 import android.os.PowerManager
 import app.verdland.MainActivity
 import app.verdland.R
+import app.verdland.Visits
 import app.verdland.ui.gigabytes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /** Keeps the phone from stopping the PC, or its setup, while another app is on the screen. */
@@ -61,6 +66,16 @@ class PcService : Service() {
         registerReceiver(battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
         scope.launch { Pc.state.collect(::follow) }
+        // A PC that nobody looks at is suspended: it is back in seconds, and uses no battery until then.
+        scope.launch {
+            combine(Visits.onScreen, Pc.state, Pc.config) { seen, state, c -> if (!seen && state is PcState.Running) c?.awayMinutes ?: 0 else 0 }
+                .distinctUntilChanged().collectLatest { minutes ->
+                    if (minutes > 0) {
+                        delay(minutes * 60_000L)
+                        Pc.suspend(quietly = true)
+                    }
+                }
+        }
     }
 
     private fun follow(s: PcState) {

@@ -29,6 +29,10 @@ data class PcConfig(
     val sound: Boolean = true,
     val network: Boolean = true,
     val sharePhone: Boolean = true,
+    /** Opening the app opens the PC. */
+    val openAtOnce: Boolean = true,
+    /** The PC is suspended after so many minutes without its user; 0 keeps it running. */
+    val awayMinutes: Int = 10,
 ) {
     fun save(file: File) {
         val temp = File(file.path + ".tmp")
@@ -37,7 +41,8 @@ data class PcConfig(
                 .put("windowsName", windowsName).put("user", user).put("password", password).put("diskGb", diskGb)
                 .put("fewerApps", fewerApps)
                 .put("ramMb", ramMb).put("cores", cores).put("width", width).put("height", height)
-                .put("sound", sound).put("network", network).put("sharePhone", sharePhone).toString(2),
+                .put("sound", sound).put("network", network).put("sharePhone", sharePhone)
+                .put("openAtOnce", openAtOnce).put("awayMinutes", awayMinutes).toString(2),
         )
         temp.renameTo(file)
     }
@@ -53,6 +58,7 @@ data class PcConfig(
                     diskGb = getInt("diskGb"), fewerApps = getBoolean("fewerApps"), ramMb = getInt("ramMb"), cores = getInt("cores"),
                     width = getInt("width"), height = getInt("height"),
                     sound = getBoolean("sound"), network = getBoolean("network"), sharePhone = getBoolean("sharePhone"),
+                    openAtOnce = optBoolean("openAtOnce", true), awayMinutes = optInt("awayMinutes", 10),
                 )
             }
         }.getOrNull()

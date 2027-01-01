@@ -26,7 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import app.verdland.ui.AboutScreen
 import app.verdland.ui.Component
 import app.verdland.ui.CreateScreen
@@ -41,24 +43,50 @@ import app.verdland.ui.VerdlandTheme
 import app.verdland.ui.WindowsLanguages
 import app.verdland.vm.Pc
 import app.verdland.vm.PcConfig
+import app.verdland.vm.PcState
 import app.verdland.vm.Stage
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var atHome = true
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
             VerdlandTheme {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-                    Verdland { startActivity(Intent(this, ScreenActivity::class.java)) }
+                    Verdland({ atHome = it }, ::openPc)
                 }
             }
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        if (!Visits.arrived) return
+        Visits.arrived = false
+        val c = Pc.config.value
+        if (c?.stage == Stage.READY && c.openAtOnce && atHome && Pc.notice.value == null) openAtOnce()
+    }
+
+    /** Straight to Windows: the user opened Verdland to use the PC. */
+    private fun openAtOnce() {
+        lifecycleScope.launch {
+            // It may still be putting away what was open.
+            val state = Pc.state.first { it !is PcState.Suspending }
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+            if (state is PcState.Off) Pc.start()
+            if (state is PcState.Off || state is PcState.Starting || state is PcState.Running) openPc()
+        }
+    }
+
+    private fun openPc() = startActivity(Intent(this, ScreenActivity::class.java))
 }
 
 @Composable
-private fun Verdland(openPc: () -> Unit) {
+private fun Verdland(atHome: (Boolean) -> Unit, openPc: () -> Unit) {
     val config by Pc.config.collectAsStateWithLifecycle()
     val state by Pc.state.collectAsStateWithLifecycle()
     val notice by Pc.notice.collectAsStateWithLifecycle()
@@ -75,7 +103,7 @@ private fun Verdland(openPc: () -> Unit) {
         place == Place.LICENSE && license == null -> Place.LICENSES
         else -> place
     }
-    LaunchedEffect(shown) { if (shown != place) place = shown }
+    LaunchedEffect(shown) { atHome(shown == Place.HOME); if (shown != place) place = shown }
     val back = {
         place = when (shown) {
             Place.MICROSOFT -> if (unfinished) Place.SETUP else Place.CREATE

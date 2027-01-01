@@ -52,6 +52,14 @@ fun SettingsScreen(config: PcConfig, state: PcState, onBack: () -> Unit) {
             }
         }
         Panel {
+            SwitchRow(Icons.Play, "Open the PC with the app", "Opening Verdland takes you straight to Windows", config.openAtOnce) { on -> Pc.update { it.copy(openAtOnce = on) } }
+            Line()
+            Setting(
+                Icons.Pause, "Suspend when you are away", if (config.awayMinutes == 0) "Never" else "",
+                if (config.awayMinutes == 0) "The PC keeps running in the background and uses the battery" else "Open programs are kept, and the PC is back in seconds",
+            ) { Segments(listOf(10, 60, 0), config.awayMinutes, { if (it == 0) "Never" else if (it == 60) "1 hour" else "$it minutes" }) { n -> Pc.update { it.copy(awayMinutes = n) } } }
+        }
+        Panel {
             SwitchRow(Icons.Sound, "Sound", "Heard while the PC is on the screen", config.sound) { on -> Pc.update { it.copy(sound = on) } }
             Line()
             if (off) SwitchRow(Icons.Globe, "Internet", "Windows uses your phone’s connection", config.network) { on -> Pc.update { it.copy(network = on) } }

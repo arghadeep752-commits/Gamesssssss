@@ -74,6 +74,12 @@ class ScreenActivity : ComponentActivity() {
         // Only a real keyboard is handled here; the on-screen one talks to the view directly.
         if (!e.device.let { it == null || it.isVirtual } && e.keyCode != KeyEvent.KEYCODE_BACK && pc.hardwareKey(e)) true else super.dispatchKeyEvent(e)
 
+    override fun onStart() {
+        super.onStart()
+        // While the PC is being put away this screen is about to close; MainActivity then opens the PC again.
+        if (Pc.state.value.let { it is PcState.Running || it is PcState.Starting || it is PcState.ShuttingDown }) Visits.arrived = false
+    }
+
     override fun onStop() {
         Pc.savePictureLater()
         super.onStop()

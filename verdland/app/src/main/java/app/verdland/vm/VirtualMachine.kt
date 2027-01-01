@@ -5,6 +5,7 @@ import app.verdland.core.Connection
 import app.verdland.core.GuestLink
 import app.verdland.core.PhoneDrive
 import app.verdland.core.Qmp
+import app.verdland.core.SavedState
 import app.verdland.core.VmCommand
 import app.verdland.core.VmSpec
 import org.json.JSONObject
@@ -66,7 +67,7 @@ class VirtualMachine(
         ) { redirectErrorStream(true).redirectOutput(File(folder, "tpm.log")) }
         waitFor(File(folder, VmCommand.TPM), tpm!!)
 
-        link = GuestLink(UnixSockets.listen(File(folder, VmCommand.LINK)), drive, onReady)
+        link = GuestLink(UnixSockets.listen(File(folder, VmCommand.LINK)), drive, spec.resume, onReady)
 
         val command = VmCommand.build(
             engine.program("vm").path, engine.program("link").path, engine.folder.path, engine.firmware.path, spec,
@@ -82,6 +83,7 @@ class VirtualMachine(
     }
 
     private fun restore(control: Qmp) {
+        SavedState.repair(state)
         control.command("migrate-incoming", JSONObject().put("uri", "file:${state.path}"))
         while (true) {
             when (control.status()) {
@@ -93,6 +95,14 @@ class VirtualMachine(
         }
         // From here on the disk moves ahead of the saved state, so it must never be used again.
         state.delete()
+        Thread({ runCatching { replugNetwork(control) } }, "replug").start()
+    }
+
+    /** All of Windows' connections are gone after a while; it finds out at once this way, and sets its clock (clock.xml). */
+    private fun replugNetwork(control: Qmp) {
+        control.command("set_link", JSONObject().put("name", "net").put("up", false))
+        Thread.sleep(1500)
+        control.command("set_link", JSONObject().put("name", "net").put("up", true))
     }
 
     private fun waitFor(socket: File, process: Process) {

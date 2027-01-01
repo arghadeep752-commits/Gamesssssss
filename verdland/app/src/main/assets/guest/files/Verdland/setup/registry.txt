@@ -62,7 +62,7 @@
 [SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU]
 "AUOptions"=dword:2
 
-; --- The right time after the PC was suspended
+; --- The right time in the long run; clock.xml sets it after the PC was suspended
 [SYSTEM\ControlSet001\Services\W32Time]
 "Start"=dword:2
 [SYSTEM\ControlSet001\Services\W32Time\TimeProviders\NtpClient]

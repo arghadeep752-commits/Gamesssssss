@@ -38,6 +38,7 @@ Windows' own installer is not used: `verdland-deploy` applies the image directly
 | `app/` | The Android app. `core/` has no Android code and is covered by unit tests. |
 | `deploy/` | The disk tool: UDF, GPT, FAT32, wimlib, NTFS-3G and hivex in one program |
 | `link/` | The line between Windows and the app |
+| `clock/` | A small Windows program that sets the PC's clock after it was suspended. The result is in the app's assets. |
 | `firmware/` | Changes to EDK II, and the script that builds it. The result is in the app's assets. |
 | `engine/` | Collects QEMU, swtpm and their libraries for Android, pinned by SHA-256 in `engine.lock.json` |
 | `design/` | Logo sources |
@@ -56,7 +57,7 @@ link/build.sh android
 
 Without a signing key the release is signed with the debug key. For a real one, set `VERDLAND_KEYSTORE` (path) and `VERDLAND_STORE_PASSWORD`; the key's alias is `verdland`. Keep the key out of the repository: updates must be signed with the same one.
 
-`firmware/build_firmware.sh` is only needed after a change to the firmware. `-PuiPreview` adds x86_64, to look at the screens on an emulator; the PC itself needs an ARM phone.
+`firmware/build_firmware.sh` is only needed after a change to the firmware. The same goes for `clock/build.sh`. `-PuiPreview` adds x86_64, to look at the screens on an emulator; the PC itself needs an ARM phone.
 
 ## Source code of the included programs
 

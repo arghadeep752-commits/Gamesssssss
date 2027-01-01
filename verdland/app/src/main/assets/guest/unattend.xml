@@ -49,7 +49,7 @@
       <FirstLogonCommands>
         <SynchronousCommand wcm:action="add">
           <Order>1</Order>
-          <CommandLine>cmd.exe /c C:\Verdland\setup\firstlogon.cmd</CommandLine>
+          <CommandLine>conhost.exe --headless cmd.exe /c C:\Verdland\setup\firstlogon.cmd</CommandLine>
         </SynchronousCommand>
       </FirstLogonCommands>
     </component>

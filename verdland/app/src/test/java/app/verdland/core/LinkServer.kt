@@ -19,7 +19,7 @@ object LinkServer {
             override fun close() = server.close()
         }
         val t0 = System.nanoTime()
-        GuestLink(listener, PhoneDrive(GuestLink.SHARE, { File(args[1]) })) { println("ready after ${(System.nanoTime() - t0) / 1_000_000_000} s") }
+        GuestLink(listener, PhoneDrive(GuestLink.SHARE, { File(args[1]) }), suspended = true) { println("ready after ${(System.nanoTime() - t0) / 1_000_000_000} s") }
         Thread.currentThread().join()
     }
 }

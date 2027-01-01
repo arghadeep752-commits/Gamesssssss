@@ -1,3 +1,5 @@
 *.cmd -text
 *.inf -text
 *.cat binary
+*.exe binary
+*.xml -text

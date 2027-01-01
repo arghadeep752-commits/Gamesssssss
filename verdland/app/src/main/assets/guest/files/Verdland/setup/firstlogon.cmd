@@ -12,8 +12,10 @@ if exist C:\Verdland\setup\autologon.reg (
 )
 sc config edgeupdate start= delayed-auto
 sc config edgeupdatem start= demand
-if not exist P:\ net use P: http://10.0.2.100/phone /persistent:yes
+schtasks /create /f /tn Verdland\Clock /xml C:\Verdland\setup\clock.xml
 call :ready
+rem registry.txt has already connected the phone's files as P:. This never asks anything.
+if not exist P:\ net use P: http://10.0.2.100/phone /persistent:yes /y < nul
 
 rem All apps are set up: see "wevtutil" in registry.txt.
 reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wevtutil.exe" /f

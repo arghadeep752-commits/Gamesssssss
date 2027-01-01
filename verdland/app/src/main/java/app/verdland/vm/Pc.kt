@@ -286,16 +286,22 @@ object Pc {
         PcService.start(context)
         job = scope.launch {
             try {
-                boot(off.suspended)
+                try {
+                    boot(off.suspended)
+                } catch (e: Exception) {
+                    if (!off.suspended) throw e
+                    // The disk is intact; only the open programs are lost.
+                    Log.w("Verdland", "could not continue", e)
+                    File(folder, VmCommand.STATE).delete()
+                    mutableState.value = PcState.Starting(false)
+                    notice.value = "The suspended PC could not be continued, so Windows starts again. Your files are safe."
+                    boot(false)
+                }
                 mutableState.value = PcState.Running
             } catch (e: Exception) {
                 Log.w("Verdland", "start failed", e)
                 machine = null
-                notice.value = if (off.suspended) {
-                    // The disk is intact; only the open programs are lost.
-                    File(folder, "state.bin").delete()
-                    "The suspended PC could not be continued (${e.message}). Start it again to begin fresh: your files are safe."
-                } else "The PC could not start: ${e.message}"
+                notice.value = "The PC could not start: ${e.message}"
                 mutableState.value = off()
             }
         }
@@ -312,12 +318,13 @@ object Pc {
         mutableState.value = off()
     }
 
-    fun suspend() {
+    /** [quietly]: nobody asked for it, so a lack of storage is no news. */
+    fun suspend(quietly: Boolean = false) {
         val vm = machine ?: return
         if (state.value !is PcState.Running) return
         val needed = (config.value!!.ramMb.toLong() shl 20)
         if (phone.freeBytes < needed) {
-            notice.value = "Suspending needs up to ${needed / Phone.GB + 1} GB of free storage. Shut the PC down instead."
+            if (!quietly) notice.value = "Suspending needs up to ${needed / Phone.GB + 1} GB of free storage. Shut the PC down instead."
             return
         }
         mutableState.value = PcState.Suspending(0f)

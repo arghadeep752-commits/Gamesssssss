@@ -17,9 +17,10 @@ class Connection(val input: InputStream, val output: OutputStream, private val o
 
 /**
  * The private line between Windows and the app: http://10.0.2.100/ inside the PC.
- * Windows reports here that it is ready, and finds the phone's storage under /phone.
+ * Windows reports here that it is ready, finds the phone's storage under /phone, and asks for the time,
+ * which it only gets when its own clock stood still because the PC was [suspended].
  */
-class GuestLink(private val listener: Listener, private val drive: PhoneDrive, private val onReady: () -> Unit) : Closeable {
+class GuestLink(private val listener: Listener, private val drive: PhoneDrive, private val suspended: Boolean = false, private val onReady: () -> Unit) : Closeable {
     private val pool = Executors.newCachedThreadPool { Thread(it, "guest-link").apply { isDaemon = true } }
 
     init {
@@ -36,6 +37,7 @@ class GuestLink(private val listener: Listener, private val drive: PhoneDrive, p
     private fun route(rq: HttpRequest, rp: HttpReply) {
         when {
             rq.target == "/ready" -> { onReady(); rp.send(200, "ok") }
+            rq.target == "/time" && suspended -> rp.send(200, "${System.currentTimeMillis()}")
             rq.target.replace(Regex("^https?://[^/]*"), "").let { it == SHARE || it.startsWith("$SHARE/") } -> drive.handle(rq, rp)
             // Windows looks at the top of the server before it opens the share.
             rq.method == "OPTIONS" -> rp.header("DAV", "1,2").header("MS-Author-Via", "DAV")
