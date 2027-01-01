@@ -114,15 +114,24 @@ func _ready() -> void:
 	_light_eyes(body)
 
 
-## Nothing of it is calculated while walls hide it from the player.
+## Nothing of it is drawn or calculated while walls hide it from the player.
+func _is_hidden() -> bool:
+	return state != State.HIT and not _hunt.get_parent().may_see(global_position)
+
+
+func _show_up(value: bool) -> void:
+	visible = value
+	_animation.active = value
+	_light.clear()
+	_light_clock = 0.0
+
+
+## Bends the skin. The engine could do this as well, but on some cheap phones
+## that takes longer than everything else together.
 func _process(_delta: float) -> void:
-	var seen: bool = state == State.HIT or _hunt.get_parent().may_see(global_position)
-	if seen != visible:
-		visible = seen
-		_animation.active = seen
-		_light.clear()
-		_light_clock = 0.0
-	if not seen:
+	if visible and _is_hidden():
+		_show_up(false)
+	if not visible:
 		return
 	var camera := get_viewport().get_camera_3d()
 	var way := global_position + Vector3.UP - camera.global_position
@@ -131,11 +140,11 @@ func _process(_delta: float) -> void:
 	for skin: Array in _skins:
 		var skeleton: Skeleton3D = skin[0]
 		var bones: PackedInt32Array = skin[1]
-		var binds: Array[Transform3D] = skin[2]
+		var binds: Array = skin[2]
 		var rows := PackedVector4Array()
 		rows.resize(bones.size() * 3)
 		for i in bones.size():
-			var at := skeleton.get_bone_global_pose(bones[i]) * binds[i]
+			var at := skeleton.get_bone_global_pose(bones[i]) * (binds[i] as Transform3D)
 			var x := at.basis.x
 			var y := at.basis.y
 			var z := at.basis.z
@@ -257,6 +266,8 @@ func face_position() -> Vector3:
 
 ## Called by hunt.gd in every physics step.
 func act(delta: float) -> void:
+	if not visible and not _is_hidden():
+		_show_up(true)
 	_update_light(delta)
 	if state == State.HIT or state == State.WAIT:
 		return

@@ -42,7 +42,9 @@ func _run() -> void:
 		await physics_frame
 	script_ = hotel.get_script()
 	pieces = hotel.pieces()
-	hotel.process_mode = Node.PROCESS_MODE_DISABLED
+	hotel.set_process(false)
+	hotel.get_node("Outside").set_process(false)
+	hotel.get_node("Enemies").process_mode = Node.PROCESS_MODE_DISABLED
 	hotel.get_node("Player").process_mode = Node.PROCESS_MODE_DISABLED
 	hotel.get_node("Enemies")._wake._head = Node3D.new()
 	_mark()
@@ -151,7 +153,7 @@ func _shader(code: String) -> Shader:
 # All places where a head can be, one metre apart inside, two metres outside.
 func _spots() -> Array[Vector3]:
 	var all: Array[Vector3] = []
-	var space := hotel.get_world_3d().direct_space_state
+	var space: PhysicsDirectSpaceState3D = hotel.get_world_3d().direct_space_state
 	var ball := PhysicsShapeQueryParameters3D.new()
 	ball.shape = SphereShape3D.new()
 	ball.shape.radius = 0.24
@@ -170,7 +172,7 @@ func _spots() -> Array[Vector3]:
 				continue
 			var from := 9.0 if inside else 3.5
 			for hits in 9:
-				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, from, z), Vector3(x, -5.0, z), 1, [player]))
+				var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, from, z), Vector3(x, -5.0, z), 1, [player]))
 				if hit.is_empty():
 					break
 				from = hit.position.y - 0.05
