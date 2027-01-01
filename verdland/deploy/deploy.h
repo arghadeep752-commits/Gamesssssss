@@ -43,7 +43,6 @@ int fat32_create(int fd, uint64_t start, uint64_t size, const char *label, const
 int overlay_copy(const char *volume_path, const char *source_dir);
 int volume_read(const char *volume_path, const char *inside, const char *outside);
 int volume_write(const char *volume_path, const char *inside, const char *outside);
-int link_app_runtime_file(const char *volume_path, const char *file, const char *parent, const char *folder);
 
 // registry.c: put the settings from a text file into the registry of the installed Windows.
 int registry_apply(const char *volume_path, const char *settings, const char *tmp);

@@ -92,45 +92,6 @@ static int with_file(const char *volume_path, const char *inside, const char *ou
 int volume_read(const char *volume_path, const char *inside, const char *outside) { return with_file(volume_path, inside, outside, copy_out); }
 int volume_write(const char *volume_path, const char *inside, const char *outside) { return with_file(volume_path, inside, outside, copy_file); }
 
-struct search { ntfs_volume *vol; ntfs_inode *to; const char *file; int found; };
-
-static int try_folder(void *arg, const ntfschar *name, const int len, const int type, const s64 pos, const MFT_REF mref, const unsigned dt) {
-  struct search *s = arg;
-  char *text = NULL;
-  (void)pos;
-  if (type == FILE_NAME_DOS || dt != NTFS_DT_DIR || ntfs_ucstombs(name, len, &text, 0) < 0) return 0;
-  if (!strncmp(text, "Microsoft.WindowsAppRuntime.", 28) && strstr(text, "_arm64_") && !s->found) {
-    ntfs_inode *dir = ntfs_inode_open(s->vol, MREF(mref));
-    ntfschar *u = NULL;
-    int n = ntfs_mbstoucs(s->file, &u);
-    u64 ref = dir && n > 0 ? ntfs_inode_lookup_by_name(dir, u, n) : (u64)-1;
-    if (dir) ntfs_inode_close(dir);
-    ntfs_inode *ni = ref != (u64)-1 ? ntfs_inode_open(s->vol, MREF(ref)) : NULL;
-    if (ni) {
-      if (!ntfs_link(ni, s->to, u, (u8)n)) s->found = 1;
-      ntfs_inode_close_in_dir(ni, s->to);
-    }
-    free(u);
-  }
-  free(text);
-  return 0;
-}
-
-/** Gives a file from any version of the Windows App Runtime a second name in a new folder. */
-int link_app_runtime_file(const char *volume_path, const char *file, const char *parent, const char *folder) {
-  ntfs_volume *vol = ntfs_mount(volume_path, 0);
-  if (!vol) return -1;
-  struct search s = {.vol = vol, .file = file};
-  ntfs_inode *up = ntfs_pathname_to_inode(vol, NULL, parent), *apps = ntfs_pathname_to_inode(vol, NULL, "Program Files/WindowsApps");
-  if (up) s.to = child(vol, up, folder, S_IFDIR);
-  s64 pos = 0;
-  if (s.to && apps) ntfs_readdir(apps, &pos, &s, try_folder);
-  if (apps) ntfs_inode_close(apps);
-  if (s.to) ntfs_inode_close_in_dir(s.to, up);
-  if (up) ntfs_inode_close(up);
-  return ntfs_umount(vol, FALSE) || !s.found ? -1 : 0;
-}
-
 int overlay_copy(const char *volume_path, const char *source_dir) {
   ntfs_volume *vol = ntfs_mount(volume_path, 0);
   if (!vol) return -1;

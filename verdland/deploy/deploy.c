@@ -209,10 +209,6 @@ static int apply(const char *iso, int image, const char *disk, uint64_t size, co
   phase("configure");
   if (overlay && overlay_copy(disk, overlay)) fail("configure", "cannot add Verdland's setup files to Windows");
   if (overlay) {
-    // See the comment about this folder in the settings file.
-    if (link_app_runtime_file(disk, "WindowsAppSdk.AppxDeploymentExtensions.Desktop-EventLog-Instrumentation.dll", "Verdland",
-                              "Microsoft.WindowsAppRuntime.9_9.9.9.9_arm64__8wekyb3d8bbwe"))
-      fprintf(stderr, "this Windows has no app runtime with an event log\n");
     snprintf(path, sizeof path, "%s/Verdland/setup/registry.txt", overlay);
     if (!access(path, R_OK) && registry_apply(disk, path, tmp)) fail("configure", "cannot change the settings of Windows");
   }

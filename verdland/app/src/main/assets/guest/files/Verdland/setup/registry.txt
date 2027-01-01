@@ -20,15 +20,12 @@
 [SYSTEM\ControlSet001\Services\edgeupdatem]
 "Start"=dword:4
 
-; --- A part of Windows' app setup gives "wevtutil" five seconds to register an event source,
-; --- and the setup stops when that is not enough. Here a slower processor needs longer. With a
-; --- newer version registered, that step is skipped; specialize.cmd then registers the real one.
-[SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Publishers\{43833e12-078d-4d7d-8aaf-ae8c8520f18c}]
-@="Microsoft-Windows-AppXDeployment-Server-UndockedDeh"
-"ResourceFileName"=expand:"C:\\Verdland\\Microsoft.WindowsAppRuntime.9_9.9.9.9_arm64__8wekyb3d8bbwe\\WindowsAppSdk.AppxDeploymentExtensions.Desktop-EventLog-Instrumentation.dll"
-"MessageFileName"=expand:"C:\\Verdland\\Microsoft.WindowsAppRuntime.9_9.9.9.9_arm64__8wekyb3d8bbwe\\WindowsAppSdk.AppxDeploymentExtensions.Desktop-EventLog-Instrumentation.dll"
-[SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Publishers\{43833e12-078d-4d7d-8aaf-ae8c8520f18c}\ChannelReferences]
-"Count"=dword:0
+; --- Two app packages run "wevtutil" during the setup and give it five seconds to register an
+; --- event source. When that is not enough, which is normal here, Windows' app service crashes and
+; --- the setup stands still. Until the first sign-in, "wevtutil" therefore does nothing; then
+; --- firstlogon.cmd removes this setting and registers the event source without a time limit.
+[SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wevtutil.exe]
+"Debugger"="cmd.exe /d /c rem"
 
 ; --- The phone already encrypts the disk file
 [SYSTEM\ControlSet001\Control\BitLocker]

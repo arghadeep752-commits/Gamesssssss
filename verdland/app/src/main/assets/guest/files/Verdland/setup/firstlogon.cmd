@@ -13,6 +13,17 @@ if exist C:\Verdland\setup\autologon.reg (
 sc config edgeupdate start= delayed-auto
 sc config edgeupdatem start= demand
 if not exist P:\ net use P: http://10.0.2.100/phone /persistent:yes
+call :ready
+
+rem All apps are set up: see "wevtutil" in registry.txt.
+reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wevtutil.exe" /f
+set DLL=WindowsAppSdk.AppxDeploymentExtensions.Desktop-EventLog-Instrumentation.dll
+set APP=
+for /d %%d in ("C:\Program Files\WindowsApps\Microsoft.WindowsAppRuntime.*_arm64__8wekyb3d8bbwe") do if exist "%%d\EventLog-Instrumentation.man" set APP=%%d
+if defined APP wevtutil im "%APP%\EventLog-Instrumentation.man" "/rf:%APP%\%DLL%" "/mf:%APP%\%DLL%"
+goto :eof
+
+:ready
 rem 10.0.2.100 is a private line to the Verdland app. It is not on any network.
 for /l %%i in (1,1,30) do (
   curl.exe -s -m 10 http://10.0.2.100/ready && goto :eof
