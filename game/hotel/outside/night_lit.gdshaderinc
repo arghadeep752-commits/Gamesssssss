@@ -19,12 +19,13 @@ float night_clear(float away) {
 	return exp(-away * OUTSIDE_DENSITY);
 }
 
-// clear_: see night_clear().
-mediump vec3 night_result(mediump vec3 color, mediump vec3 light, mediump float clear_, vec2 screen_uv, bool opengl) {
-	// How much of the light is moonlight. In it the eye hardly sees colours.
-	mediump float moon = clamp((light.b - light.r) / (light.b * 0.55 + 0.03), 0.0, 1.0);
+// How much of the light is moonlight. In it the eye hardly sees colours.
+mediump float night_moon(mediump vec3 light) {
+	return clamp((light.b - light.r) / (light.b * 0.55 + 0.03), 0.0, 1.0);
+}
+
+// Moonlight is pale, and its bright patches are held back a little.
+mediump vec3 night_dull(mediump vec3 light, mediump float moon) {
 	light = mix(light, dot(light, vec3(0.3, 0.59, 0.11)) * vec3(0.90, 0.98, 1.10), moon * 0.5);
-	light /= 1.0 + 0.25 * moon * light.b;
-	color = mix(color, vec3(dot(color, vec3(0.3, 0.59, 0.11)) * 1.7 + 0.015), moon * 0.60);
-	return night_grade(mix(OUTSIDE_AIR, color * light, clear_), screen_uv, opengl);
+	return light / (1.0 + 0.25 * moon * light.b);
 }

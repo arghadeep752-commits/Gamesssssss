@@ -15,6 +15,7 @@ var _picture := Control.new()
 
 func _ready() -> void:
 	layer = 20
+	get_viewport().disable_3d = DisplayServer.get_name() != "headless"
 	_picture.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture.draw.connect(_draw_picture)
@@ -37,8 +38,6 @@ func prepare(game: Node) -> void:
 		# The automatic tests have no screen.
 		queue_free()
 		return
-	var main := get_viewport()
-	main.disable_3d = true
 	var view := SubViewport.new()
 	view.size = Vector2i(32, 32)
 	view.own_world_3d = true
@@ -67,7 +66,7 @@ func prepare(game: Node) -> void:
 			print("%5d ms %s" % [Time.get_ticks_msec() - start, material.shader.resource_path])
 		sample.queue_free()
 	view.queue_free()
-	main.disable_3d = false
+	get_viewport().disable_3d = false
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	queue_free()

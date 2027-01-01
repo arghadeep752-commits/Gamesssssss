@@ -62,7 +62,7 @@ func build(dress: Callable) -> void:
 				"x_fir":
 					material = _plant("fir_twig.png", {"tint": Vector3(0.62, 0.70, 0.62), "cut_out": 0.38})
 				_:
-					material = _plant("bark_brown_02.jpg", {"tint": Vector3(0.8, 0.8, 0.8)})
+					material = _solid("bark_brown_02.jpg", {"tint": Vector3(0.8, 0.8, 0.8)})
 			node.set_surface_override_material(i, material)
 			if material.get_shader_parameter("reach") != null:
 				# The distance counts from the middle of these 14 x 14 metres.
@@ -95,7 +95,7 @@ func _frame_front_door() -> void:
 		along += a.distance_to(b)
 	var frame := MeshInstance3D.new()
 	frame.mesh = mesh.commit()
-	frame.material_override = _plant("dark_wood.jpg", {"photo_size": Vector2(1.8, 1.8), "tint": Vector3(0.9, 1.4, 2.0)})
+	frame.material_override = _solid("dark_wood.jpg", {"photo_size": Vector2(1.8, 1.8), "tint": Vector3(0.9, 1.4, 2.0)})
 	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(frame)
 
@@ -127,7 +127,7 @@ func piece(title: String) -> Node3D:
 
 ## The old iron of the gate. Its light comes with the model.
 func iron() -> ShaderMaterial:
-	return _plant("rusty_metal_02.jpg", {"tint": Vector3(0.075, 0.10, 0.20)})
+	return _solid("rusty_metal_02.jpg", {"tint": Vector3(0.075, 0.10, 0.20)})
 
 
 func _dress(frame: Node3D, part: String, dress: Callable) -> void:
@@ -147,7 +147,7 @@ func _dress_own(node: MeshInstance3D, part: String) -> void:
 			"x_ground", "x_far":
 				material = ShaderMaterial.new()
 				material.shader = GROUND
-				material.set_shader_parameter("wood", surface == "x_far")
+				material.set_shader_parameter("kind", 1 if surface == "x_far" else 0)
 				material.set_shader_parameter("grass", load(PHOTOS % "leafy_grass.jpg"))
 				material.set_shader_parameter("gravel", load(PHOTOS % "gravel_floor_02.jpg"))
 				if surface == "x_ground":
@@ -156,13 +156,13 @@ func _dress_own(node: MeshInstance3D, part: String) -> void:
 			"x_pane", "x_paneoff", "x_water":
 				material = ShaderMaterial.new()
 				material.shader = GLASS
-				material.set_shader_parameter("water", surface == "x_water")
+				material.set_shader_parameter("kind", 1 if surface == "x_water" else 0)
 				material.set_shader_parameter("photo", SKY_PHOTO)
 				if surface != "x_water":
 					material.set_shader_parameter("rooms", load("res://hotel/outside/rooms.png"))
 					material.set_shader_parameter("lamps_on", 1.0 if surface == "x_pane" else 0.0)
 			"x_bark" when part[0] == "t":
-				material = _plant("bark_brown_02.jpg", {"photo_size": Vector2(1.2, 1.3), "tint": Vector3(0.72, 0.70, 0.68), "bark": 1.0})
+				material = _solid("bark_brown_02.jpg", {"photo_size": Vector2(1.2, 1.3), "tint": Vector3(0.72, 0.70, 0.68), "bark": 1.0})
 			"x_twig":
 				material = _plant("twigs.png", {"tint": Vector3(0.085, 0.075, 0.065), "cut_out": 0.35})
 			"x_ivy":
@@ -174,12 +174,23 @@ func _dress_own(node: MeshInstance3D, part: String) -> void:
 var _made := {}
 
 
+## Something that is cut out of its photo.
 func _plant(photo: String, values: Dictionary) -> ShaderMaterial:
+	return _material(PLANT, "photo", photo, values)
+
+
+## Something solid that has its light in the colour of its points.
+func _solid(photo: String, values: Dictionary) -> ShaderMaterial:
+	values["kind"] = 2
+	return _material(GROUND, "grass", photo, values)
+
+
+func _material(shader: Shader, where: String, photo: String, values: Dictionary) -> ShaderMaterial:
 	var key := photo + str(values)
 	if not _made.has(key):
 		var material := ShaderMaterial.new()
-		material.shader = PLANT
-		material.set_shader_parameter("photo", load(PHOTOS % photo))
+		material.shader = shader
+		material.set_shader_parameter(where, load(PHOTOS % photo))
 		for value: String in values:
 			material.set_shader_parameter(value, values[value])
 		_made[key] = material

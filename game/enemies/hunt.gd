@@ -98,6 +98,7 @@ func _ready() -> void:
 		lift.others.append(enemy)
 		enemy.set_home(NavigationServer3D.map_get_closest_point(_map, enemy.global_position))
 		enemy.reset()
+	_wake.make_cover(hotel.get_node("Model"))
 	await _loading.prepare(hotel)
 	await _wake.play(get_parent().get_node("Model"))
 	_let_player_go()

@@ -10,7 +10,7 @@ const GateLock := preload("res://mission/gate_lock.gd")
 const Messages := preload("res://mission/messages.gd")
 const Escape := preload("res://mission/escape.gd")
 const PROP := preload("res://mission/prop.gdshader")
-const DISPLAY := preload("res://mission/display.gdshader")
+const DISPLAY := preload("res://hotel/air_light.gdshader")
 const SHADOW := preload("res://items/shadow.gdshader")
 const PROPS := preload("res://mission/props.glb")
 const OUTLINES := preload("res://hotel/model/outlines.scn")
@@ -211,6 +211,9 @@ func _build_gate() -> void:
 	shown.mesh.size = Vector2(0.060, 0.021)
 	_digits = ShaderMaterial.new()
 	_digits.shader = DISPLAY
+	_digits.set_shader_parameter("kind", 4)
+	_digits.set_shader_parameter("color", Vector3(0.10, 0.85, 0.30))
+	_digits.set_shader_parameter("strength", 0.0)
 	shown.material_override = _digits
 	_leaves["a"].add_child(shown)
 	shown.position = Vector3(PAD.x + 0.008, PAD.y + 0.073, -0.0734) - _leaves["a"].position

@@ -506,17 +506,23 @@ func _sheet(tool: SurfaceTool, count: Array, a: Vector3, b: Vector3, way: Vector
 	var normal := (_to_godot(b) - _to_godot(a)).cross(_to_godot(way)).normalized()
 	var along := [0.0, 0.05, 0.11, 0.2, 0.32, 0.45, 0.6, 0.78, 1.0]
 	var across := [0.0, 0.12, 0.26, 0.42, 0.58, 0.74, 0.88, 1.0]
+	var lights := []
 	for v: float in across:
+		lights.append([])
 		for u: float in along:
 			var x := lerpf(far_a, far_b, v) * u
 			var soft := smoothstep(0.0, 0.42, v) * smoothstep(1.0, 0.58, v)
 			var light := smoothstep(0.0, 0.35, x) * exp(-x * 0.42) * (1.0 - smoothstep(whole * 0.45, whole * 0.96, x))
+			lights[-1].append(soft * light)
 			tool.set_color(Color.WHITE * soft * light)
 			tool.set_normal(normal)
 			tool.add_vertex(_to_godot(a.lerp(b, v) + way * x))
 	for j in across.size() - 1:
 		for i in along.size() - 1:
 			var first: int = count[0] + j * along.size() + i
+			# The faintest parts would not change any pixel, but cost as much as the others.
+			if maxf(maxf(lights[j][i], lights[j][i + 1]), maxf(lights[j + 1][i], lights[j + 1][i + 1])) < 0.17:
+				continue
 			for corner: int in [0, 1, along.size() + 1, 0, along.size() + 1, along.size()]:
 				tool.add_index(first + corner)
 	count[0] += along.size() * across.size()

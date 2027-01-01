@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://hotel/model/hotel.scn" id="2_model"]
 [ext_resource type="Script" path="res://hotel/outside/outside.gd" id="3_outside"]
 [ext_resource type="PackedScene" path="res://hotel/model/outside.scn" id="4_garden"]
-[ext_resource type="Shader" path="res://sky/night_sky.gdshader" id="5_sky"]
+[ext_resource type="Shader" path="res://hotel/outside/glass.gdshader" id="5_sky"]
 [ext_resource type="Texture2D" path="res://sky/night_photo.png" id="6_photo"]
 [ext_resource type="Script" path="res://hotel/night_lights.gd" id="7_lights"]
 [ext_resource type="Script" path="res://hotel/doors.gd" id="8_doors"]
@@ -22,6 +22,7 @@
 [sub_resource type="ShaderMaterial" id="SkyMaterial"]
 shader = ExtResource("5_sky")
 shader_parameter/photo = ExtResource("6_photo")
+shader_parameter/kind = 2
 
 [sub_resource type="Environment" id="Night"]
 background_mode = 1

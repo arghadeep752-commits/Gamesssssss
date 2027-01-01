@@ -79,7 +79,7 @@ func lie_down(player: CharacterBody3D, bed: Node3D) -> void:
 ## Returns when he stands beside the bed. rooms: the model with all the beds.
 func play(rooms: Node) -> void:
 	if _cover == null:
-		_make_cover(rooms)
+		make_cover(rooms)
 	_player.global_position.y = _ground(_player.global_position)
 	var time := 0.0
 	var steps := STEPS.duplicate()
@@ -169,7 +169,7 @@ func _ground(at: Vector3) -> float:
 
 ## Lays a piece of the same blanket over his legs. It is only there until he has
 ## swung them out, afterwards the bed looks as always.
-func _make_cover(rooms: Node) -> void:
+func make_cover(rooms: Node) -> void:
 	var ahead := -_bed.basis.z
 	var hips := _bed.origin + ahead * TORSO * 0.88
 	var node: MeshInstance3D = rooms.get_node_or_null("Blanket")
