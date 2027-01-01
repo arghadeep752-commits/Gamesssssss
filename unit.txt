@@ -1,0 +1,59 @@
+Welcome to Gradle 8.14.3!
+Here are the highlights of this release:
+ - Java 24 support
+ - GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+ - Build Authoring improvements
+For more details see https://docs.gradle.org/8.14.3/release-notes.html
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Configure project :app
+w: file:///home/runner/work/Gamesssssss/Gamesssssss/android/app/build.gradle.kts:54:21: 'jvmTarget: String' is deprecated. Please migrate to the compilerOptions DSL. More details are here: https://kotl.in/u1r8ln
+WARNING: BuildType 'debug' is both debuggable and has 'isMinifyEnabled' set to true.
+All code optimizations and obfuscation are disabled for debuggable builds.
+> Configure project :standin
+w: file:///home/runner/work/Gamesssssss/Gamesssssss/android/standin/build.gradle.kts:21:21: 'jvmTarget: String' is deprecated. Please migrate to the compilerOptions DSL. More details are here: https://kotl.in/u1r8ln
+w: file:///home/runner/work/Gamesssssss/Gamesssssss/android/app/src/main/java/com/arghadeep/autopalax/MainActivity.kt:32:27 The corresponding parameter in the supertype 'ComponentActivity' is named 'savedInstanceState'. This may cause problems when calling this function with named arguments.
+w: file:///home/runner/work/Gamesssssss/Gamesssssss/android/app/src/main/java/com/arghadeep/autopalax/server/Main.kt:30:16 'static fun prepareMainLooper(): Unit' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/Gamesssssss/Gamesssssss/android/app/src/main/java/com/arghadeep/autopalax/server/Reading.kt:44:53 'var isChecked: Boolean' is deprecated. Deprecated in Java.
+PairingTest > otherCodeGivesOtherKey PASSED
+PairingTest > sameCodeGivesSameKey PASSED
+PairingTest > pairsWithItself PASSED
+PairingTest > saysWhenTheCodeIsWrong PASSED
+PairingTest > certificateIsValid PASSED
+PairingTest > pairsWithGooglesAdb STANDARD_OUT
+    adb says: * daemon not running; starting now at tcp:5037
+    * daemon started successfully
+    error: protocol fault (couldn't read status message): Success
+PairingTest > pairsWithGooglesAdb FAILED
+    java.lang.AssertionError: * daemon not running; starting now at tcp:5037
+    * daemon started successfully
+    error: protocol fault (couldn't read status message): Success
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at com.arghadeep.autopalax.PairingTest.pairsWithGooglesAdb(PairingTest.kt:75)
+SoundAndProjectTest > findsTempoAndBeats STANDARD_OUT
+    84.0: found 83.8, first [380, 1090, 1810, 2520], hits [380, 1090, 1810, 2520], loudness [-17.1, -17.3, -18.1]
+SoundAndProjectTest > findsTempoAndBeats FAILED
+    java.lang.AssertionError: 84.0: beats are off by 47.14285714285597 ms
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at com.arghadeep.autopalax.SoundAndProjectTest.findsTempoAndBeats(SoundAndProjectTest.kt:39)
+SoundAndProjectTest > findsMistakes FAILED
+    java.lang.AssertionError: []
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at com.arghadeep.autopalax.SoundAndProjectTest.findsMistakes$has(SoundAndProjectTest.kt:65)
+        at com.arghadeep.autopalax.SoundAndProjectTest.findsMistakes$has$default(SoundAndProjectTest.kt:65)
+        at com.arghadeep.autopalax.SoundAndProjectTest.findsMistakes(SoundAndProjectTest.kt:68)
+SoundAndProjectTest > silenceHasNoBeat PASSED
+SoundAndProjectTest > acceptsGoodProjects PASSED
+10 tests completed, 3 failed
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798826138449.json
+FAILURE: Build failed with an exception.
+* What went wrong:
+Execution failed for task ':app:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/Gamesssssss/Gamesssssss/android/app/build/reports/tests/testDebugUnitTest/index.html
+* Try:
+> Run with --scan to get full insights.
+BUILD FAILED in 1m 30s
+27 actionable tasks: 26 executed, 1 from cache

@@ -1,0 +1,7 @@
+total 44304
+drwxr-xr-x  2 runner runner     4096 Jan  1 17:58 .
+drwxr-xr-x 10 runner runner     4096 Jan  1 17:57 ..
+-rw-r--r--  1 runner runner 10864970 Jan  1 17:58 AutoPalax.apk
+-rw-r--r--  1 runner runner  2477928 Jan  1 17:57 standin.apk
+-rw-r--r--  1 runner runner 16005229 Jan  1 17:58 test-newer.apk
+-rw-r--r--  1 runner runner 16005233 Jan  1 17:57 test.apk
