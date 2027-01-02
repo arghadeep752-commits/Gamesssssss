@@ -77,7 +77,7 @@ function picture(name, r) {
 
 async function main() {
   adb('wait-for-device'); adb('root'); await sleep(4); adb('wait-for-device');
-  sh('wm size 720x1612; wm density 320; pkill -f com.android.systemui; true'); await sleep(12);
+  sh('wm size 720x1612; wm density 320; kill $(pidof com.android.systemui); true'); await sleep(12);
   sh('settings put system accelerometer_rotation 0; settings put system user_rotation 0; settings put global hide_error_dialogs 1; logcat -c');
   log(adb('install', '-r', testApk).toString().trim());
   sh(`am start -W -n ${APP}/.MainActivity`); await sleep(6); screen('first-start');
