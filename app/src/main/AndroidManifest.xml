@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<uses-permission android:name="android.permission.INTERNET" />
+	<queries>
+		<package android:name="com.openai.chatgpt" />
+		<package android:name="com.google.android.gm" />
+	</queries>
+	<application
+		android:name="android.app.Application"
+		android:allowBackup="false"
+		android:icon="@mipmap/icon"
+		android:label="Jodi"
+		android:supportsRtl="true"
+		android:theme="@style/Jodi">
+		<activity
+			android:name=".MainActivity"
+			android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
+			android:exported="true"
+			android:launchMode="singleTask"
+			android:resizeableActivity="true"
+			android:windowSoftInputMode="adjustResize">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+			<intent-filter android:label="Give to Claude (Jodi)">
+				<action android:name="android.intent.action.SEND" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="image/*" />
+			</intent-filter>
+		</activity>
+	</application>
+</manifest>
