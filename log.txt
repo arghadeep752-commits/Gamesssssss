@@ -1,0 +1,140 @@
+Performing Streamed Install
+Success
+PASS the phone made a secret
+PASS get_status before setup
+    Jodi is open on the phone. ChatGPT does not seem to be signed in yet. No picture is being made.
+PASS asks to finish the setup first
+    Jodi is not set up yet. Ask the user to open Jodi and tap Start.
+PASS initialize
+PASS the tools are there
+    4
+PASS the viewer is there
+PASS the status bar covers nothing
+    density 320, title at 59
+PASS 0: asks for the login first
+    The user is not signed in to ChatGPT in Jodi yet. They have to sign in there with their email address. A free account is enough. The prompt then appears by itself. The user has to tap Send in ChatGPT. When the picture is ready, they press and hold it and choose "Give to Claude", or tap ChatGPT's own Download button. Tell the user this in one short sentence, in their language, then call get_image_from_chatgpt at once. It waits for the picture.
+PASS 0: still waits for the login
+    The user has not signed in to ChatGPT yet. Call this tool again to go on waiting, at most three times in a row. After that, ask the user to say when it is done.
+PASS 0: the prompt appears after the login
+    Create an image: waits for the login
+PASS 1: the prompt goes into the box
+    The prompt is in ChatGPT's message box. The user has to tap Send in ChatGPT. When the picture is ready, they press and hold it and choose "Give to Claude", or tap ChatGPT's own Download button. Tell the user this in one short sentence, in their language, then call get_image_from_chatgpt at once. It waits for the picture.
+PASS 1: ChatGPT got the exact words
+    Create an image: একটা লাল নৌকা, a red boat & "JODI"
+    Vertical, 9:16.
+PASS 1: nothing is sent without the user
+PASS 1: says that Send is missing
+    The user has not tapped Send in ChatGPT yet. Call this tool again to go on waiting, at most three times in a row. After that, ask the user to say when it is done.
+PASS 1: the user sent it
+PASS 1-held: Claude gets the picture (14.1 s, 15789 characters)
+    The picture from ChatGPT, 1024 x 1536. What you see here is a smaller copy. Full file: https://sfiwtrkmyzewdthdztbv.supabase.co/storage/v1/object/public/jodi/a00448c55a3ef006ff3f/8d4904c330825af09b824f77e86feee9.png
+    Use this link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.
+    The user also has it in the phone's gallery: Pictures/Jodi/chatgpt-20270102-080323-188.png
+PASS 1: the link gives the full picture, byte for byte
+    https://sfiwtrkmyzewdthdztbv.supabase.co/storage/v1/object/public/jodi/a00448c55a3ef006ff3f/8d4904c330825af09b824f77e86feee9.png
+PASS 1: the list has the picture and its prompt
+    1. https://sfiwtrkmyzewdthdztbv.supabase.co/storage/v1/object/public/jodi/a00448c55a3ef006ff3f/8d4904c330825af09b824f77e86feee9.png
+       1024 x 1536, image/png, 46 KB, 2027-01-02 08:03 UTC
+       Prompt: Create an image: একটা লাল নৌকা, a red boat & "JODI"
+    Vertical, 9:16.
+    
+    Use the link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.
+PASS 1: the full picture is in the gallery
+    chatgpt-20270102-080323-188.png
+PASS 1: in full quality
+PASS 2-DownloadBlob: Claude gets the picture (7.3 s, 15789 characters)
+    The picture from ChatGPT, 1024 x 1536. What you see here is a smaller copy. Full file: https://sfiwtrkmyzewdthdztbv.supabase.co/storage/v1/object/public/jodi/a00448c55a3ef006ff3f/eb4b90736a0053d871e3cefc9fbe66b4.png
+    Use this link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.
+    The user also has it in the phone's gallery: Pictures/Jodi/chatgpt-20270102-080338-014.png
+PASS 2-DownloadLink: Claude gets the picture (6.9 s, 15789 characters)
+    The picture from ChatGPT, 1024 x 1536. What you see here is a smaller copy. Full file: https://sfiwtrkmyzewdthdztbv.supabase.co/storage/v1/object/public/jodi/a00448c55a3ef006ff3f/aa7f5e54abedd59d3e51459fe54f7e27.png
+    Use this link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.
+    The user also has it in the phone's gallery: Pictures/Jodi/chatgpt-20270102-080350-629.png
+PASS 3: a download that Claude did not ask for is only saved
+PASS 4: writes into the open chat
+    The prompt is in ChatGPT's message box. The user has to tap Send in ChatGPT. When the picture is ready, they press and hold it and choose "Give to Claude", or tap ChatGPT's own Download button. Tell the user this in one short sentence, in their language, then call get_image_from_chatgpt at once. It waits for the picture. | box: Make the boat blue
+PASS 4: and does not send it
+PASS 5: a prompt too long for an address
+    The prompt is in ChatGPT's message box. The user has to tap Send in ChatGPT. When the picture is ready, they press and hold it and choose "Give to Claude", or tap ChatGPT's own Download button. Tell the user this in one short sentence, in their language, then call get_image_from_chatgpt at once. It waits for the picture. | 2516
+PASS 6-shared-from-an-app: Claude gets the picture (1.0 s, 15789 characters)
+    The picture from ChatGPT, 1024 x 1536. What you see here is a smaller copy. Full file: https://sfiwtrkmyzewdthdztbv.supabase.co/storage/v1/object/public/jodi/a00448c55a3ef006ff3f/b3cd49f83ca51c29ed9913ab55aa3ab4.png
+    Use this link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.
+    The user also has it in the phone's gallery: Pictures/Jodi/chatgpt-20270102-080412-501.png
+PASS 7: knows that it is not on the screen
+    Jodi works in the background, but ChatGPT's own page needs the user. They have to open Jodi to go on. ChatGPT seems to be signed in. A picture is ready. Call get_image_from_chatgpt.
+PASS no keyboard is left open
+PASS the key is hidden while typing
+PASS 8: a wrong key is not taken
+PASS the key is hidden while typing
+PASS 8: says that nobody has to tap
+    Automatic mode is on, and OpenAI is making the picture right now. The user does not have to do anything, so do not ask them to tap Send or anything else. Call get_image_from_chatgpt now. It waits for the picture.
+PASS 8-automatic: Claude gets the picture (4.6 s, 15789 characters)
+    The picture from ChatGPT, 1024 x 1536. What you see here is a smaller copy. Full file: https://sfiwtrkmyzewdthdztbv.supabase.co/storage/v1/object/public/jodi/a00448c55a3ef006ff3f/4a5153dcc3b82016184bb6520ebcc5a0.png
+    Use this link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.
+    The user also has it in the phone's gallery: Pictures/Jodi/chatgpt-20270102-080544-883.png
+PASS 8: without a single tap
+    {"path":"/v1/images/generations","prompt":"a blue boat","quality":"medium","output_format":"png","n":1,"size":"1536x864","model":"gpt-image-2.5-flare"}
+PASS 8: with a link to the full picture
+PASS 8-changed: Claude gets the picture (4.3 s, 15789 characters)
+    The picture from ChatGPT, 1024 x 1536. What you see here is a smaller copy. Full file: https://sfiwtrkmyzewdthdztbv.supabase.co/storage/v1/object/public/jodi/a00448c55a3ef006ff3f/6558ddbfc03a6fec15b774c0138fe67a.png
+    Use this link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.
+    The user also has it in the phone's gallery: Pictures/Jodi/chatgpt-20270102-080549-964.png
+PASS 8: changes the last picture
+    {"path":"/v1/images/edits","prompt":"make it green","quality":"medium","output_format":"png","n":1,"images":[63118],"model":"gpt-image-2.5-sunburst"}
+PASS 8: the key is locked
+PASS 8-while-the-app-is-away: Claude gets the picture (3.5 s, 15789 characters)
+    The picture from ChatGPT, 1024 x 1536. What you see here is a smaller copy. Full file: https://sfiwtrkmyzewdthdztbv.supabase.co/storage/v1/object/public/jodi/a00448c55a3ef006ff3f/eb87605922277582c4f6ab754e9ac843.png
+    Use this link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.
+    The user also has it in the phone's gallery: Pictures/Jodi/chatgpt-20270102-080556-090.png
+PASS 9: after a full stop the last picture is still there: Claude gets the picture (0.9 s, 15789 characters)
+    The picture from ChatGPT, 1024 x 1536. What you see here is a smaller copy. Full file: https://sfiwtrkmyzewdthdztbv.supabase.co/storage/v1/object/public/jodi/a00448c55a3ef006ff3f/eb87605922277582c4f6ab754e9ac843.png
+    Use this link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.
+    The user also has it in the phone's gallery: Pictures/Jodi/chatgpt-20270102-080556-090.png
+PASS 9: automatic mode is still on
+    Jodi is open on the phone. Automatic mode is on: OpenAI makes the pictures and the user does not have to do anything. A picture is ready. Call get_image_from_chatgpt.
+PASS 11: the app is closed, the service goes on
+    window false service true
+PASS 11: the phone is locked and asleep
+PASS 11: takes the command
+    Automatic mode is on, and OpenAI is making the picture right now. The user does not have to do anything, so do not ask them to tap Send or anything else. Call get_image_from_chatgpt now. It waits for the picture.
+PASS 11-app-closed-and-phone-asleep: Claude gets the picture (4.1 s, 15789 characters)
+    The picture from ChatGPT, 1024 x 1536. What you see here is a smaller copy. Full file: https://sfiwtrkmyzewdthdztbv.supabase.co/storage/v1/object/public/jodi/a00448c55a3ef006ff3f/3d8845daca5f976e7fe5718db5b73769.png
+    Use this link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.
+    The user also has it in the phone's gallery: Pictures/Jodi/chatgpt-20270102-080631-968.png
+PASS 11: it was made then
+PASS 11: Android ended it, and it comes back by itself
+    Jodi works in the background. It does not have to be opened. Automatic mode is on: OpenAI makes the pictures and the user does not have to do anything. A picture is ready. Call get_image_from_chatgpt.
+PASS 11-the-last-picture-survived: Claude gets the picture (0.6 s, 15789 characters)
+    The picture from ChatGPT, 1024 x 1536. What you see here is a smaller copy. Full file: https://sfiwtrkmyzewdthdztbv.supabase.co/storage/v1/object/public/jodi/a00448c55a3ef006ff3f/3d8845daca5f976e7fe5718db5b73769.png
+    Use this link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.
+    The user also has it in the phone's gallery: Pictures/Jodi/chatgpt-20270102-080631-968.png
+FAIL <<<< 8: says when the credit is gone
+    The picture from ChatGPT, 1024 x 1536. What you see here is a smaller copy. Full file: https://sfiwtrkmyzewdthdztbv.supabase.co/storage/v1/object/public/jodi/a00448c55a3ef006ff3f/3d8845daca5f976e7fe5718db5b73769.png
+    Use this link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.
+    The user also has it in the phone's gallery: Pictures/Jodi/chatgpt-20270102-080631-968.png
+PASS 12: without automatic mode the prompt waits
+    The prompt is waiting in Jodi. When the user opens Jodi, it appears in ChatGPT's message box. They tap Send, and hand over the finished picture with press and hold, "Give to Claude". Tell the user this in one short sentence, in their language, then call get_image_from_chatgpt at once. It waits for the picture. Jodi is not on the screen right now, so first ask the user to open it.
+PASS 12: and a notification asks for the user
+PASS 12: it appears when Jodi is opened
+    Create an image: asked while closed
+PASS the app never crashed
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+PASS 10: after the update it goes on without being opened
+    service true
+PASS 10: the update keeps the login, the connector and the settings
+    versionName=1.0.0 -> versionName=1.1.0
+    name="secret">(hidden)
+    name="intro_done" value="true"
+    my-login
+    /data/data/com.arghadeep.jodi/app_webview/Default/Cookies
+Performing Streamed Install
+Success
+PASS the release runs
+PASS the release takes a command
+    The user is not signed in to ChatGPT in Jodi yet. They have to sign in there with their email address. A free account is enough. The prompt then appears by itself. The user has to tap Send in ChatGPT. When the picture is ready, they press and hold it and choose "Give to Claude", or tap ChatGPT's own Download button. Tell the user this in one short sentence, in their language, then call get_image_from_chatgpt at once. It waits for the picture.
+PASS the release asks for the login first
+    The user is not signed in to ChatGPT in Jodi yet. They have to sign in there with their email address. A free account is enough. The prompt then appears by itself. The user has to tap Send in ChatGPT. When the picture is ready, they press and hold it and choose "Give to Claude", or tap ChatGPT's own Download button. Tell the user this in one short sentence, in their language, then call get_image_from_chatgpt at once. It waits for the picture.
+1 failed
