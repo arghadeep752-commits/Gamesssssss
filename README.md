@@ -25,6 +25,13 @@ official API with your own OpenAI key. That costs about 1 to 5 US cents for a pi
 does not include it. The key is encrypted on the phone and goes only to OpenAI. Jodi makes at most 30
 pictures a day this way.
 
+## In the background
+
+Jodi goes on while it is closed or the phone is locked. A notification shows that it is running and has
+a Stop button. With automatic mode nothing has to be opened. Without it, a notification says that a
+prompt is waiting. After a restart of the phone or an update Jodi starts again by itself. Allow "without
+limits" when Android asks, or it may end the connection after a while. The switch is in the Claude menu.
+
 ## Why the ChatGPT page needs two taps
 
 OpenAI's terms of use do not allow taking output out of ChatGPT automatically. On the ChatGPT page Jodi

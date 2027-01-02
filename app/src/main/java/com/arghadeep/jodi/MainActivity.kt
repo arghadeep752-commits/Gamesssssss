@@ -24,24 +24,13 @@ import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import org.json.JSONArray
-import org.json.JSONObject
 import kotlin.concurrent.thread
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Claude on one side, ChatGPT on the other. Claude's commands come in through [Relay]. */
+/** Claude on one side, ChatGPT on the other. Claude's commands come in through [Hub]. */
 class MainActivity : Activity() {
 	private enum class Size { BOTH, CLAUDE, CHATGPT }
-
-	/** A picture that Claude asked for. */
-	private class Job(val prompt: String, val newChat: Boolean, val since: Long = System.currentTimeMillis()) {
-		var placed = false
-		var sent = false
-		/** Made by OpenAI's API, without the user. */
-		var auto = false
-		val fresh get() = System.currentTimeMillis() - since < 30 * 60_000L
-	}
 
 	companion object {
 		private const val TAG = "Jodi"
@@ -50,9 +39,10 @@ class MainActivity : Activity() {
 	}
 
 	private val main = Handler(Looper.getMainLooper())
+	private val store get() = Hub.store
+	private val auto get() = Hub.auto
+	private val job get() = Hub.job
 	private lateinit var kit: Kit
-	private lateinit var store: Store
-	private lateinit var relay: Relay
 	private lateinit var root: FrameLayout
 	private lateinit var sides: LinearLayout
 	private lateinit var divider: FrameLayout
@@ -62,7 +52,6 @@ class MainActivity : Activity() {
 	private lateinit var gpt: Pane
 	private lateinit var chat: Chat
 	private lateinit var signIn: SignIn
-	private lateinit var auto: Auto
 
 	private var intro: View? = null
 	private var banner: View? = null
@@ -70,25 +59,14 @@ class MainActivity : Activity() {
 	private var size = Size.BOTH
 	private var typing: Pane? = null
 	private var touched: Pane? = null
-	private var online = false
 	private var visible = false
 	private var files: ValueCallback<Array<Uri>>? = null
-
-	private var job: Job? = null
-	private var latest: Picture? = null
-	private val waiting = LinkedHashMap<String, Runnable>()
-	private var handing = false
-	private var problem: String? = null
-	private val lastFile by lazy { java.io.File(filesDir, "last_picture") }
-	private val smallFile by lazy { java.io.File(filesDir, "last_small") }
 
 	// ------------------------------------------------------------ start
 
 	override fun onCreate(state: Bundle?) {
 		super.onCreate(state)
 		kit = Kit(this)
-		store = Store(this)
-		auto = Auto(this)
 		chat = Chat { gpt.page }
 		signIn = SignIn(this, login)
 		root = FrameLayout(this).apply { setBackgroundColor(Look.NIGHT) }
@@ -112,10 +90,9 @@ class MainActivity : Activity() {
 		sides.orientation = orientationFor(resources.configuration)
 		root.post { applySize() }
 
-		recall()
 		resize(runCatching { Size.valueOf(store.size) }.getOrDefault(Size.BOTH))
-		relay = Relay(store.secret, commands)
-		relay.start()
+		Hub.screen = screen
+		Hub.connect()
 		refresh()
 		if (store.introDone) openPages() else showIntro()
 		takeShared(intent)
@@ -124,33 +101,12 @@ class MainActivity : Activity() {
 	private fun openPages() {
 		if (claude.page == null) claude.open(if (store.claudeSeen) store.claudePage else store.connectPage)
 		if (store.useApp) showAppCard() else if (gpt.page == null) gpt.open(store.gptPage ?: Chat.HOME)
+		if (store.useApp && !auto.on && job?.fresh == true && job?.placed == false) gpt.say("Prompt ready for the ChatGPT app", "Open") { shareToApp() }
 	}
 
-	// ------------------------------------------------------------ nothing gets lost
-
-	private fun remember() {
-		val all = JSONObject()
-		job?.let { all.put("job", JSONObject().put("prompt", it.prompt).put("new_chat", it.newChat).put("since", it.since).put("placed", it.placed).put("sent", it.sent).put("auto", it.auto)) }
-		latest?.let { all.put("latest", JSONObject().put("name", it.name).put("width", it.width).put("height", it.height).put("link", it.link ?: "")) }
-		store.work = all.toString()
-	}
-
-	private fun recall() {
-		val all = runCatching { JSONObject(store.work) }.getOrNull() ?: return
-		all.optJSONObject("job")?.let {
-			if (it.optBoolean("auto")) {
-				problem = "Jodi was closed while the picture was being made. Ask for it again."
-			} else {
-				job = Job(it.getString("prompt"), it.optBoolean("new_chat", true), it.optLong("since")).apply {
-					placed = it.optBoolean("placed")
-					sent = it.optBoolean("sent")
-				}
-			}
-		}
-		all.optJSONObject("latest")?.let {
-			val small = runCatching { smallFile.readText() }.getOrNull() ?: return
-			latest = Picture(it.getString("name"), it.getInt("width"), it.getInt("height"), small, it.optString("link").ifEmpty { null })
-		}
+	override fun onStart() {
+		super.onStart()
+		KeepService.start(this)
 	}
 
 	override fun onNewIntent(intent: Intent) {
@@ -163,7 +119,9 @@ class MainActivity : Activity() {
 		visible = true
 		claude.page?.onResume()
 		gpt.page?.onResume()
-		relay.poke(30_000)
+		KeepService.asked(this)
+		Hub.relay.idle = false
+		Hub.relay.poke(30_000)
 	}
 
 	override fun onPause() {
@@ -178,7 +136,8 @@ class MainActivity : Activity() {
 	}
 
 	override fun onDestroy() {
-		relay.stop()
+		if (Hub.screen === screen) Hub.screen = null
+		Hub.leave()
 		main.removeCallbacksAndMessages(null)
 		files?.onReceiveValue(null)
 		claude.close()
@@ -305,7 +264,7 @@ class MainActivity : Activity() {
 			}
 			if (now != null && now.placed && now.newChat && !now.sent && uri.path.orEmpty().contains("/c/")) {
 				now.sent = true
-				remember()
+				Hub.remember()
 				sayPicture()
 			}
 		}
@@ -395,117 +354,48 @@ class MainActivity : Activity() {
 		files = null
 	}
 
-	// ------------------------------------------------------------ commands from Claude
+	// ------------------------------------------------------------ what the window does for the Hub
 
-	private val commands = object : Relay.Listener {
-		override fun onOnline(online: Boolean) = runOnUiThread {
-			this@MainActivity.online = online
-			refresh()
+	private val screen = object : Screen {
+		override val visible get() = this@MainActivity.visible
+		override fun refresh() = this@MainActivity.refresh()
+		override fun say(text: String) = gpt.say(text)
+		override fun busy(on: Boolean) = gpt.busy(on)
+
+		override fun given() {
+			if (size == Size.CHATGPT) resize(Size.BOTH)
 		}
 
-		override fun onClaudeSeen() = runOnUiThread { claudeIsHere() }
-
-		override fun onCommand(id: String, tool: String, args: JSONObject) = runOnUiThread {
-			claudeIsHere()
-			Log.i(TAG, "command $tool")
-			when (tool) {
-				"create_image_in_chatgpt" -> create(id, args)
-				"get_image_from_chatgpt" -> hand(id, args.optInt("wait_seconds", 90).coerceIn(0, 95))
-				"get_status" -> answer(id, statusText())
-				else -> answer(id, "This version of Jodi does not know $tool. Update the app.", false)
+		override fun claudeArrived() {
+			if (store.introDone && !store.useApp && !auto.on && !Chat.signedIn()) {
+				sheet.ask("Claude is connected", "Now sign in to ChatGPT. Use your email address there.", "Sign in", "Later", R.drawable.ic_check) { resize(Size.BOTH); gpt.open(Chat.HOME) }
 			}
 		}
-	}
 
-	private fun claudeIsHere() {
-		if (store.claudeSeen) return
-		store.claudeSeen = true
-		refresh()
-		if (store.introDone && !store.useApp && !auto.on && !Chat.signedIn()) {
-			sheet.ask("Claude is connected", "Now sign in to ChatGPT. Use your email address there.", "Sign in", "Later", R.drawable.ic_check) { resize(Size.BOTH); gpt.open(Chat.HOME) }
-		}
-	}
-
-	private fun statusText() = listOf(
-		if (visible) "Jodi is open on the phone." else "Jodi is running, but it is not on the screen. The user has to open it to go on.",
-		if (auto.on) "Automatic mode is on: OpenAI makes the pictures and the user does not have to do anything." else if (store.useApp) "Prompts go to the ChatGPT app of the phone." else if (Chat.signedIn()) "ChatGPT seems to be signed in." else "ChatGPT does not seem to be signed in yet.",
-		when {
-			latest != null -> "A picture is ready. Call get_image_from_chatgpt."
-			problem != null -> problem.orEmpty()
-			job?.auto == true -> "OpenAI is making a picture right now."
-			job?.fresh == true -> if (job?.sent == true) "The prompt was sent. Waiting for the user to hand over the picture." else "A prompt is in ChatGPT's message box. Waiting for the user to tap Send."
-			else -> "No picture is being made."
-		},
-	).joinToString(" ")
-
-	private fun create(id: String, args: JSONObject) {
-		val text = promptFor(args)
-		if (text.isBlank()) return answer(id, "prompt is missing.", false)
-		if (!store.introDone) return answer(id, "Jodi is not set up yet. Ask the user to open Jodi and tap Start.", false)
-		if (sheet.open) sheet.close()
-		if (size == Size.CLAUDE) resize(Size.BOTH)
-		val next = Job(text, args.optBoolean("new_chat", true))
-		job = next
-		latest = null
-		problem = null
-		if (auto.on) return makeByItself(id, next, args)
-		remember()
-		val away = if (visible) "" else " Jodi is not on the screen right now, so first ask the user to open it."
-		val then = "Tell the user this in one short sentence, in their language, then call get_image_from_chatgpt at once. It waits for the picture.$away"
-		if (store.useApp) {
-			if (visible) shareToApp()
-			gpt.say("Prompt ready for the ChatGPT app", "Open") { shareToApp() }
-			return answer(id, "The prompt was passed to the ChatGPT app. The user has to tap Send there. When the picture is ready, they tap Share on it and choose Jodi. $then")
-		}
-		val guide = "The user has to tap Send in ChatGPT. When the picture is ready, they press and hold it and choose \"Give to Claude\", or tap ChatGPT's own Download button. $then"
-		if (!Chat.signedIn()) {
-			// Without a login ChatGPT would send the prompt by itself, and it makes no pictures.
-			val here = gpt.page?.url.orEmpty()
-			if (here.isEmpty() || here.startsWith(Chat.HOME)) gpt.open(Chat.HOME)
-			gpt.say("Sign in to ChatGPT first. Then tap Continue.", "Continue") { place(next, false) {} }
-			return answer(id, "The user is not signed in to ChatGPT in Jodi yet. They have to sign in there with their email address. A free account is enough. The prompt then appears by itself. $guide")
-		}
-		place(next, true) { how ->
-			when (how) {
-				Placed.BOX -> answer(id, "The prompt is in ChatGPT's message box. $guide")
-				Placed.CLIPBOARD -> answer(id, "Jodi could not write into the message box, so the prompt is on the clipboard. The user has to paste it into ChatGPT. $guide")
-				Placed.REPLACED -> answer(id, "A newer prompt took its place.", false)
+		override fun prompt(id: String, job: Job, then: String) {
+			if (sheet.open) sheet.close()
+			if (size == Size.CLAUDE) resize(Size.BOTH)
+			if (store.useApp) {
+				if (visible) shareToApp()
+				gpt.say("Prompt ready for the ChatGPT app", "Open") { shareToApp() }
+				return Hub.answer(id, "The prompt was passed to the ChatGPT app. The user has to tap Send there. When the picture is ready, they tap Share on it and choose Jodi. $then")
+			}
+			val guide = "The user has to tap Send in ChatGPT. When the picture is ready, they press and hold it and choose \"Give to Claude\", or tap ChatGPT's own Download button. $then"
+			if (!Chat.signedIn()) {
+				// Without a login ChatGPT would send the prompt by itself, and it makes no pictures.
+				val here = gpt.page?.url.orEmpty()
+				if (here.isEmpty() || here.startsWith(Chat.HOME)) gpt.open(Chat.HOME)
+				gpt.say("Sign in to ChatGPT first. Then tap Continue.", "Continue") { place(job, false) {} }
+				return Hub.answer(id, "The user is not signed in to ChatGPT in Jodi yet. They have to sign in there with their email address. A free account is enough. The prompt then appears by itself. $guide")
+			}
+			place(job, true) { how ->
+				when (how) {
+					Placed.BOX -> Hub.answer(id, "The prompt is in ChatGPT's message box. $guide")
+					Placed.CLIPBOARD -> Hub.answer(id, "Jodi could not write into the message box, so the prompt is on the clipboard. The user has to paste it into ChatGPT. $guide")
+					Placed.REPLACED -> Hub.answer(id, "A newer prompt took its place.", false)
+				}
 			}
 		}
-	}
-
-	/** Automatic mode. The user does nothing. */
-	private fun makeByItself(id: String, now: Job, args: JSONObject) {
-		now.auto = true
-		now.placed = true
-		now.sent = true
-		remember()
-		val change = !now.newChat && lastFile.exists()
-		gpt.say("Making the picture. You do not have to do anything.")
-		gpt.busy(true)
-		answer(id, "Automatic mode is on, and OpenAI is making the picture right now. The user does not have to do anything, so do not ask them to tap Send or anything else. Call get_image_from_chatgpt now. It waits for the picture.")
-		thread {
-			val made = auto.make(args.optString("prompt").trim(), args.optString("shape"), if (change) lastFile else null)
-			runOnUiThread {
-				if (job !== now) return@runOnUiThread
-				if (made.bytes != null) return@runOnUiThread received(made.bytes, true)
-				gpt.busy(false)
-				giveUp(made.problem)
-			}
-		}
-	}
-
-	/** No picture will come: tell the user and Claude why. */
-	private fun giveUp(why: String) {
-		job = null
-		problem = why
-		remember()
-		gpt.say(why)
-		for ((waiter, late) in waiting) {
-			main.removeCallbacks(late)
-			answer(waiter, why, false)
-		}
-		waiting.clear()
 	}
 
 	private enum class Placed { BOX, CLIPBOARD, REPLACED }
@@ -514,7 +404,7 @@ class MainActivity : Activity() {
 	private fun place(now: Job, byAddress: Boolean, done: (Placed) -> Unit) {
 		if (job !== now) return done(Placed.REPLACED)
 		now.placed = true
-		remember()
+		Hub.remember()
 		val url = if (now.newChat && byAddress) Chat.promptPage(now.prompt) else null
 		if (url != null) {
 			gpt.open(url)
@@ -543,56 +433,9 @@ class MainActivity : Activity() {
 		main.postDelayed({ tryWrite(15) }, if (now.newChat) 2500 else 0)
 	}
 
-	private fun promptFor(args: JSONObject): String {
-		val prompt = args.optString("prompt").trim()
-		if (prompt.isEmpty()) return ""
-		val shape = when (args.optString("shape")) {
-			"square" -> "Square, 1:1."
-			"vertical" -> "Vertical, 9:16."
-			"wide" -> "Wide, 16:9."
-			"portrait" -> "Portrait, 2:3."
-			"landscape" -> "Landscape, 3:2."
-			else -> ""
-		}
-		return (if (args.optBoolean("new_chat", true)) "Create an image: $prompt" else prompt) + if (shape.isEmpty()) "" else "\n$shape"
-	}
-
 	private fun saySend() = gpt.say("Claude wrote the prompt. Tap Send in ChatGPT.")
 
 	private fun sayPicture() = gpt.say("When the picture is ready, press and hold it, or tap Download.")
-
-	private fun answer(id: String, text: String, ok: Boolean = true, picture: Picture? = null) {
-		val content = JSONArray().put(JSONObject().put("type", "text").put("text", text))
-		if (picture != null) content.put(JSONObject().put("type", "image").put("data", picture.small).put("mimeType", "image/jpeg"))
-		relay.sendResult(id, JSONObject().put("ok", ok).put("content", content).toString())
-	}
-
-	/** Gives the picture to Claude, or waits for it. */
-	private fun hand(id: String, seconds: Int) {
-		latest?.let { return answer(id, pictureText(it), picture = it) }
-		problem?.let { return answer(id, it, false) }
-		if (job?.fresh != true) return answer(id, "No picture was asked for. Call create_image_in_chatgpt first. Or the user opens a picture in ChatGPT, presses and holds it and chooses \"Give to Claude\".", false)
-		val late = Runnable {
-			waiting.remove(id)
-			val now = job
-			val step = when {
-				handing -> "The picture is on its way."
-				now?.auto == true -> "OpenAI is still making the picture. The user does not have to do anything."
-				now != null && !now.placed && !store.useApp -> "The user has not signed in to ChatGPT yet."
-				now != null && now.newChat && !now.sent && !store.useApp -> "The user has not tapped Send in ChatGPT yet."
-				else -> "The user has not handed over the picture yet."
-			}
-			answer(id, "$step Call this tool again to go on waiting, at most three times in a row. After that, ask the user to say when it is done.")
-		}
-		waiting[id] = late
-		main.postDelayed(late, seconds * 1000L)
-	}
-
-	private fun pictureText(p: Picture) =
-		"The picture from ChatGPT, ${p.width} x ${p.height}. What you see here is a smaller copy. " +
-			(if (p.link != null) "Full file: ${p.link}\nUse this link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.\n"
-			else "There is no link to the full file this time, because the upload did not work. The user can press and hold the picture again to retry.\n") +
-			"The user also has it in the phone's gallery: Pictures/Jodi/${p.name}"
 
 	/** Loads a picture the user tapped or held, saves it, and gives it to Claude when [give] is set. */
 	private fun take(url: String, give: Boolean) {
@@ -600,58 +443,8 @@ class MainActivity : Activity() {
 		gpt.busy(true)
 		chat.load(url) { bytes ->
 			gpt.busy(false)
-			if (bytes == null) gpt.say("The picture could not be loaded. Try the other way: press and hold it, or tap Download.") else received(bytes, give)
+			if (bytes == null) gpt.say("The picture could not be loaded. Try the other way: press and hold it, or tap Download.") else Hub.received(bytes, give)
 		}
-	}
-
-	private fun received(bytes: ByteArray, give: Boolean) {
-		val prompt = job?.takeIf { it.fresh }?.prompt.orEmpty()
-		handing = give
-		if (give) gpt.say("Giving the picture to Claude")
-		gpt.busy(give)
-		thread {
-			try {
-				val shape = Images.shape(bytes)
-				if (shape == null) {
-					runOnUiThread { gpt.say("That was not a picture, so Jodi did not save it.") }
-					return@thread
-				}
-				val name = Images.save(this, bytes, shape.mime)
-				if (give) lastFile.writeBytes(bytes)
-				val picture = if (give) Picture(name, shape.width, shape.height, Images.small(bytes, shape), relay.sendPicture(bytes, shape.mime, shape.width, shape.height, prompt)) else null
-				if (picture != null) smallFile.writeText(picture.small)
-				runOnUiThread { if (picture != null) deliver(picture) else gpt.say("Saved in your gallery, in the folder Jodi.") }
-			} catch (e: Exception) {
-				Log.w(TAG, "picture: $e")
-				runOnUiThread {
-					val why = "The picture could not be saved. Is the phone's storage full?"
-					if (give) giveUp(why) else gpt.say(why)
-				}
-			} finally {
-				runOnUiThread {
-					handing = false
-					gpt.busy(false)
-				}
-			}
-		}
-	}
-
-	private fun deliver(picture: Picture) {
-		latest = picture
-		job = null
-		problem = null
-		remember()
-		if (size == Size.CHATGPT) resize(Size.BOTH)
-		if (waiting.isEmpty()) {
-			gpt.say("Saved in your gallery. If Claude has stopped waiting, write \"done\" to it.")
-			return
-		}
-		for ((id, late) in waiting) {
-			main.removeCallbacks(late)
-			answer(id, pictureText(picture), picture = picture)
-		}
-		waiting.clear()
-		gpt.say("Saved in your gallery and given to Claude.")
 	}
 
 	// ------------------------------------------------------------ the ChatGPT app of the phone
@@ -715,7 +508,7 @@ class MainActivity : Activity() {
 		if (uri?.scheme != "content") return
 		thread {
 			val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
-			runOnUiThread { if (bytes == null) gpt.say("The shared picture could not be read.") else received(bytes, true) }
+			runOnUiThread { if (bytes == null) gpt.say("The shared picture could not be read.") else Hub.received(bytes, true) }
 		}
 	}
 
@@ -800,6 +593,7 @@ class MainActivity : Activity() {
 		intro = null
 		if (first && !store.claudeSeen) resize(Size.CLAUDE)
 		openPages()
+		KeepService.start(this)
 	}
 
 	// ------------------------------------------------------------ menus
@@ -807,10 +601,10 @@ class MainActivity : Activity() {
 	private fun refresh() {
 		claude.status(
 			when {
-				!online -> "Connecting"
+				!Hub.online -> "Connecting"
 				store.claudeSeen -> "Connected"
 				else -> "Add the connector to begin"
-			}, if (!online) Look.BAD else if (store.claudeSeen) Look.GOOD else Look.SAND
+			}, if (!Hub.online) Look.BAD else if (store.claudeSeen) Look.GOOD else Look.SAND
 		)
 		gpt.status(if (auto.on) "Automatic" else if (store.useApp) "In its own app" else "")
 	}
@@ -823,6 +617,7 @@ class MainActivity : Activity() {
 		add(kit.button("Copy the connector link") { copyLink() }, 8)
 		add(kit.button("Paste login link") { sheet.close(); useCopiedLink(true) }, 8)
 		add(kit.button("Make a new connector link") { askNewLink() }, 8)
+		add(kit.button(if (store.background) "Background: on" else "Background: off") { sheet.close(); switchBackground(!store.background) }, 8)
 		add(kit.button("How it works", Kit.Kind.QUIET) { sheet.close(); showIntro() }, 4)
 	}
 
@@ -888,7 +683,8 @@ class MainActivity : Activity() {
 									} else {
 										auto.save(key)
 										refresh()
-										sheet.tell("Automatic mode is on", "Ask Claude for a picture. You do not have to tap anything.", R.drawable.ic_check)
+										gpt.say("Automatic mode is on. Ask Claude for a picture. You do not have to tap anything.")
+										if (store.background) askWithoutLimits() else sheet.close()
 									}
 								}
 							}
@@ -907,6 +703,34 @@ class MainActivity : Activity() {
 		actions(kit.button("Close", Kit.Kind.MAIN) { sheet.close() })
 	}
 
+	/** The connection stays while Jodi is closed or the phone is locked. */
+	private fun switchBackground(on: Boolean) {
+		store.background = on
+		if (!on) {
+			KeepService.stop(this)
+			sheet.tell("Background is off", "Claude can only use Jodi while it is open.", R.drawable.ic_info)
+			return
+		}
+		KeepService.start(this)
+		askWithoutLimits()
+	}
+
+	private val withoutLimits get() = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(packageName)
+
+	/** Android asks once. Without it Android may end the connection after a while. */
+	@SuppressLint("BatteryLife")
+	private fun askWithoutLimits() {
+		if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), FILES_REQUEST + 1)
+		if (withoutLimits) return sheet.tell("Jodi works in the background", "You can close Jodi or lock the phone. A notification shows that it is running.", R.drawable.ic_check)
+		sheet.ask("Keep working when Jodi is closed?", "Android asks once whether Jodi may run in the background without limits. Choose Allow.", "Next", "Later", R.drawable.ic_check) {
+			try {
+				startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+			} catch (_: ActivityNotFoundException) {
+				// This phone has no such question.
+			}
+		}
+	}
+
 	private fun copy(label: String, text: String) =
 		(getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(label, text))
 
@@ -916,9 +740,7 @@ class MainActivity : Activity() {
 	}
 
 	private fun askNewLink() = sheet.ask("Make a new link?", "The old link stops working at once. Remove the old Jodi connector in Claude and connect again.", "Make new link", icon = R.drawable.ic_link) {
-		relay.stop()
-		relay = Relay(store.newSecret(), commands)
-		relay.start()
+		Hub.newLink()
 		refresh()
 	}
 }

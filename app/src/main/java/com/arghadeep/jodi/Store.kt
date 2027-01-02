@@ -63,6 +63,11 @@ internal class Store(context: Context) {
 		get() = prefs.getString("gpt_page", null)
 		set(value) = prefs.edit().putString("gpt_page", value).apply()
 
+	/** Go on while the app is closed or the phone is locked. */
+	var background: Boolean
+		get() = prefs.getBoolean("background", true)
+		set(value) = prefs.edit().putBoolean("background", value).apply()
+
 	/** Which side was big. */
 	var size: String
 		get() = prefs.getString("size", null) ?: "BOTH"

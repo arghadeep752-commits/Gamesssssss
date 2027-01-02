@@ -150,7 +150,7 @@ async function main() {
   sh(`am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/${id} --grant-read-uri-permission -n ${APP}/.MainActivity`);
   picture('6-shared-from-an-app', await want);
 
-  sh('input keyevent KEYCODE_HOME'); await sleep(1); r = await tool('get_status'); check('7: knows that it is not on the screen', r.text.includes('not on the screen'), r.text);
+  sh('input keyevent KEYCODE_HOME'); await sleep(1); r = await tool('get_status'); check('7: knows that it is not on the screen', r.text.includes('have to open Jodi'), r.text);
   sh(`am start -n ${APP}/.MainActivity`); await sleep(2);
   sh('settings put system user_rotation 1'); await sleep(4); screen('landscape');
   sh('settings put system user_rotation 0'); await sleep(3); check('no keyboard is left open', !/mInputShown=true/.test(sh('dumpsys input_method | grep mInputShown')));
@@ -161,7 +161,7 @@ async function main() {
   const typeKey = async (key) => { const m = dump().match(/class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/); if (!m) { check('the key field is there', false); screen('no-field'); return; } const [a, b, c, d] = m.slice(1).map(Number); sh(`input tap ${(a + c) >> 1} ${(b + d) >> 1}`); await sleep(2); sh('input keycombination 113 29 2>/dev/null; input keyevent 67 2>/dev/null; true'); sh(`input text ${key}`); await sleep(1); sh('input keyevent 111'); await sleep(2); };
   await tap('ChatGPT menu'); await tap('Automatic mode'); await sleep(1); screen('auto-off'); await typeKey('sk-wrong'); await tap('Switch on'); await sleep(3); screen('auto-wrong');
   check('8: a wrong key is not taken', (await find('OpenAI does not accept this key.*?', 3)) !== null); sh('input keyevent 4'); await sleep(1); if (await find('Cancel', 2)) await tap('Cancel');
-  await tap('ChatGPT menu'); await tap('Automatic mode'); await sleep(1); await typeKey('sk-test-123'); await tap('Switch on'); await sleep(3); screen('auto-on'); await tap('OK');
+  await tap('ChatGPT menu'); await tap('Automatic mode'); await sleep(1); await typeKey('sk-test-123'); await tap('Switch on'); await sleep(3); screen('auto-on'); await tap('Later');
   const sentBefore = seen.sent.length;
   r = await tool('create_image_in_chatgpt', { prompt: 'a blue boat', shape: 'wide' }); check('8: says that nobody has to tap', r.ok && r.text.includes('does not have to do anything'), r.text);
   r = await tool('get_image_from_chatgpt'); picture('8-automatic', r); screen('auto-done');
@@ -174,7 +174,25 @@ async function main() {
   sh(`am force-stop ${APP}`); await sleep(2); sh(`am start -W -n ${APP}/.MainActivity`); await sleep(8);
   picture('9: after a full stop the last picture is still there', await tool('get_image_from_chatgpt', { wait_seconds: 1 }));
   r = await tool('get_status'); check('9: automatic mode is still on', r.text.includes('Automatic mode is on'), r.text);
+  // ---------------- closed, locked and asleep
+  const service = () => /KeepService/.test(sh(`dumpsys activity services ${APP} | grep ServiceRecord || true`)), windows = () => /MainActivity/.test(sh(`dumpsys activity activities | grep 'Hist.*${APP}' || true`));
+  const close = async () => { sh('input keyevent KEYCODE_HOME'); await sleep(1); sh('input keyevent KEYCODE_APP_SWITCH'); await sleep(3); sh('input swipe 360 800 360 60 180'); await sleep(3); sh('input keyevent KEYCODE_HOME'); await sleep(2); };
+  await close(); check('11: the app is closed, the service goes on', !windows() && service(), `window ${windows()} service ${service()}`);
+  sh(`dumpsys deviceidle whitelist +${APP}; dumpsys battery unplug; input keyevent 223`); await sleep(3); sh('dumpsys deviceidle force-idle'); await sleep(5);
+  check('11: the phone is locked and asleep', /mWakefulness=(Asleep|Dozing)/.test(sh('dumpsys power | grep mWakefulness=')) && /IDLE/.test(sh('dumpsys deviceidle get deep')));
+  const madeBefore = seen.made.length; r = await tool('create_image_in_chatgpt', { prompt: 'while the phone sleeps', shape: 'square' }); check('11: takes the command', r.ok && r.text.includes('does not have to do anything'), r.text);
+  picture('11-app-closed-and-phone-asleep', await tool('get_image_from_chatgpt')); check('11: it was made then', seen.made.length > madeBefore && !windows());
+  sh('dumpsys deviceidle unforce; dumpsys battery reset; input keyevent 224; wm dismiss-keyguard'); await sleep(2);
+  const pid = sh(`pidof ${APP}`); sh(`kill -9 ${pid}`); for (let i = 0; i < 30 && !service(); i++) await sleep(2); await sleep(5);
+  r = await tool('get_status'); check('11: Android ended it, and it comes back by itself', r.ok && sh(`pidof ${APP}`) !== pid && !windows(), r.text);
+  picture('11-the-last-picture-survived', await tool('get_image_from_chatgpt', { wait_seconds: 1 }));
+  sh('cmd statusbar expand-notifications'); await sleep(2); screen('notification'); sh('cmd statusbar collapse'); await sleep(1);
+  sh(`am start -W -n ${APP}/.MainActivity`); await sleep(6);
   await tool('create_image_in_chatgpt', { prompt: 'NOCREDIT' }); r = await tool('get_image_from_chatgpt'); check('8: says when the credit is gone', !r.ok && r.text.includes('no API credit'), r.text);
+  await tap('ChatGPT menu'); await tap('Automatic mode is on'); await sleep(1); screen('auto-settings'); await tap('Switch off'); await sleep(1); await close();
+  r = await tool('create_image_in_chatgpt', { prompt: 'asked while closed' }); check('12: without automatic mode the prompt waits', r.ok && r.text.includes('waiting in Jodi'), r.text);
+  check('12: and a notification asks for the user', /Claude has a prompt for ChatGPT/.test(sh('dumpsys notification --noredact | grep android.title || true')));
+  sh(`am start -W -n ${APP}/.MainActivity`); await sleep(8); screen('prompt-after-opening'); check('12: it appears when Jodi is opened', seen.q.at(-1) === 'Create an image: asked while closed', seen.q.at(-1));
 
   check('the app never crashed', !sh('logcat -d -b crash').includes(APP), sh('logcat -d -b crash | tail -40'));
 
@@ -183,9 +201,10 @@ async function main() {
   // An update must not lose anything: start the version before, use it, then install this one over it.
   log(adb('install', oldApk).toString().trim()); sh(`am start -W -n ${APP}/.MainActivity`); await sleep(5); await tap('Start'); await sleep(12);
   const P = `/data/data/${APP}`, keep = () => sh(`grep -o 'name="secret">[^<]*' ${P}/shared_prefs/jodi.xml; grep -o 'name="intro_done" value="[a-z]*"' ${P}/shared_prefs/jodi.xml; cat ${P}/app_webview/login-test; ls ${P}/app_webview/Default/Cookies`);
-  const owner = sh(`stat -c %u ${P}`); sh(`echo my-login > ${P}/app_webview/login-test && chown ${owner}:${owner} ${P}/app_webview/login-test`); sh(`am force-stop ${APP}`); await sleep(2);
+  const owner = sh(`stat -c %u ${P}`); sh(`echo my-login > ${P}/app_webview/login-test && chown ${owner}:${owner} ${P}/app_webview/login-test`); sh('input keyevent KEYCODE_HOME'); await sleep(3);
   const kept = keep(), v1 = sh(`dumpsys package ${APP} | grep -m1 versionName`);
-  log(adb('install', '-r', releaseApk).toString().trim()); sh(`am start -W -n ${APP}/.MainActivity`); await sleep(8); screen('updated');
+  log(adb('install', '-r', releaseApk).toString().trim()); await sleep(8); check('10: after the update it goes on without being opened', service() && !windows(), `service ${service()}`);
+  sh(`am start -W -n ${APP}/.MainActivity`); await sleep(8); screen('updated');
   check('10: the update keeps the login, the connector and the settings', kept.includes('my-login') && kept.includes('secret') && keep() === kept, `${v1} -> ${sh(`dumpsys package ${APP} | grep -m1 versionName`)}\n${kept.replace(/secret">[^<\n]*/, 'secret">(hidden)')}`);
   sh(`pm uninstall ${APP}`); log(adb('install', '-r', releaseApk).toString().trim());
   sh(`am start -W -n ${APP}/.MainActivity`); await sleep(4); screen('release-start');
