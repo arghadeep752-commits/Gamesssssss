@@ -160,6 +160,7 @@ async function main() {
   // ---------------- automatic mode: nobody taps anything
   const typeKey = async (key) => {
     const field = (dump().match(/<node [^>]*>/g) ?? []).find((x) => x.includes('android.widget.EditText') && x.includes('password="true"'))?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+    check('the key is hidden while typing', !!field);
     if (!field) { check('the key field is there', false); screen('no-field'); return; }
     const [a, b, c, d] = field.slice(1).map(Number); sh(`input tap ${(a + c) >> 1} ${(b + d) >> 1}`); await sleep(3);
     sh(`input text ${key}`); await sleep(2); if (/mInputShown=true/.test(sh('dumpsys input_method | grep mInputShown'))) sh('input keyevent 4'); await sleep(2);

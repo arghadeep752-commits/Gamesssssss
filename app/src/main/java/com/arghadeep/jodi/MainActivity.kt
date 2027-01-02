@@ -650,8 +650,9 @@ class MainActivity : Activity() {
 			setTextColor(Look.INK)
 			setHintTextColor(Look.SOFT)
 			textSize = 15f
-			inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+			// First, because it would show the key again.
 			isSingleLine = true
+			inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
 			minimumHeight = kit.dp(50)
 			setPadding(kit.dp(14), 0, kit.dp(14), 0)
 			background = kit.fill(Look.CARD, 12, Look.FAINT)
