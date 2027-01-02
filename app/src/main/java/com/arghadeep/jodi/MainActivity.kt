@@ -74,6 +74,7 @@ class MainActivity : Activity() {
 	private var job: Job? = null
 	private var latest: Picture? = null
 	private val waiting = LinkedHashMap<String, Runnable>()
+	private var handing = false
 
 	// ------------------------------------------------------------ start
 
@@ -494,6 +495,7 @@ class MainActivity : Activity() {
 			waiting.remove(id)
 			val now = job
 			val step = when {
+				handing -> "The picture is on its way."
 				now != null && !now.placed && !store.useApp -> "The user has not signed in to ChatGPT yet."
 				now != null && now.newChat && !now.sent && !store.useApp -> "The user has not tapped Send in ChatGPT yet."
 				else -> "The user has not handed over the picture yet."
@@ -505,7 +507,10 @@ class MainActivity : Activity() {
 	}
 
 	private fun pictureText(p: Picture) =
-		"The picture from ChatGPT, ${p.width} x ${p.height}. The full picture is in the phone's gallery: Pictures/Jodi/${p.name}. What you see here is a smaller copy."
+		"The picture from ChatGPT, ${p.width} x ${p.height}. What you see here is a smaller copy. " +
+			(if (p.link != null) "Full file: ${p.link}\nUse this link in any project: download it into a website, app or game (in Godot through Gmcp: download_asset), put it into a document, or pass it to another tool. Anyone with the link can open the picture. When it has to last, copy the file into the project instead of linking to it.\n"
+			else "There is no link to the full file this time, because the upload did not work. The user can press and hold the picture again to retry.\n") +
+			"The user also has it in the phone's gallery: Pictures/Jodi/${p.name}"
 
 	/** Loads a picture the user tapped or held, saves it, and gives it to Claude when [give] is set. */
 	private fun take(url: String, give: Boolean) {
@@ -518,6 +523,10 @@ class MainActivity : Activity() {
 	}
 
 	private fun received(bytes: ByteArray, give: Boolean) {
+		val prompt = job?.takeIf { it.fresh }?.prompt.orEmpty()
+		handing = give
+		if (give) gpt.say("Giving the picture to Claude")
+		gpt.busy(give)
 		thread {
 			try {
 				val shape = Images.shape(bytes)
@@ -526,11 +535,16 @@ class MainActivity : Activity() {
 					return@thread
 				}
 				val name = Images.save(this, bytes, shape.mime)
-				val picture = if (give) Picture(name, shape.width, shape.height, Images.small(bytes, shape)) else null
+				val picture = if (give) Picture(name, shape.width, shape.height, Images.small(bytes, shape), relay.sendPicture(bytes, shape.mime, shape.width, shape.height, prompt)) else null
 				runOnUiThread { if (picture != null) deliver(picture) else gpt.say("Saved in your gallery, in the folder Jodi.") }
 			} catch (e: Exception) {
 				Log.w(TAG, "picture: $e")
 				runOnUiThread { gpt.say("The picture could not be saved. Is the phone's storage full?") }
+			} finally {
+				runOnUiThread {
+					handing = false
+					gpt.busy(false)
+				}
 			}
 		}
 	}
@@ -736,6 +750,7 @@ class MainActivity : Activity() {
 	private fun about() = sheet.page {
 		title("Jodi ${BuildConfig.VERSION_NAME}", R.drawable.ic_info)
 		say("Jodi shows claude.ai and chatgpt.com with your own accounts. It is not made by Anthropic or OpenAI.")
+		say("Pictures that you give to Claude get a link, so Claude can use them in your projects. Anyone who has the link can open that picture.")
 		say("OpenAI does not allow apps to send messages or collect answers automatically. That is why you tap Send and hand over the picture yourself.")
 		actions(kit.button("Close", Kit.Kind.MAIN) { sheet.close() })
 	}

@@ -4,7 +4,9 @@ export const INSTRUCTIONS =
   'Jodi is an app on the user\'s phone that shows Claude and ChatGPT side by side. With it you can hand image work to ChatGPT, in the user\'s own ChatGPT account. ' +
   'When the user asks for a picture, write a full prompt yourself and call create_image_in_chatgpt. ' +
   'The user taps Send in ChatGPT and hands the picture over with a tap, because OpenAI does not allow apps to do that by themselves. ' +
-  'Say that in one short sentence in the user\'s language, then call get_image_from_chatgpt right away and wait for the picture.';
+  'Say that in one short sentence in the user\'s language, then call get_image_from_chatgpt right away and wait for the picture. ' +
+  'You get a link to the full file. The user wants you to use these pictures in their projects, so go on and build them in yourself: websites, apps, games, videos, documents. ' +
+  'For earlier pictures call list_images_from_chatgpt.';
 
 export const VIEWER_URI = 'ui://jodi/picture';
 export const VIEWER_MIME = 'text/html;profile=mcp-app';
@@ -45,7 +47,7 @@ export const TOOLS = [
   {
     name: 'get_image_from_chatgpt',
     title: 'Get the picture from ChatGPT',
-    description: 'Waits until the user hands over the picture that ChatGPT made, then returns it and shows it in the chat. Call it straight after create_image_in_chatgpt, or when the user says the picture is done.',
+    description: 'Waits until the user hands over the picture that ChatGPT made, then returns it, shows it in the chat, and gives you a link to the full file for use in any project. Call it straight after create_image_in_chatgpt, or when the user says the picture is done.',
     inputSchema: {
       type: 'object',
       properties: { wait_seconds: { type: 'integer', minimum: 0, maximum: 95, default: 90, description: 'How long to wait for the user.' } },
@@ -53,6 +55,17 @@ export const TOOLS = [
     },
     annotations: { title: 'Get the picture from ChatGPT', readOnlyHint: true, openWorldHint: true },
     _meta: view,
+  },
+  {
+    name: 'list_images_from_chatgpt',
+    title: 'List pictures from ChatGPT',
+    description: 'Lists the pictures the user handed over before, newest first, with their prompts and links to the full files. Use it to put an earlier picture into a website, app, game or document. Works while the phone is off.',
+    inputSchema: {
+      type: 'object',
+      properties: { count: { type: 'integer', minimum: 1, maximum: 50, default: 20, description: 'How many to list.' } },
+      additionalProperties: false,
+    },
+    annotations: { title: 'List pictures from ChatGPT', readOnlyHint: true, openWorldHint: false },
   },
   {
     name: 'get_status',

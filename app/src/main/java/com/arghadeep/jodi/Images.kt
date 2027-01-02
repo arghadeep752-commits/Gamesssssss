@@ -18,7 +18,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** A picture that the user took over from ChatGPT. */
-internal class Picture(val name: String, val width: Int, val height: Int, val small: String)
+internal class Picture(val name: String, val width: Int, val height: Int, val small: String, val link: String?)
 
 internal object Images {
 	/** Claude takes about 150,000 characters per answer, so the copy for Claude stays below that. */

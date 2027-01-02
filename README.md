@@ -11,7 +11,9 @@ ChatGPT through MCP, and gets the finished picture back when the user hands it o
 4. Ask Claude for a picture. Tap **Send** in ChatGPT. When the picture is ready, press and hold it and
    choose **Give to Claude**, or tap ChatGPT's own Download button.
 
-The full picture is saved in the gallery, in the folder Jodi. Claude gets a smaller copy.
+The full picture is saved in the gallery, in the folder Jodi. Claude sees a smaller copy and gets a link
+to the full file, so it can use the picture in a website, app, game or document. Anyone who has the
+link can open that picture. Claude can also list earlier pictures, even while the phone is off.
 
 In the ChatGPT menu, "Use the ChatGPT app instead" passes prompts to the ChatGPT app of the phone.
 There you tap Share on the picture and choose Jodi.

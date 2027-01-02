@@ -88,7 +88,7 @@ async function main() {
   r = await tool('create_image_in_chatgpt', { prompt: 'x' }); check('asks to finish the setup first', !r.ok && r.text.includes('tap Start'), r.text);
   await tap('Start'); await sleep(12); screen('claude-full');
   check('initialize', (await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } })).result?.serverInfo?.name === 'jodi');
-  check('three tools', (await rpc('tools/list')).result?.tools?.length === 3);
+  check('four tools', (await rpc('tools/list')).result?.tools?.length === 4);
   check('the viewer is there', (await rpc('resources/read', { uri: 'ui://jodi/picture' })).result?.contents?.[0]?.mimeType === 'text/html;profile=mcp-app');
   await sleep(2); screen('after-connect'); if (await find('Later', 2)) await tap('Later');
 
@@ -107,7 +107,10 @@ async function main() {
   await tap('SendPrompt'); await sleep(2); screen('sent');
   check('1: the user sent it', seen.sent.length === 1);
   await hold('GeneratedPicture'); screen('held'); await tap('Give to Claude');
-  picture('1-held', await want); await sleep(1); screen('given');
+  r = await want; picture('1-held', r); await sleep(1); screen('given');
+  const link = r.text.match(/Full file: (https:\S+)/)?.[1]; const full = link ? await fetch(link) : null;
+  check('1: the link gives the full picture, byte for byte', !!full?.ok && full.headers.get('content-type') === 'image/png' && Buffer.from(await full.arrayBuffer()).equals(PIC), link);
+  r = await tool('list_images_from_chatgpt'); check('1: the list has the picture and its prompt', r.ok && r.text.includes(link) && r.text.includes('একটা লাল নৌকা') && r.text.includes('1024 x 1536'), r.text);
   check('1: the full picture is in the gallery', gallery().length === 1, gallery().join(' '));
   check('1: in full quality', Number(sh(`stat -c %s "/sdcard/Pictures/Jodi/${gallery()[0]}"`)) === PIC.length);
 

@@ -1,6 +1,7 @@
 // Supabase Edge Function "jodi". Deployed with verify_jwt = false because Claude cannot send a
 // Supabase token. Every route checks its own secret instead: the phone secret or the link id.
 import postgres from 'npm:postgres@3.4.7';
+import { ALL_BYTES, fileName, PER_DAY } from './pictures.ts';
 import { type Bus, type Call, handle, type Phone, type PhoneState } from './core.ts';
 
 const URL_BASE = Deno.env.get('SUPABASE_URL')!;
@@ -44,7 +45,33 @@ async function ready(): Promise<void> {
   }
 }
 
+const FILES = `${URL_BASE}/storage/v1/object`;
+
 const bus: Bus = {
+  async keep(link, p, file) {
+    const [now] = await sql`
+      select count(*) filter (where link = ${link} and created_at > now() - interval '1 day')::int as today,
+        coalesce(sum(bytes), 0)::float8 as total from jodi.pictures`;
+    if (now.today >= PER_DAY) return { error: 'daily_limit' };
+    if (now.total + p.bytes > ALL_BYTES) return { error: 'full' };
+    const name = await fileName(link, p.mime);
+    const r = await fetch(`${FILES}/jodi/${name}`, {
+      method: 'POST',
+      headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': p.mime, 'Cache-Control': 'max-age=31536000' },
+      body: file as BodyInit,
+    });
+    if (!r.ok) throw new Error(`storage ${r.status} ${(await r.text()).slice(0, 200)}`);
+    await r.body?.cancel();
+    await sql`insert into jodi.pictures (name, link, prompt, mime, width, height, bytes)
+      values (${name}, ${link}, ${p.prompt}, ${p.mime}, ${p.width}, ${p.height}, ${p.bytes})`;
+    return { url: `${FILES}/public/jodi/${name}` };
+  },
+  async pictures(link, count) {
+    const rows = await sql`select * from jodi.pictures where link = ${link} order by created_at desc limit ${count}`;
+    return rows.map((r) => ({
+      url: `${FILES}/public/jodi/${r.name}`, prompt: r.prompt, mime: r.mime, width: r.width, height: r.height, bytes: r.bytes, at: r.created_at.toISOString(),
+    }));
+  },
   async hello(link) {
     const [row] = await sql`select jodi.hello(${link}) as ok`;
     return row.ok === true;

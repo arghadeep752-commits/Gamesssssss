@@ -7,6 +7,8 @@
 //   Phone   GET  /phone/stream         Server-Sent Events with the commands (Bearer secret)
 //   Phone   POST /phone/result         the answer to one command
 //   Phone   POST /phone/state          what the app is doing right now
+//   Phone   POST /phone/picture        a full picture, answered with its link
+import { describe, type Kept, kind, MAX_BYTES, type Picture } from './pictures.ts';
 import { INSTRUCTIONS, TOOLS, VIEWER, VIEWER_MIME, VIEWER_URI } from './tools.ts';
 
 export interface Call {
@@ -30,6 +32,9 @@ export interface Bus {
   answer(link: string, id: string, result: unknown): Promise<void>;
   result(link: string, id: string): Promise<unknown | undefined>;
   drop(link: string, id: string): Promise<void>;
+  /** Keeps a full picture and returns its link, or says why not. */
+  keep(link: string, picture: Picture, file: Uint8Array): Promise<{ url: string } | { error: string }>;
+  pictures(link: string, count: number): Promise<Kept[]>;
   /** Wakes waiters for this topic on every instance of the relay. */
   signal(topic: string): Promise<void>;
   /** Resolves with true on the next signal for the topic, with false after ms or cancel. */
@@ -95,6 +100,21 @@ async function handlePhone(req: Request, path: string, bus: Bus, opt: Options): 
     return phoneStream(req, link, bus, opt, beatMs);
   }
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+  if (path === '/phone/picture') {
+    if (Number(req.headers.get('content-length') ?? '0') > MAX_BYTES) return json({ error: 'too_large' }, 413);
+    const file = new Uint8Array(await req.arrayBuffer());
+    if (file.length > MAX_BYTES) return json({ error: 'too_large' }, 413);
+    const mime = kind(file);
+    if (!mime) return json({ error: 'not_a_picture' }, 400);
+    const about = new URL(req.url).searchParams;
+    const side = (name: string) => Math.min(Math.max(Math.trunc(Number(about.get(name))) || 0, 0), 20_000);
+    let prompt = '';
+    try {
+      prompt = decodeURIComponent(req.headers.get('x-jodi-prompt') ?? '').slice(0, 600);
+    } catch { /* the picture counts, not the note */ }
+    const kept = await bus.keep(link, { prompt, mime, width: side('width'), height: side('height'), bytes: file.length }, file);
+    return json(kept, 'error' in kept ? 429 : 200);
+  }
   let body: Record<string, unknown>;
   try {
     body = (await readJson(req, MAX_RESULT_BODY)) as Record<string, unknown>;
@@ -293,6 +313,11 @@ async function handleMcp(req: Request, link: string, bus: Bus, opt: Options): Pr
     case 'tools/call': {
       const name = String(params.name ?? '');
       if (!TOOL_NAMES.has(name)) return json(rpcError(id, -32602, `Unknown tool: ${name}`));
+      // Works without the phone, so Claude can use earlier pictures at any time.
+      if (name === 'list_images_from_chatgpt') {
+        const count = Math.min(Math.max(Math.trunc(Number((params.arguments as Record<string, unknown> | undefined)?.count)) || 20, 1), 50);
+        return ok({ content: [{ type: 'text', text: describe(await bus.pictures(link, count)) }] });
+      }
       return ok(await callTool(req, link, name, (params.arguments ?? {}) as Record<string, unknown>, bus, opt));
     }
     default:

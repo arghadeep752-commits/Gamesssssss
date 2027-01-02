@@ -148,6 +148,34 @@ internal class Relay(@Volatile var secret: String, private val listener: Listene
 	fun sendResult(id: String, result: String, after: (() -> Unit)? = null) =
 		post("/phone/result", "{\"id\":${JSONObject.quote(id)},\"result\":$result}", after)
 
+	/** Hands over a full picture and returns its link. Null when that did not work. Not for the UI thread. */
+	fun sendPicture(bytes: ByteArray, mime: String, width: Int, height: Int, prompt: String): String? {
+		for (attempt in 1..2) {
+			try {
+				val http = open("/phone/picture", "&width=$width&height=$height")
+				try {
+					http.readTimeout = 60_000
+					http.requestMethod = "POST"
+					http.doOutput = true
+					http.setRequestProperty("Content-Type", mime)
+					http.setRequestProperty("X-Jodi-Prompt", java.net.URLEncoder.encode(prompt.take(300), "UTF-8").replace("+", "%20"))
+					http.setFixedLengthStreamingMode(bytes.size)
+					http.outputStream.use { it.write(bytes) }
+					val code = http.responseCode
+					val answer = (if (code < 400) http.inputStream else http.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+					if (code == 200) return JSONObject(answer).getString("url")
+					Log.w(TAG, "picture: HTTP $code $answer")
+					if (code < 500) return null
+				} finally {
+					http.disconnect()
+				}
+			} catch (e: Exception) {
+				Log.w(TAG, "picture attempt $attempt failed: $e")
+			}
+		}
+		return null
+	}
+
 	private fun post(path: String, body: String, after: (() -> Unit)?) {
 		sender.execute {
 			for (attempt in 1..3) {
