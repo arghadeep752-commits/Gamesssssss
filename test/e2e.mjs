@@ -41,7 +41,7 @@ function png(w, h) {
 }
 const PIC = png(1024, 1536);
 const seen = { q: [], sent: [], box: '' };
-const PAGE = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px sans-serif;margin:0;padding:10px}button{padding:12px;margin:4px}#prompt-textarea{border:1px solid #888;min-height:44px;padding:8px}img{width:110px;display:block}</style></head><body>
+const PAGE = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px sans-serif;margin:0;padding:10px}button{padding:12px;margin:4px}#prompt-textarea{border:1px solid #888;min-height:44px;padding:8px}img{width:70px}</style></head><body>
 <b>Stand-in page</b><div id="prompt-textarea" contenteditable="true"></div><button id="send">SendPrompt</button><div id="out"></div><script>
 const box=document.getElementById('prompt-textarea'),tell=(p,t)=>fetch(p,{method:'POST',body:t});box.textContent=new URLSearchParams(location.search).get('q')||'';
 box.addEventListener('input',()=>tell('/box',box.textContent));
@@ -76,7 +76,7 @@ function picture(name, r) {
 
 async function main() {
   adb('wait-for-device'); adb('root'); await sleep(4); adb('wait-for-device');
-  sh('wm size 720x1612; wm density 320; settings put system accelerometer_rotation 0; settings put system user_rotation 0; settings put global hide_error_dialogs 1; logcat -c');
+  sh('wm size 720x1612; settings put system accelerometer_rotation 0; settings put system user_rotation 0; settings put global hide_error_dialogs 1; logcat -c');
   log(adb('install', '-r', testApk).toString().trim());
   sh(`am start -W -n ${APP}/.MainActivity`); await sleep(6); screen('first-start');
   const secret = sh(`cat /data/data/${APP}/shared_prefs/jodi.xml`).match(/name="secret">([^<]+)</)?.[1];
@@ -126,7 +126,7 @@ async function main() {
   sh('input keyevent KEYCODE_HOME'); await sleep(1); r = await tool('get_status'); check('7: knows that it is not on the screen', r.text.includes('not on the screen'), r.text);
   sh(`am start -n ${APP}/.MainActivity`); await sleep(2);
   sh('settings put system user_rotation 1'); await sleep(4); screen('landscape');
-  sh('settings put system user_rotation 0'); await sleep(3);
+  sh('settings put system user_rotation 0'); await sleep(3); check('no keyboard is left open', !/mInputShown=true/.test(sh('dumpsys input_method | grep mInputShown')));
   await tap('ChatGPT menu'); screen('menu'); sh('input keyevent KEYCODE_BACK'); await sleep(1);
   await tap('Make ChatGPT bigger'); screen('chatgpt-full'); await tap('Show both chats');
   const box = await find('Stand-in page'); sh(`input tap ${box[0]} ${box[1] + 60}`); await sleep(3); screen('typing'); sh('input keyevent KEYCODE_BACK'); await sleep(2); screen('typing-done');

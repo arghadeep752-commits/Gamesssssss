@@ -69,7 +69,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           force-avd-creation: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 720x1600
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 720x1612 -dpi-device 320
           disable-animations: true
           script: node test/e2e.mjs out/Jodi-test.apk out/Jodi.apk results
       - name: Keep the results

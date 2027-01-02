@@ -96,6 +96,10 @@ class MainActivity : Activity() {
 		setContentView(root)
 		sheet = Sheet(kit, root)
 		root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, orr, ob -> if (r - l != orr - ol || b - t != ob - ot) root.post { onRoom() } }
+		root.setOnApplyWindowInsetsListener { view, insets ->
+			root.post { onRoom() }
+			view.onApplyWindowInsets(insets)
+		}
 		sides.orientation = orientationFor(resources.configuration)
 		root.post { applySize() }
 
@@ -209,7 +213,7 @@ class MainActivity : Activity() {
 		val keyboard = root.rootWindowInsets?.let {
 			if (Build.VERSION.SDK_INT >= 30) it.isVisible(WindowInsets.Type.ime()) else @Suppress("DEPRECATION") (it.systemWindowInsetBottom > kit.dp(120))
 		} == true
-		typing = if (keyboard && !sheet.open) touched?.takeIf { it.focused } else null
+		typing = if (keyboard && !sheet.open) listOfNotNull(touched, gpt, claude).firstOrNull { it.focused } else null
 		applySize()
 	}
 
@@ -224,12 +228,16 @@ class MainActivity : Activity() {
 		divider.visibility = if (showClaude && showGpt) View.VISIBLE else View.GONE
 		val first = if (showGpt) (space * store.split).roundToInt() - handle / 2 else space
 		fun set(view: View, length: Int, weight: Float) {
-			view.layoutParams = LinearLayout.LayoutParams(if (across) length else MATCH, if (across) MATCH else length, weight)
+			val w = if (across) length else MATCH
+			val h = if (across) MATCH else length
+			val now = view.layoutParams as? LinearLayout.LayoutParams
+			if (now == null || now.width != w || now.height != h || now.weight != weight) view.layoutParams = LinearLayout.LayoutParams(w, h, weight)
 		}
 		set(claude.view, first, 0f)
 		set(divider, handle, 0f)
 		set(gpt.view, 0, 1f)
-		grip.layoutParams = FrameLayout.LayoutParams(kit.dp(if (across) 4 else 44), kit.dp(if (across) 44 else 4), android.view.Gravity.CENTER)
+		val wide = kit.dp(if (across) 4 else 44)
+		if (grip.layoutParams?.width != wide) grip.layoutParams = FrameLayout.LayoutParams(wide, kit.dp(if (across) 44 else 4), android.view.Gravity.CENTER)
 	}
 
 	private val panes = object : Pane.Host {

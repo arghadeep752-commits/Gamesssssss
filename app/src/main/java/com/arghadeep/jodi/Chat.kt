@@ -75,6 +75,7 @@ internal class Chat(private val page: () -> WebView?) {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, text);
     box.dispatchEvent(new Event('input', { bubbles: true }));
   } else if (!document.execCommand('insertText', false, text)) return 'none';
+  box.blur();
   return 'written';
 })(TEXT_)"""
 	}

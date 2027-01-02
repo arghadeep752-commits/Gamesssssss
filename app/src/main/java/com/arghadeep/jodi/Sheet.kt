@@ -44,6 +44,7 @@ internal class Sheet(private val kit: Kit, private val over: FrameLayout) {
 
 	private fun show(content: View, width: Int, gravity: Int, dim: Int, closable: Boolean, right: Int = 0, top: Int = 0) {
 		shown?.let { over.removeView(it) }
+		(kit.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(over.windowToken, 0)
 		val scrim = FrameLayout(kit.context).apply {
 			setBackgroundColor(dim)
 			isClickable = true
