@@ -158,9 +158,14 @@ async function main() {
   await tap('Make ChatGPT bigger'); screen('chatgpt-full'); await tap('Show both chats');
   const box = await find('Stand-in page'); sh(`input tap ${box[0]} ${box[1] + 60}`); await sleep(3); screen('typing'); sh('input keyevent KEYCODE_BACK'); await sleep(2); screen('typing-done');
   // ---------------- automatic mode: nobody taps anything
-  const typeKey = async (key) => { const m = dump().match(/class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/); if (!m) { check('the key field is there', false); screen('no-field'); return; } const [a, b, c, d] = m.slice(1).map(Number); sh(`input tap ${(a + c) >> 1} ${(b + d) >> 1}`); await sleep(2); sh('input keycombination 113 29 2>/dev/null; input keyevent 67 2>/dev/null; true'); sh(`input text ${key}`); await sleep(1); sh('input keyevent 111'); await sleep(2); };
+  const typeKey = async (key) => {
+    const field = (dump().match(/<node [^>]*>/g) ?? []).find((x) => x.includes('android.widget.EditText') && x.includes('password="true"'))?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+    if (!field) { check('the key field is there', false); screen('no-field'); return; }
+    const [a, b, c, d] = field.slice(1).map(Number); sh(`input tap ${(a + c) >> 1} ${(b + d) >> 1}`); await sleep(3);
+    sh(`input text ${key}`); await sleep(2); if (/mInputShown=true/.test(sh('dumpsys input_method | grep mInputShown'))) sh('input keyevent 4'); await sleep(2);
+  };
   await tap('ChatGPT menu'); await tap('Automatic mode'); await sleep(1); screen('auto-off'); await typeKey('sk-wrong'); await tap('Switch on'); await sleep(3); screen('auto-wrong');
-  check('8: a wrong key is not taken', (await find('OpenAI does not accept this key.*?', 3)) !== null); sh('input keyevent 4'); await sleep(1); if (await find('Cancel', 2)) await tap('Cancel');
+  check('8: a wrong key is not taken', (await find('OpenAI does not accept this key.*?', 3)) !== null); await tap('Cancel');
   await tap('ChatGPT menu'); await tap('Automatic mode'); await sleep(1); await typeKey('sk-test-123'); await tap('Switch on'); await sleep(3); screen('auto-on'); await tap('Later');
   const sentBefore = seen.sent.length;
   r = await tool('create_image_in_chatgpt', { prompt: 'a blue boat', shape: 'wide' }); check('8: says that nobody has to tap', r.ok && r.text.includes('does not have to do anything'), r.text);
