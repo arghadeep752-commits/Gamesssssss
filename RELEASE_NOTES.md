@@ -1,10 +1,10 @@
-Claude and ChatGPT side by side in one app.
+New in 1.1:
 
-- Ask Claude for a picture. Claude writes the prompt into ChatGPT.
-- You tap Send. When the picture is ready, press and hold it and choose "Give to Claude".
-- The full picture is saved in your gallery, in the folder Jodi.
-- Claude gets a link to the full picture and can use it in any project: websites, apps, games, documents. It can also find earlier pictures again.
+- **Automatic mode:** ask Claude for a picture and it comes by itself, without a single tap. Switch it on in the ChatGPT menu. It uses OpenAI's official API with your own key, about 1 to 5 US cents for a picture. ChatGPT Plus does not include it.
+- **Nothing gets lost:** the last chats, an open request and the last picture come back when Android closed the app. Settings and the connector link are in Android's backup.
 
-Sign in to ChatGPT with your email address inside the app. A free account is enough.
+Install it over the old version. Do not remove the old one first, so both logins stay.
+
+Without automatic mode everything works as before: Claude writes the prompt into ChatGPT, you tap Send, then press and hold the picture and choose "Give to Claude".
 
 Needs Android 10 or newer.

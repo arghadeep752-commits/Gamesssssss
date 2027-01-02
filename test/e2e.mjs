@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { deflateSync, crc32 } from 'node:zlib';
 
-const [testApk, releaseApk, out] = process.argv.slice(2);
+const [testApk, releaseApk, out, oldApk] = process.argv.slice(2);
 const APP = 'com.arghadeep.jodi';
 const RELAY = 'https://sfiwtrkmyzewdthdztbv.supabase.co/functions/v1/jodi';
 mkdirSync(out, { recursive: true });
@@ -40,7 +40,7 @@ function png(w, h) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 const PIC = png(1024, 1536);
-const seen = { q: [], sent: [], box: '' };
+const seen = { q: [], sent: [], box: '', keys: new Set(), made: [] };
 const PAGE = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px sans-serif;margin:0;padding:10px}button{padding:12px;margin:4px}#prompt-textarea{border:1px solid #888;min-height:44px;padding:8px}img{width:70px}</style></head><body>
 <b>Stand-in page</b> <button id="login">LogMeIn</button><div id="prompt-textarea" contenteditable="true"></div><button id="send">SendPrompt</button><div id="out"></div><script>
 const box=document.getElementById('prompt-textarea'),tell=(p,t)=>fetch(p,{method:'POST',body:t});box.textContent=new URLSearchParams(location.search).get('q')||'';
@@ -52,6 +52,17 @@ document.getElementById('blob').onclick=async()=>{const u=URL.createObjectURL(aw
 </script></body></html>`;
 createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
+  if (u.pathname.startsWith('/v1/')) { // stands in for OpenAI's API
+    let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => {
+      const say = (code, o) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+      if (req.headers.authorization !== 'Bearer sk-test-123') return say(401, { error: { code: 'invalid_api_key', message: 'no' } });
+      if (u.pathname === '/v1/models') return say(200, { data: [] });
+      const ask = JSON.parse(b); seen.made.push({ path: u.pathname, ...ask, images: ask.images?.map((i) => i.image_url.length) });
+      if (ask.prompt.includes('NOCREDIT')) return say(429, { error: { code: 'insufficient_quota', message: 'no' } });
+      if (ask.model.includes('2.6')) return say(404, { error: { code: 'model_not_found', message: 'no such model' } });
+      setTimeout(() => say(200, { data: [{ b64_json: PIC.toString('base64') }] }), 3000);
+    }); return;
+  }
   if (req.method === 'POST') { let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => { if (u.pathname === '/sent') seen.sent.push(b); if (u.pathname === '/box') seen.box = b; res.end('ok'); }); return; }
   if (u.pathname === '/pic.png') { res.setHeader('content-type', 'image/png'); if (u.search) res.setHeader('content-disposition', 'attachment; filename=x.png'); return res.end(PIC); }
   if (u.searchParams.get('q')) seen.q.push(u.searchParams.get('q'));
@@ -146,9 +157,36 @@ async function main() {
   await tap('ChatGPT menu'); screen('menu'); sh('input keyevent KEYCODE_BACK'); await sleep(1);
   await tap('Make ChatGPT bigger'); screen('chatgpt-full'); await tap('Show both chats');
   const box = await find('Stand-in page'); sh(`input tap ${box[0]} ${box[1] + 60}`); await sleep(3); screen('typing'); sh('input keyevent KEYCODE_BACK'); await sleep(2); screen('typing-done');
+  // ---------------- automatic mode: nobody taps anything
+  const typeKey = async (key) => { const m = dump().match(/class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/); if (!m) { check('the key field is there', false); screen('no-field'); return; } const [a, b, c, d] = m.slice(1).map(Number); sh(`input tap ${(a + c) >> 1} ${(b + d) >> 1}`); await sleep(2); sh('input keycombination 113 29 2>/dev/null; input keyevent 67 2>/dev/null; true'); sh(`input text ${key}`); await sleep(1); sh('input keyevent 111'); await sleep(2); };
+  await tap('ChatGPT menu'); await tap('Automatic mode'); await sleep(1); screen('auto-off'); await typeKey('sk-wrong'); await tap('Switch on'); await sleep(3); screen('auto-wrong');
+  check('8: a wrong key is not taken', (await find('OpenAI does not accept this key.*?', 3)) !== null); sh('input keyevent 4'); await sleep(1); if (await find('Cancel', 2)) await tap('Cancel');
+  await tap('ChatGPT menu'); await tap('Automatic mode'); await sleep(1); await typeKey('sk-test-123'); await tap('Switch on'); await sleep(3); screen('auto-on'); await tap('OK');
+  const sentBefore = seen.sent.length;
+  r = await tool('create_image_in_chatgpt', { prompt: 'a blue boat', shape: 'wide' }); check('8: says that nobody has to tap', r.ok && r.text.includes('does not have to do anything'), r.text);
+  r = await tool('get_image_from_chatgpt'); picture('8-automatic', r); screen('auto-done');
+  check('8: without a single tap', seen.sent.length === sentBefore && seen.made.at(-1).model === 'gpt-image-2.5-flare' && seen.made.at(-1).size === '1536x864' && seen.made.at(-1).prompt === 'a blue boat', JSON.stringify(seen.made.at(-1)));
+  check('8: with a link to the full picture', /Full file: https/.test(r.text));
+  await tool('create_image_in_chatgpt', { prompt: 'make it green', new_chat: false }); r = await tool('get_image_from_chatgpt'); picture('8-changed', r);
+  check('8: changes the last picture', seen.made.at(-1).path === '/v1/images/edits' && seen.made.at(-1).images?.[0] > PIC.length, JSON.stringify(seen.made.at(-1)));
+  check('8: the key is locked', !sh(`cat /data/data/${APP}/shared_prefs/*.xml`).includes('sk-test-123'));
+  sh('input keyevent KEYCODE_HOME'); await sleep(1); await tool('create_image_in_chatgpt', { prompt: 'while away' }); picture('8-while-the-app-is-away', await tool('get_image_from_chatgpt'));
+  sh(`am force-stop ${APP}`); await sleep(2); sh(`am start -W -n ${APP}/.MainActivity`); await sleep(8);
+  picture('9: after a full stop the last picture is still there', await tool('get_image_from_chatgpt', { wait_seconds: 1 }));
+  r = await tool('get_status'); check('9: automatic mode is still on', r.text.includes('Automatic mode is on'), r.text);
+  await tool('create_image_in_chatgpt', { prompt: 'NOCREDIT' }); r = await tool('get_image_from_chatgpt'); check('8: says when the credit is gone', !r.ok && r.text.includes('no API credit'), r.text);
+
   check('the app never crashed', !sh('logcat -d -b crash').includes(APP), sh('logcat -d -b crash | tail -40'));
 
   // The real build with the real pages, only to see that they open.
+  sh(`pm uninstall ${APP}`);
+  // An update must not lose anything: start the version before, use it, then install this one over it.
+  log(adb('install', oldApk).toString().trim()); sh(`am start -W -n ${APP}/.MainActivity`); await sleep(5); await tap('Start'); await sleep(12);
+  const P = `/data/data/${APP}`, keep = () => sh(`grep -o 'name="secret">[^<]*' ${P}/shared_prefs/jodi.xml; grep -o 'name="intro_done" value="[a-z]*"' ${P}/shared_prefs/jodi.xml; cat ${P}/app_webview/login-test; ls ${P}/app_webview/Default/Cookies`);
+  const owner = sh(`stat -c %u ${P}`); sh(`echo my-login > ${P}/app_webview/login-test && chown ${owner}:${owner} ${P}/app_webview/login-test`); sh(`am force-stop ${APP}`); await sleep(2);
+  const kept = keep(), v1 = sh(`dumpsys package ${APP} | grep -m1 versionName`);
+  log(adb('install', '-r', releaseApk).toString().trim()); sh(`am start -W -n ${APP}/.MainActivity`); await sleep(8); screen('updated');
+  check('10: the update keeps the login, the connector and the settings', kept.includes('my-login') && kept.includes('secret') && keep() === kept, `${v1} -> ${sh(`dumpsys package ${APP} | grep -m1 versionName`)}\n${kept.replace(/secret">[^<\n]*/, 'secret">(hidden)')}`);
   sh(`pm uninstall ${APP}`); log(adb('install', '-r', releaseApk).toString().trim());
   sh(`am start -W -n ${APP}/.MainActivity`); await sleep(4); screen('release-start');
   await tap('Start'); await sleep(20); screen('release-claude'); await tap('Show both chats'); await sleep(6); screen('release-both');

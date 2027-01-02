@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer. Settings and the connector link come back after a new install. Logins and the OpenAI key do not leave the phone. -->
+<data-extraction-rules>
+	<cloud-backup><include domain="sharedpref" path="jodi.xml" /></cloud-backup>
+	<device-transfer><include domain="sharedpref" path="jodi.xml" /></device-transfer>
+</data-extraction-rules>

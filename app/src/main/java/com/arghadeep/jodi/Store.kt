@@ -58,6 +58,23 @@ internal class Store(context: Context) {
 		get() = prefs.getFloat("split", 0.5f)
 		set(value) = prefs.edit().putFloat("split", value).apply()
 
+	/** The ChatGPT chat that was open last. */
+	var gptPage: String?
+		get() = prefs.getString("gpt_page", null)
+		set(value) = prefs.edit().putString("gpt_page", value).apply()
+
+	/** Which side was big. */
+	var size: String
+		get() = prefs.getString("size", null) ?: "BOTH"
+		set(value) = prefs.edit().putString("size", value).apply()
+
+	/** The open request and the last picture, so that nothing is lost when Android closes the app. */
+	var work: String
+		get() = prefs.getString("work", null) ?: "{}"
+		set(value) {
+			prefs.edit().putString("work", value).commit()
+		}
+
 	var claudePage: String
 		get() = prefs.getString("claude_page", null) ?: "https://claude.ai/new"
 		set(value) = prefs.edit().putString("claude_page", value).apply()

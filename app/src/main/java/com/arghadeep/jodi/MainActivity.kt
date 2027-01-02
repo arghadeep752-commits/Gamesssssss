@@ -38,6 +38,8 @@ class MainActivity : Activity() {
 	private class Job(val prompt: String, val newChat: Boolean, val since: Long = System.currentTimeMillis()) {
 		var placed = false
 		var sent = false
+		/** Made by OpenAI's API, without the user. */
+		var auto = false
 		val fresh get() = System.currentTimeMillis() - since < 30 * 60_000L
 	}
 
@@ -60,6 +62,7 @@ class MainActivity : Activity() {
 	private lateinit var gpt: Pane
 	private lateinit var chat: Chat
 	private lateinit var signIn: SignIn
+	private lateinit var auto: Auto
 
 	private var intro: View? = null
 	private var banner: View? = null
@@ -75,6 +78,9 @@ class MainActivity : Activity() {
 	private var latest: Picture? = null
 	private val waiting = LinkedHashMap<String, Runnable>()
 	private var handing = false
+	private var problem: String? = null
+	private val lastFile by lazy { java.io.File(filesDir, "last_picture") }
+	private val smallFile by lazy { java.io.File(filesDir, "last_small") }
 
 	// ------------------------------------------------------------ start
 
@@ -82,6 +88,7 @@ class MainActivity : Activity() {
 		super.onCreate(state)
 		kit = Kit(this)
 		store = Store(this)
+		auto = Auto(this)
 		chat = Chat { gpt.page }
 		signIn = SignIn(this, login)
 		root = FrameLayout(this).apply { setBackgroundColor(Look.NIGHT) }
@@ -105,6 +112,8 @@ class MainActivity : Activity() {
 		sides.orientation = orientationFor(resources.configuration)
 		root.post { applySize() }
 
+		recall()
+		resize(runCatching { Size.valueOf(store.size) }.getOrDefault(Size.BOTH))
 		relay = Relay(store.secret, commands)
 		relay.start()
 		refresh()
@@ -114,7 +123,34 @@ class MainActivity : Activity() {
 
 	private fun openPages() {
 		if (claude.page == null) claude.open(if (store.claudeSeen) store.claudePage else store.connectPage)
-		if (store.useApp) showAppCard() else if (gpt.page == null) gpt.open(Chat.HOME)
+		if (store.useApp) showAppCard() else if (gpt.page == null) gpt.open(store.gptPage ?: Chat.HOME)
+	}
+
+	// ------------------------------------------------------------ nothing gets lost
+
+	private fun remember() {
+		val all = JSONObject()
+		job?.let { all.put("job", JSONObject().put("prompt", it.prompt).put("new_chat", it.newChat).put("since", it.since).put("placed", it.placed).put("sent", it.sent).put("auto", it.auto)) }
+		latest?.let { all.put("latest", JSONObject().put("name", it.name).put("width", it.width).put("height", it.height).put("link", it.link ?: "")) }
+		store.work = all.toString()
+	}
+
+	private fun recall() {
+		val all = runCatching { JSONObject(store.work) }.getOrNull() ?: return
+		all.optJSONObject("job")?.let {
+			if (it.optBoolean("auto")) {
+				problem = "Jodi was closed while the picture was being made. Ask for it again."
+			} else {
+				job = Job(it.getString("prompt"), it.optBoolean("new_chat", true), it.optLong("since")).apply {
+					placed = it.optBoolean("placed")
+					sent = it.optBoolean("sent")
+				}
+			}
+		}
+		all.optJSONObject("latest")?.let {
+			val small = runCatching { smallFile.readText() }.getOrNull() ?: return
+			latest = Picture(it.getString("name"), it.getInt("width"), it.getInt("height"), small, it.optString("link").ifEmpty { null })
+		}
 	}
 
 	override fun onNewIntent(intent: Intent) {
@@ -205,6 +241,7 @@ class MainActivity : Activity() {
 
 	private fun resize(next: Size) {
 		size = next
+		store.size = next.name
 		claude.setFull(next == Size.CLAUDE)
 		gpt.setFull(next == Size.CHATGPT)
 		applySize()
@@ -258,6 +295,7 @@ class MainActivity : Activity() {
 				return
 			}
 			chat.opened(url)
+			if (url.startsWith(Chat.HOME) && uri.path.orEmpty().contains("/c/")) store.gptPage = url
 			// ChatGPT gives a chat its own address when the first message is sent.
 			val now = job
 			if (now != null && !now.placed && !store.useApp && url.startsWith(Chat.HOME) && Chat.signedIn()) {
@@ -267,6 +305,7 @@ class MainActivity : Activity() {
 			}
 			if (now != null && now.placed && now.newChat && !now.sent && uri.path.orEmpty().contains("/c/")) {
 				now.sent = true
+				remember()
 				sayPicture()
 			}
 		}
@@ -311,7 +350,7 @@ class MainActivity : Activity() {
 		override fun onPageLost(pane: Pane) {
 			main.postDelayed({
 				if (!isDestroyed && pane.page == null) {
-					if (pane === claude) claude.open(store.claudePage) else if (!store.useApp) gpt.open(Chat.HOME)
+					if (pane === claude) claude.open(store.claudePage) else if (!store.useApp) gpt.open(store.gptPage ?: Chat.HOME)
 				}
 			}, 1500)
 		}
@@ -382,16 +421,18 @@ class MainActivity : Activity() {
 		if (store.claudeSeen) return
 		store.claudeSeen = true
 		refresh()
-		if (store.introDone && !store.useApp && !Chat.signedIn()) {
+		if (store.introDone && !store.useApp && !auto.on && !Chat.signedIn()) {
 			sheet.ask("Claude is connected", "Now sign in to ChatGPT. Use your email address there.", "Sign in", "Later", R.drawable.ic_check) { resize(Size.BOTH); gpt.open(Chat.HOME) }
 		}
 	}
 
 	private fun statusText() = listOf(
 		if (visible) "Jodi is open on the phone." else "Jodi is running, but it is not on the screen. The user has to open it to go on.",
-		if (store.useApp) "Prompts go to the ChatGPT app of the phone." else if (Chat.signedIn()) "ChatGPT seems to be signed in." else "ChatGPT does not seem to be signed in yet.",
+		if (auto.on) "Automatic mode is on: OpenAI makes the pictures and the user does not have to do anything." else if (store.useApp) "Prompts go to the ChatGPT app of the phone." else if (Chat.signedIn()) "ChatGPT seems to be signed in." else "ChatGPT does not seem to be signed in yet.",
 		when {
 			latest != null -> "A picture is ready. Call get_image_from_chatgpt."
+			problem != null -> problem.orEmpty()
+			job?.auto == true -> "OpenAI is making a picture right now."
 			job?.fresh == true -> if (job?.sent == true) "The prompt was sent. Waiting for the user to hand over the picture." else "A prompt is in ChatGPT's message box. Waiting for the user to tap Send."
 			else -> "No picture is being made."
 		},
@@ -406,6 +447,9 @@ class MainActivity : Activity() {
 		val next = Job(text, args.optBoolean("new_chat", true))
 		job = next
 		latest = null
+		problem = null
+		if (auto.on) return makeByItself(id, next, args)
+		remember()
 		val away = if (visible) "" else " Jodi is not on the screen right now, so first ask the user to open it."
 		val then = "Tell the user this in one short sentence, in their language, then call get_image_from_chatgpt at once. It waits for the picture.$away"
 		if (store.useApp) {
@@ -430,12 +474,47 @@ class MainActivity : Activity() {
 		}
 	}
 
+	/** Automatic mode. The user does nothing. */
+	private fun makeByItself(id: String, now: Job, args: JSONObject) {
+		now.auto = true
+		now.placed = true
+		now.sent = true
+		remember()
+		val change = !now.newChat && lastFile.exists()
+		gpt.say("Making the picture. You do not have to do anything.")
+		gpt.busy(true)
+		answer(id, "Automatic mode is on, and OpenAI is making the picture right now. The user does not have to do anything, so do not ask them to tap Send or anything else. Call get_image_from_chatgpt now. It waits for the picture.")
+		thread {
+			val made = auto.make(args.optString("prompt").trim(), args.optString("shape"), if (change) lastFile else null)
+			runOnUiThread {
+				if (job !== now) return@runOnUiThread
+				if (made.bytes != null) return@runOnUiThread received(made.bytes, true)
+				gpt.busy(false)
+				giveUp(made.problem)
+			}
+		}
+	}
+
+	/** No picture will come: tell the user and Claude why. */
+	private fun giveUp(why: String) {
+		job = null
+		problem = why
+		remember()
+		gpt.say(why)
+		for ((waiter, late) in waiting) {
+			main.removeCallbacks(late)
+			answer(waiter, why, false)
+		}
+		waiting.clear()
+	}
+
 	private enum class Placed { BOX, CLIPBOARD, REPLACED }
 
 	/** Puts the prompt into the message box. It never sends it. [byAddress] is only safe with a login. */
 	private fun place(now: Job, byAddress: Boolean, done: (Placed) -> Unit) {
 		if (job !== now) return done(Placed.REPLACED)
 		now.placed = true
+		remember()
 		val url = if (now.newChat && byAddress) Chat.promptPage(now.prompt) else null
 		if (url != null) {
 			gpt.open(url)
@@ -491,12 +570,14 @@ class MainActivity : Activity() {
 	/** Gives the picture to Claude, or waits for it. */
 	private fun hand(id: String, seconds: Int) {
 		latest?.let { return answer(id, pictureText(it), picture = it) }
+		problem?.let { return answer(id, it, false) }
 		if (job?.fresh != true) return answer(id, "No picture was asked for. Call create_image_in_chatgpt first. Or the user opens a picture in ChatGPT, presses and holds it and chooses \"Give to Claude\".", false)
 		val late = Runnable {
 			waiting.remove(id)
 			val now = job
 			val step = when {
 				handing -> "The picture is on its way."
+				now?.auto == true -> "OpenAI is still making the picture. The user does not have to do anything."
 				now != null && !now.placed && !store.useApp -> "The user has not signed in to ChatGPT yet."
 				now != null && now.newChat && !now.sent && !store.useApp -> "The user has not tapped Send in ChatGPT yet."
 				else -> "The user has not handed over the picture yet."
@@ -536,11 +617,16 @@ class MainActivity : Activity() {
 					return@thread
 				}
 				val name = Images.save(this, bytes, shape.mime)
+				if (give) lastFile.writeBytes(bytes)
 				val picture = if (give) Picture(name, shape.width, shape.height, Images.small(bytes, shape), relay.sendPicture(bytes, shape.mime, shape.width, shape.height, prompt)) else null
+				if (picture != null) smallFile.writeText(picture.small)
 				runOnUiThread { if (picture != null) deliver(picture) else gpt.say("Saved in your gallery, in the folder Jodi.") }
 			} catch (e: Exception) {
 				Log.w(TAG, "picture: $e")
-				runOnUiThread { gpt.say("The picture could not be saved. Is the phone's storage full?") }
+				runOnUiThread {
+					val why = "The picture could not be saved. Is the phone's storage full?"
+					if (give) giveUp(why) else gpt.say(why)
+				}
 			} finally {
 				runOnUiThread {
 					handing = false
@@ -553,9 +639,11 @@ class MainActivity : Activity() {
 	private fun deliver(picture: Picture) {
 		latest = picture
 		job = null
+		problem = null
+		remember()
 		if (size == Size.CHATGPT) resize(Size.BOTH)
 		if (waiting.isEmpty()) {
-			gpt.say("Saved in your gallery. Write \"done\" to Claude to show it there.")
+			gpt.say("Saved in your gallery. If Claude has stopped waiting, write \"done\" to it.")
 			return
 		}
 		for ((id, late) in waiting) {
@@ -724,7 +812,7 @@ class MainActivity : Activity() {
 				else -> "Add the connector to begin"
 			}, if (!online) Look.BAD else if (store.claudeSeen) Look.GOOD else Look.SAND
 		)
-		gpt.status(if (store.useApp) "In its own app" else "")
+		gpt.status(if (auto.on) "Automatic" else if (store.useApp) "In its own app" else "")
 	}
 
 	private fun claudeMenu() = sheet.page(320) {
@@ -740,19 +828,82 @@ class MainActivity : Activity() {
 
 	private fun gptMenu() = sheet.page(320) {
 		title("ChatGPT")
+		add(kit.button(if (auto.on) "Automatic mode is on" else "Automatic mode", Kit.Kind.MAIN) { showAuto() }, 16)
 		if (!store.useApp) {
-			add(kit.button("New chat") { sheet.close(); gpt.open(Chat.HOME) }, 16)
+			add(kit.button("New chat") { sheet.close(); gpt.open(Chat.HOME) }, 8)
 			add(kit.button("Reload the page") { sheet.close(); gpt.page?.reload() ?: gpt.open(Chat.HOME) }, 8)
 		}
-		add(kit.button(if (store.useApp) "Use ChatGPT on this side" else "Use the ChatGPT app instead") { sheet.close(); useApp(!store.useApp) }, if (store.useApp) 16 else 8)
+		add(kit.button(if (store.useApp) "Use ChatGPT on this side" else "Use the ChatGPT app instead") { sheet.close(); useApp(!store.useApp) }, 8)
 		add(kit.button("About", Kit.Kind.QUIET) { about() }, 4)
+	}
+
+	/** No taps at all, with OpenAI's official API instead of the ChatGPT page. */
+	private fun showAuto() {
+		if (auto.hasKey) {
+			sheet.page {
+				title("Automatic mode", R.drawable.ic_check)
+				say(if (auto.on) "On. You ask Claude, and the picture comes by itself." else "Off. You tap Send in ChatGPT yourself.")
+				say("At most ${Auto.PER_DAY} pictures a day, to protect your OpenAI balance.")
+				add(kit.button(if (auto.on) "Switch off" else "Switch on", Kit.Kind.MAIN) { auto.on = !auto.on; refresh(); sheet.close() }, 18)
+				add(kit.button("Remove the key from this phone") { auto.forget(); refresh(); sheet.close() }, 10)
+				add(kit.button("Close", Kit.Kind.QUIET) { sheet.close() }, 4)
+			}
+			return
+		}
+		val field = android.widget.EditText(this).apply {
+			hint = "Paste your OpenAI key"
+			setTextColor(Look.INK)
+			setHintTextColor(Look.SOFT)
+			textSize = 15f
+			inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+			isSingleLine = true
+			minimumHeight = kit.dp(50)
+			setPadding(kit.dp(14), 0, kit.dp(14), 0)
+			background = kit.fill(Look.CARD, 12, Look.FAINT)
+		}
+		sheet.page {
+			title("Automatic mode", R.drawable.ic_chat)
+			say("You only write to Claude. OpenAI makes the picture and Claude gets it. Nothing to tap.")
+			say("This uses OpenAI's paid API, about 1 to 5 US cents for a picture. ChatGPT Plus does not include it. The key stays on this phone.")
+			add(field, 16)
+			val note = say("", 8, Look.SAND)
+			add(kit.button("Get a key", Kit.Kind.QUIET) { outside(Uri.parse("https://platform.openai.com/api-keys")) }, 4)
+			var busy = false
+			actions(
+				kit.button("Cancel") { sheet.close() },
+				kit.button("Switch on", Kit.Kind.MAIN) {
+					val key = field.text.toString().trim()
+					when {
+						busy -> {}
+						!key.startsWith("sk-") || key.contains(' ') -> note.text = "An OpenAI key starts with sk-"
+						else -> {
+							busy = true
+							note.text = "Checking the key"
+							thread {
+								val wrong = auto.check(key)
+								runOnUiThread {
+									busy = false
+									if (wrong != null) {
+										note.text = wrong
+									} else {
+										auto.save(key)
+										refresh()
+										sheet.tell("Automatic mode is on", "Ask Claude for a picture. You do not have to tap anything.", R.drawable.ic_check)
+									}
+								}
+							}
+						}
+					}
+				}, top = 8
+			)
+		}
 	}
 
 	private fun about() = sheet.page {
 		title("Jodi ${BuildConfig.VERSION_NAME}", R.drawable.ic_info)
 		say("Jodi shows claude.ai and chatgpt.com with your own accounts. It is not made by Anthropic or OpenAI.")
 		say("Pictures that you give to Claude get a link, so Claude can use them in your projects. Anyone who has the link can open that picture.")
-		say("OpenAI does not allow apps to send messages or collect answers automatically. That is why you tap Send and hand over the picture yourself.")
+		say("OpenAI does not allow apps to use ChatGPT by themselves. That is why you tap Send there. In automatic mode the pictures come from OpenAI's API, where this is allowed.")
 		actions(kit.button("Close", Kit.Kind.MAIN) { sheet.close() })
 	}
 

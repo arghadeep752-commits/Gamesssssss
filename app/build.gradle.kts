@@ -26,6 +26,7 @@ android {
 		debug {
 			signingConfig = signingConfigs["jodi"]
 			buildConfigField("String", "CHATGPT", "\"http://10.0.2.2:8099/\"")
+			buildConfigField("String", "OPENAI", "\"http://10.0.2.2:8099\"")
 		}
 		release {
 			signingConfig = signingConfigs["jodi"]
@@ -33,6 +34,7 @@ android {
 			isShrinkResources = true
 			proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
 			buildConfigField("String", "CHATGPT", "\"https://chatgpt.com/\"")
+			buildConfigField("String", "OPENAI", "\"https://api.openai.com\"")
 		}
 	}
 	compileOptions {

@@ -3,8 +3,9 @@
 export const INSTRUCTIONS =
   'Jodi is an app on the user\'s phone that shows Claude and ChatGPT side by side. With it you can hand image work to ChatGPT, in the user\'s own ChatGPT account. ' +
   'When the user asks for a picture, write a full prompt yourself and call create_image_in_chatgpt. ' +
-  'The user taps Send in ChatGPT and hands the picture over with a tap, because OpenAI does not allow apps to do that by themselves. ' +
-  'Say that in one short sentence in the user\'s language, then call get_image_from_chatgpt right away and wait for the picture. ' +
+  'Its answer says which mode the app is in. In automatic mode the picture is made by itself, so never ask the user to tap anything. ' +
+  'Otherwise the user taps Send in ChatGPT and hands the picture over, because OpenAI does not allow apps to do that by themselves. Say that in one short sentence in the user\'s language. ' +
+  'In both cases call get_image_from_chatgpt right away and wait for the picture. ' +
   'You get a link to the full file. The user wants you to use these pictures in their projects, so go on and build them in yourself: websites, apps, games, videos, documents. ' +
   'For earlier pictures call list_images_from_chatgpt.';
 
@@ -18,7 +19,7 @@ export const TOOLS = [
     title: 'Ask ChatGPT for a picture',
     description:
       'Writes an image prompt into ChatGPT in the Jodi app on the user\'s phone. Use it whenever the user wants a picture, logo, poster, thumbnail or game art, or wants to change the last one. ' +
-      'It returns at once. The user then taps Send in ChatGPT. Call get_image_from_chatgpt next to receive the picture.',
+      'It returns at once and says whether the user has to do anything. Call get_image_from_chatgpt next to receive the picture.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -47,7 +48,7 @@ export const TOOLS = [
   {
     name: 'get_image_from_chatgpt',
     title: 'Get the picture from ChatGPT',
-    description: 'Waits until the user hands over the picture that ChatGPT made, then returns it, shows it in the chat, and gives you a link to the full file for use in any project. Call it straight after create_image_in_chatgpt, or when the user says the picture is done.',
+    description: 'Waits until the picture is there, then returns it, shows it in the chat, and gives you a link to the full file for use in any project. Call it straight after create_image_in_chatgpt, or when the user says the picture is done.',
     inputSchema: {
       type: 'object',
       properties: { wait_seconds: { type: 'integer', minimum: 0, maximum: 95, default: 90, description: 'How long to wait for the user.' } },
@@ -90,7 +91,7 @@ export const VIEWER = `<!DOCTYPE html>
   #note:empty { display:none; }
 </style></head>
 <body>
-<div id="box"><p>Waiting for the picture. Tap Send in ChatGPT. When it is ready, press and hold it and choose "Give to Claude".</p></div>
+<div id="box"><p>Waiting for the picture. This can take two minutes.</p></div>
 <p id="note" role="status"></p>
 <script type="module">
   import { App } from "https://unpkg.com/@modelcontextprotocol/ext-apps@1.7.5/dist/src/app-with-deps.js";

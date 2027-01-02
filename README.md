@@ -18,11 +18,25 @@ link can open that picture. Claude can also list earlier pictures, even while th
 In the ChatGPT menu, "Use the ChatGPT app instead" passes prompts to the ChatGPT app of the phone.
 There you tap Share on the picture and choose Jodi.
 
-## Why two taps stay with the user
+## Automatic mode
 
-OpenAI's terms of use do not allow taking output out of ChatGPT automatically. Jodi only writes the
-prompt into the message box. It never sends a message and never collects a picture by itself. Please
-keep it that way.
+In the ChatGPT menu, **Automatic mode** makes pictures without any tap. They then come from OpenAI's
+official API with your own OpenAI key. That costs about 1 to 5 US cents for a picture, and ChatGPT Plus
+does not include it. The key is encrypted on the phone and goes only to OpenAI. Jodi makes at most 30
+pictures a day this way.
+
+## Why the ChatGPT page needs two taps
+
+OpenAI's terms of use do not allow taking output out of ChatGPT automatically. On the ChatGPT page Jodi
+only writes the prompt into the message box. It never sends a message and never collects a picture by
+itself. Please keep it that way, and use the API for everything automatic.
+
+## Nothing gets lost
+
+- Updates keep both logins, the connector, the key and all settings.
+- The last chats, an open request and the last picture come back after the app was closed.
+- Pictures stay in the gallery even when Jodi is removed. The connector link and the settings come back
+  from Android's backup after a new install. Logins and the OpenAI key do not leave the phone.
 
 ## How it works
 

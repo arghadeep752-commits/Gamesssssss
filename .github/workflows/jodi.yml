@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  JODI_VERSION_NAME: "1.0.0"
+  JODI_VERSION_NAME: "1.1.0"
 
 jobs:
   build:
@@ -60,6 +60,10 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Get the version before, to test the update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download jodi-v1.0.0 -p Jodi.apk -O old.apk
       - name: Use Jodi on an emulator like Claude and the user do
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -72,7 +76,7 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 720x1612
           disable-animations: true
-          script: node test/e2e.mjs out/Jodi-test.apk out/Jodi.apk results
+          script: node test/e2e.mjs out/Jodi-test.apk out/Jodi.apk results old.apk
       - name: Keep the results
         if: always()
         run: |
