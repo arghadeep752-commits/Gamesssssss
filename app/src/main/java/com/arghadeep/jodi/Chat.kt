@@ -41,6 +41,7 @@ internal class Chat(private val page: () -> WebView?) {
 
 		// Pages drop a "blob:" download at once. Keep the last ones, so a tap on Download can be saved.
 		private const val KEEP = """(function () {
+  if (window.__jodiKept) return;
   var kept = new Map(), make = URL.createObjectURL.bind(URL);
   URL.createObjectURL = function (o) {
     var u = make(o);
@@ -85,6 +86,7 @@ internal class Chat(private val page: () -> WebView?) {
 
 	private val main = Handler(Looper.getMainLooper())
 	private val waiting = HashMap<String, (ByteArray?) -> Unit>()
+	private var early = true
 
 	/** Call once for every new page, before it loads. */
 	fun prepare(view: WebView) {
@@ -94,7 +96,13 @@ internal class Chat(private val page: () -> WebView?) {
 				if (isMainFrame) onMessage(message.data ?: return@addWebMessageListener)
 			}
 		}
-		if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) WebViewCompat.addDocumentStartJavaScript(view, KEEP, origins)
+		early = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+		if (early) WebViewCompat.addDocumentStartJavaScript(view, KEEP, origins)
+	}
+
+	/** An older Android WebView cannot run the script before the page, so it comes right after the page opens. */
+	fun opened(url: String) {
+		if (!early && url.startsWith(HOME)) page()?.evaluateJavascript(KEEP, null)
 	}
 
 	private fun onMessage(text: String) {

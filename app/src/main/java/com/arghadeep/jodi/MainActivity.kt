@@ -257,6 +257,7 @@ class MainActivity : Activity() {
 				}
 				return
 			}
+			chat.opened(url)
 			// ChatGPT gives a chat its own address when the first message is sent.
 			val now = job
 			if (now != null && !now.placed && !store.useApp && url.startsWith(Chat.HOME) && Chat.signedIn()) {
@@ -518,7 +519,7 @@ class MainActivity : Activity() {
 		gpt.busy(true)
 		chat.load(url) { bytes ->
 			gpt.busy(false)
-			if (bytes == null) gpt.say("The picture could not be loaded. Try ChatGPT's Download button, or take a screenshot.") else received(bytes, give)
+			if (bytes == null) gpt.say("The picture could not be loaded. Try the other way: press and hold it, or tap Download.") else received(bytes, give)
 		}
 	}
 
