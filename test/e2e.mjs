@@ -77,10 +77,7 @@ function picture(name, r) {
 
 async function main() {
   adb('wait-for-device'); adb('root'); await sleep(4); adb('wait-for-device');
-  sh('wm size 720x1612; wm density 320');
-  // Only after a restart does everything, the status bar too, use the new size.
-  adb('reboot'); await sleep(15); adb('wait-for-device'); for (let i = 0; i < 60 && sh('getprop sys.boot_completed || true') !== '1'; i++) await sleep(3);
-  adb('root'); await sleep(5); adb('wait-for-device'); await sleep(20); sh('input keyevent 82; true');
+  sh('wm size 720x1612');
   sh('settings put system accelerometer_rotation 0; settings put system user_rotation 0; settings put global hide_error_dialogs 1; logcat -c');
   log(adb('install', '-r', testApk).toString().trim());
   sh(`am start -W -n ${APP}/.MainActivity`); await sleep(6); screen('first-start');
@@ -94,6 +91,9 @@ async function main() {
   const count = (await rpc('tools/list')).result?.tools?.length; check('the tools are there', count === 4 || count === 3, `${count}`);
   const links = count === 4; if (!links) log('SKIP the links to full pictures: the relay online is older than this app');
   check('the viewer is there', (await rpc('resources/read', { uri: 'ui://jodi/picture' })).result?.contents?.[0]?.mimeType === 'text/html;profile=mcp-app');
+  // The bar of the app has to start below Android's status bar.
+  const density = Number(sh('wm density').match(/(\d+)\s*$/)?.[1]), title = dump().match(/text="Claude"[^>]*bounds="\[\d+,(\d+)\]/)?.[1];
+  check('the status bar covers nothing', density === 320 && Number(title) >= 24 * (density / 160), `density ${density}, title at ${title}`);
   await sleep(2); screen('after-connect'); if (await find('Later', 2)) await tap('Later');
 
   r = await tool('create_image_in_chatgpt', { prompt: 'waits for the login' });
