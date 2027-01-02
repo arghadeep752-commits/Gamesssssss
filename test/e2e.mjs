@@ -42,9 +42,10 @@ function png(w, h) {
 const PIC = png(1024, 1536);
 const seen = { q: [], sent: [], box: '' };
 const PAGE = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px sans-serif;margin:0;padding:10px}button{padding:12px;margin:4px}#prompt-textarea{border:1px solid #888;min-height:44px;padding:8px}img{width:70px}</style></head><body>
-<b>Stand-in page</b><div id="prompt-textarea" contenteditable="true"></div><button id="send">SendPrompt</button><div id="out"></div><script>
+<b>Stand-in page</b> <button id="login">LogMeIn</button><div id="prompt-textarea" contenteditable="true"></div><button id="send">SendPrompt</button><div id="out"></div><script>
 const box=document.getElementById('prompt-textarea'),tell=(p,t)=>fetch(p,{method:'POST',body:t});box.textContent=new URLSearchParams(location.search).get('q')||'';
 box.addEventListener('input',()=>tell('/box',box.textContent));
+document.getElementById('login').onclick=()=>{document.cookie='session-token=test; path=/';location.href='/'};
 document.getElementById('send').onclick=()=>{tell('/sent',box.textContent);box.textContent='';history.pushState({},'','/c/test');const o=document.getElementById('out');
 o.innerHTML='<img alt="GeneratedPicture" src="/pic.png"><button id="blob">DownloadBlob</button><a id="link" href="/pic.png?download" download="x.png"><button>DownloadLink</button></a>';
 document.getElementById('blob').onclick=async()=>{const u=URL.createObjectURL(await(await fetch('/pic.png')).blob());const a=document.createElement('a');a.href=u;a.download='x.png';document.body.append(a);a.click();a.remove();URL.revokeObjectURL(u)}};
@@ -76,7 +77,8 @@ function picture(name, r) {
 
 async function main() {
   adb('wait-for-device'); adb('root'); await sleep(4); adb('wait-for-device');
-  sh('wm size 720x1612; settings put system accelerometer_rotation 0; settings put system user_rotation 0; settings put global hide_error_dialogs 1; logcat -c');
+  sh('wm size 720x1612; wm density 320; pkill -f com.android.systemui; true'); await sleep(12);
+  sh('settings put system accelerometer_rotation 0; settings put system user_rotation 0; settings put global hide_error_dialogs 1; logcat -c');
   log(adb('install', '-r', testApk).toString().trim());
   sh(`am start -W -n ${APP}/.MainActivity`); await sleep(6); screen('first-start');
   const secret = sh(`cat /data/data/${APP}/shared_prefs/jodi.xml`).match(/name="secret">([^<]+)</)?.[1];
@@ -90,6 +92,11 @@ async function main() {
   check('the viewer is there', (await rpc('resources/read', { uri: 'ui://jodi/picture' })).result?.contents?.[0]?.mimeType === 'text/html;profile=mcp-app');
   await sleep(2); screen('after-connect'); if (await find('Later', 2)) await tap('Later');
 
+  r = await tool('create_image_in_chatgpt', { prompt: 'waits for the login' });
+  check('0: asks for the login first', r.ok && r.text.includes('not signed in') && seen.q.length === 0, r.text); await sleep(2); screen('login-first');
+  r = await tool('get_image_from_chatgpt', { wait_seconds: 1 }); check('0: still waits for the login', r.text.includes('not signed in'), r.text);
+  await tap('LogMeIn'); await sleep(4); screen('after-login');
+  check('0: the prompt appears after the login', seen.q.at(-1) === 'Create an image: waits for the login' && seen.sent.length === 0, seen.q.join(' | '));
   r = await tool('create_image_in_chatgpt', { prompt: 'একটা লাল নৌকা, a red boat & "JODI"', shape: 'vertical' });
   check('1: the prompt goes into the box', r.ok && r.text.includes('message box'), r.text);
   await sleep(3); screen('prompt-written');
@@ -106,7 +113,7 @@ async function main() {
 
   for (const how of ['DownloadBlob', 'DownloadLink']) {
     await tool('create_image_in_chatgpt', { prompt: `test ${how}` }); await sleep(3);
-    want = tool('get_image_from_chatgpt'); await tap('SendPrompt'); await sleep(1); await tap(how); picture(`2-${how}`, await want);
+    want = tool('get_image_from_chatgpt'); await tap('SendPrompt'); await sleep(1); await tap(how); await sleep(2); screen(how); picture(`2-${how}`, await want);
   }
   const before = gallery().length; await tap('DownloadBlob'); await sleep(4);
   check('3: a download that Claude did not ask for is only saved', gallery().length === before + 1 && (await find('Saved in your gallery, in the folder Jodi.', 2)) !== null);
@@ -141,7 +148,9 @@ async function main() {
   const s2 = sh(`cat /data/data/${APP}/shared_prefs/jodi.xml`).match(/name="secret">([^<]+)</)?.[1];
   url = `${RELAY}/c/${createHash('sha256').update('jodi-connector:' + s2).digest('base64url')}/mcp?forceFunctionRegion=ap-south-1`;
   r = await tool('create_image_in_chatgpt', { prompt: 'a small red boat on a calm river' }); check('the release takes a command', r.ok, r.text);
-  await sleep(12); screen('release-prompt');
+  check('the release asks for the login first', r.text.includes('not signed in'), r.text); await sleep(8); screen('release-prompt');
+  // Only looks at the login page. Nothing is typed.
+  if (await tap('Log in')) { await sleep(10); screen('release-login'); if (await find('Continue with Google', 3)) { await tap('Continue with Google'); await sleep(8); screen('release-google'); } }
 }
 main().catch((e) => { check('the test ran to the end', false, e.stack); screen('error'); }).finally(() => {
   try { writeFileSync(`${out}/logcat.txt`, adb('logcat', '-d', '-t', '1500')); } catch {}

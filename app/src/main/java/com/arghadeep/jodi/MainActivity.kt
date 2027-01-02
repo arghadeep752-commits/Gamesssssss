@@ -36,6 +36,7 @@ class MainActivity : Activity() {
 
 	/** A picture that Claude asked for. */
 	private class Job(val prompt: String, val newChat: Boolean, val since: Long = System.currentTimeMillis()) {
+		var placed = false
 		var sent = false
 		val fresh get() = System.currentTimeMillis() - since < 30 * 60_000L
 	}
@@ -257,7 +258,12 @@ class MainActivity : Activity() {
 			}
 			// ChatGPT gives a chat its own address when the first message is sent.
 			val now = job
-			if (now != null && now.newChat && !now.sent && uri.path.orEmpty().contains("/c/")) {
+			if (now != null && !now.placed && !store.useApp && url.startsWith(Chat.HOME) && Chat.signedIn()) {
+				// The user has just signed in, and the prompt is still waiting.
+				main.post { if (!now.placed) place(now, true) {} }
+				return
+			}
+			if (now != null && now.placed && now.newChat && !now.sent && uri.path.orEmpty().contains("/c/")) {
 				now.sent = true
 				sayPicture()
 			}
@@ -266,6 +272,7 @@ class MainActivity : Activity() {
 		override fun onLeave(pane: Pane, uri: Uri) = leave(pane, uri)
 
 		override fun onDownload(pane: Pane, url: String) {
+			Log.i(TAG, "download ${url.take(24)}")
 			if (pane === claude) {
 				if (url.startsWith("https://")) outside(Uri.parse(url)) else sheet.tell("Not possible here", "Open claude.ai in Chrome to download this file.", R.drawable.ic_info)
 			} else {
@@ -405,32 +412,54 @@ class MainActivity : Activity() {
 			return answer(id, "The prompt was passed to the ChatGPT app. The user has to tap Send there. When the picture is ready, they tap Share on it and choose Jodi. $then")
 		}
 		val guide = "The user has to tap Send in ChatGPT. When the picture is ready, they press and hold it and choose \"Give to Claude\", or tap ChatGPT's own Download button. $then"
-		val url = if (next.newChat) Chat.promptPage(text) else null
+		if (!Chat.signedIn()) {
+			// Without a login ChatGPT would send the prompt by itself, and it makes no pictures.
+			val here = gpt.page?.url.orEmpty()
+			if (here.isEmpty() || here.startsWith(Chat.HOME)) gpt.open(Chat.HOME)
+			gpt.say("Sign in to ChatGPT first. Then tap Continue.", "Continue") { place(next, false) {} }
+			return answer(id, "The user is not signed in to ChatGPT in Jodi yet. They have to sign in there with their email address. A free account is enough. The prompt then appears by itself. $guide")
+		}
+		place(next, true) { how ->
+			when (how) {
+				Placed.BOX -> answer(id, "The prompt is in ChatGPT's message box. $guide")
+				Placed.CLIPBOARD -> answer(id, "Jodi could not write into the message box, so the prompt is on the clipboard. The user has to paste it into ChatGPT. $guide")
+				Placed.REPLACED -> answer(id, "A newer prompt took its place.", false)
+			}
+		}
+	}
+
+	private enum class Placed { BOX, CLIPBOARD, REPLACED }
+
+	/** Puts the prompt into the message box. It never sends it. [byAddress] is only safe with a login. */
+	private fun place(now: Job, byAddress: Boolean, done: (Placed) -> Unit) {
+		if (job !== now) return done(Placed.REPLACED)
+		now.placed = true
+		val url = if (now.newChat && byAddress) Chat.promptPage(now.prompt) else null
 		if (url != null) {
 			gpt.open(url)
 			saySend()
-			return answer(id, "The prompt is in ChatGPT's message box. $guide")
+			return done(Placed.BOX)
 		}
-		if (next.newChat) gpt.open(Chat.HOME)
 		// Too long for an address, or meant for the chat that is open.
+		if (now.newChat) gpt.open(Chat.HOME)
 		fun tryWrite(tries: Int) {
-			if (job !== next) return answer(id, "A newer prompt took its place.", false)
-			chat.write(text) { written ->
+			if (job !== now) return done(Placed.REPLACED)
+			chat.write(now.prompt) { written ->
 				when {
 					written -> {
 						saySend()
-						answer(id, "The prompt is in ChatGPT's message box. $guide")
+						done(Placed.BOX)
 					}
 					tries > 0 -> main.postDelayed({ tryWrite(tries - 1) }, 1000)
 					else -> {
-						copy("Prompt", text)
+						copy("Prompt", now.prompt)
 						gpt.say("The prompt is copied. Press and hold the message box, tap Paste, then Send.")
-						answer(id, "Jodi could not write into the message box, so the prompt is on the clipboard. The user has to paste it into ChatGPT and tap Send. $guide")
+						done(Placed.CLIPBOARD)
 					}
 				}
 			}
 		}
-		main.postDelayed({ tryWrite(15) }, if (next.newChat) 2500 else 0)
+		main.postDelayed({ tryWrite(15) }, if (now.newChat) 2500 else 0)
 	}
 
 	private fun promptFor(args: JSONObject): String {
@@ -463,7 +492,12 @@ class MainActivity : Activity() {
 		if (job?.fresh != true) return answer(id, "No picture was asked for. Call create_image_in_chatgpt first. Or the user opens a picture in ChatGPT, presses and holds it and chooses \"Give to Claude\".", false)
 		val late = Runnable {
 			waiting.remove(id)
-			val step = if (job?.newChat == true && job?.sent == false) "The user has not tapped Send in ChatGPT yet." else "The user has not handed over the picture yet."
+			val now = job
+			val step = when {
+				now != null && !now.placed && !store.useApp -> "The user has not signed in to ChatGPT yet."
+				now != null && now.newChat && !now.sent && !store.useApp -> "The user has not tapped Send in ChatGPT yet."
+				else -> "The user has not handed over the picture yet."
+			}
 			answer(id, "$step Call this tool again to go on waiting, at most three times in a row. After that, ask the user to say when it is done.")
 		}
 		waiting[id] = late
@@ -644,7 +678,7 @@ class MainActivity : Activity() {
 			column.addView(row, kit.line(top = 16))
 		}
 		point("1", "Connect Claude", "Sign in. Claude then shows the Jodi connector. Choose \"No sign-in\" if it asks, and tap Add.")
-		point("2", "Sign in to ChatGPT", "Use your email address. Google's login button does not work inside other apps.")
+		point("2", "Sign in to ChatGPT", "Use your email address, a free account is enough. Google's login button does not work inside other apps.")
 		point("3", "Ask Claude for a picture", "Claude writes the prompt into ChatGPT. You tap Send. When the picture is ready, press and hold it and choose \"Give to Claude\".")
 		val page = kit.column().apply {
 			background = kit.night()

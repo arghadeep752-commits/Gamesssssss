@@ -47,6 +47,9 @@ internal class Chat(private val page: () -> WebView?) {
     if (o instanceof Blob) { kept.set(u, o); if (kept.size > 12) kept.delete(kept.keys().next().value); }
     return u;
   };
+  // A page often forgets the address right after the tap, before Android has seen the download.
+  var forget = URL.revokeObjectURL.bind(URL);
+  URL.revokeObjectURL = function (u) { setTimeout(function () { forget(u); }, 60000); };
   Object.defineProperty(window, '__jodiKept', { value: function (u) { return kept.get(u); } });
 })();"""
 
